@@ -109,7 +109,7 @@ def get_root_entries(repo_root: Path | None = None) -> list[str]:
     # Attempt git ls-files if inside a git repository
     try:
         proc = subprocess.run(
-            ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+            ["git", "-c", "core.quotePath=false", "ls-files", "--cached", "--others", "--exclude-standard"],
             cwd=repo_root,
             capture_output=True,
             text=True,
@@ -160,7 +160,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    entries = get_root_entries(args.root)
+    root = args.root
+    if not root.exists():
+        print(f"ERROR: --root does not exist: {root}", file=sys.stderr)
+        return 2
+    if not root.is_dir():
+        print(f"ERROR: --root must be a directory: {root}", file=sys.stderr)
+        return 2
+
+    entries = get_root_entries(root)
     unexpected = check_root_entries(entries)
 
     if unexpected:
