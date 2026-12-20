@@ -181,6 +181,37 @@ class TestCheckRootFiles(unittest.TestCase):
             self.assertIn("Makefile", entries)
             self.assertNotIn(".git", entries)
 
+    def test_get_root_entries_git_command_disables_path_quoting(self) -> None:
+        """git ls-files is invoked with -c core.quotePath=false."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            completed = subprocess.CompletedProcess(
+                args=["git"], returncode=0, stdout="README.md\ntools/validate/validate.py\n"
+            )
+            with patch("subprocess.run", return_value=completed) as run_mock:
+                entries = get_root_entries(temp_path)
+
+        self.assertEqual(entries, ["README.md", "tools"])
+        run_mock.assert_called_once()
+        self.assertEqual(
+            run_mock.call_args.args[0],
+            ["git", "-c", "core.quotePath=false", "ls-files", "--cached", "--others", "--exclude-standard"],
+        )
+        self.assertEqual(run_mock.call_args.kwargs["cwd"], temp_path)
+
+    def test_get_root_entries_handles_non_ascii_paths(self) -> None:
+        """Non-ASCII root paths from git output are preserved without quoting."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            completed = subprocess.CompletedProcess(
+                args=["git"],
+                returncode=0,
+                stdout="README.md\nÜber/datei.toml\ndocs/notes.md\n",
+            )
+            with patch("subprocess.run", return_value=completed):
+                entries = get_root_entries(temp_path)
+        self.assertEqual(entries, ["README.md", "docs", "Über"])
+
     def test_main_clean_repo_succeeds(self) -> None:
         """main exits 0 on the current clean repository."""
         stdout_buf = io.StringIO()
@@ -204,6 +235,50 @@ class TestCheckRootFiles(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertIn("ERROR: Unexpected file(s) found in repository root:", stderr_buf.getvalue())
         self.assertIn("diff.txt", stderr_buf.getvalue())
+
+    def test_main_rejects_nonexistent_root(self) -> None:
+        """main exits 2 with stderr diagnostic when --root does not exist."""
+        stdout_buf = io.StringIO()
+        stderr_buf = io.StringIO()
+        missing = Path("/tmp/this-path-should-not-exist-root-files-test")
+        with patch("sys.stdout", stdout_buf), patch("sys.stderr", stderr_buf):
+            exit_code = main(["--root", str(missing)])
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(stdout_buf.getvalue(), "")
+        self.assertIn("ERROR: --root does not exist:", stderr_buf.getvalue())
+        self.assertIn(str(missing), stderr_buf.getvalue())
+
+    def test_main_rejects_non_directory_root(self) -> None:
+        """main exits 2 with stderr diagnostic when --root is a regular file."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root_file = Path(temp_dir) / "not_a_dir.txt"
+            root_file.write_text("x\n", encoding="utf-8")
+            stdout_buf = io.StringIO()
+            stderr_buf = io.StringIO()
+            with patch("sys.stdout", stdout_buf), patch("sys.stderr", stderr_buf):
+                exit_code = main(["--root", str(root_file)])
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(stdout_buf.getvalue(), "")
+        self.assertIn("ERROR: --root must be a directory:", stderr_buf.getvalue())
+        self.assertIn(str(root_file), stderr_buf.getvalue())
+
+    def test_main_accepts_valid_directory_root(self) -> None:
+        """main exits 0 when --root is a valid directory with allowed entries."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "README.md").write_text("ok\n", encoding="utf-8")
+            (root / "tools").mkdir()
+            stdout_buf = io.StringIO()
+            stderr_buf = io.StringIO()
+            with (
+                patch("tools.validate.check_root_files.get_root_entries", return_value=["README.md", "tools"]),
+                patch("sys.stdout", stdout_buf),
+                patch("sys.stderr", stderr_buf),
+            ):
+                exit_code = main(["--root", str(root)])
+        self.assertEqual(exit_code, 0)
+        self.assertIn("OK: all root entries match allow-list", stdout_buf.getvalue())
+        self.assertEqual(stderr_buf.getvalue(), "")
 
 
 if __name__ == "__main__":
