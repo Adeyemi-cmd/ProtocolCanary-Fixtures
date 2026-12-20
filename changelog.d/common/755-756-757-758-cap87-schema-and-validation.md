@@ -1,0 +1,3 @@
+- Add `schemas/cap87-ml-dsa-corpus-v1.schema.json` for CAP-87 ML-DSA vector files and validate the corpus files against it (#755).
+- Extend `tools/validate/schema_sync.py` to verify `SURFACE_FIELDS`, `RPC_ASSERT_FIELDS`, and `SOROBAN_EXPECT_FIELDS` against `schemas/fixture-v1.schema.json` (#757).
+- Add negative schema validation tests for `schemas/verification-v1.schema.json` (#756) and `schemas/upstream-matrix.json` (#758).

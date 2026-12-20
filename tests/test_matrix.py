@@ -338,5 +338,68 @@ class UnknownProtocolTests(MatrixCase):
         self.assertIn("unexpected property 'horizon'", self.errors(matrix))
 
 
+class NegativeSchemaMutationTests(MatrixCase):
+    """Negative jsonschema_lite mutation tests for schemas/upstream-matrix.json."""
+
+    def test_non_object_top_level_is_rejected(self) -> None:
+        for bad_doc in ([], "matrix", 1, None):
+            with self.subTest(doc=bad_doc):
+                self.assertIn("expected object", "\n".join(lite.validate(bad_doc, self.schema)))
+
+    def test_invalid_schema_pointer_field_is_rejected(self) -> None:
+        for bad_value in ("", 123, None):
+            with self.subTest(value=bad_value):
+                matrix = self.mutated()
+                matrix["$schema"] = bad_value
+                self.assertIn("$.$schema", self.errors(matrix))
+
+    def test_non_object_protocols_and_missing_protocol_30_are_rejected(self) -> None:
+        for bad_protocols in ([], "28", None):
+            with self.subTest(protocols=bad_protocols):
+                matrix = self.mutated()
+                matrix["protocols"] = bad_protocols
+                self.assertIn("$.protocols: expected object", self.errors(matrix))
+
+        matrix = self.mutated()
+        del matrix["protocols"]["30"]
+        self.assertIn("missing required property '30'", self.errors(matrix))
+
+    def test_non_object_component_and_non_string_repository_are_rejected(self) -> None:
+        matrix = self.mutated()
+        matrix["protocols"]["28"]["stellar-core"] = ">=28.0.0 <29.0.0"
+        self.assertIn("$.protocols.28.stellar-core: expected object", self.errors(matrix))
+
+        for bad_repo in (123, None, ["stellar/stellar-core"]):
+            with self.subTest(repository=bad_repo):
+                matrix = self.mutated()
+                matrix["protocols"]["28"]["stellar-core"]["repository"] = bad_repo
+                self.assertIn(
+                    "$.protocols.28.stellar-core.repository: expected string",
+                    self.errors(matrix),
+                )
+
+    def test_trailing_newline_in_anchored_patterns_is_rejected(self) -> None:
+        matrix = self.mutated()
+        matrix["protocols"]["28"]["stellar-core"]["range"] = ">=28.0.0 <29.0.0\n"
+        self.assertIn("$.protocols.28.stellar-core.range", self.errors(matrix))
+
+        matrix = self.mutated()
+        matrix["checkedOn"] = "2026-10-10\n"
+        self.assertIn("$.checkedOn", self.errors(matrix))
+
+    def test_provenance_boundary_and_type_violations_are_rejected(self) -> None:
+        for bad_source in ("https://developers.stellar.org", "https://user@host/path", 42):
+            with self.subTest(source=bad_source):
+                matrix = self.mutated()
+                matrix["source"] = bad_source
+                self.assertIn("$.source", self.errors(matrix))
+
+        for bad_date in ("2026-10-10-01", 20261010, None):
+            with self.subTest(checkedOn=bad_date):
+                matrix = self.mutated()
+                matrix["checkedOn"] = bad_date
+                self.assertIn("$.checkedOn", self.errors(matrix))
+
+
 if __name__ == "__main__":
     unittest.main()

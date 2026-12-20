@@ -149,6 +149,13 @@ def check_sync(schema: dict, validator) -> list[str]:
             _required_fields(xdr),
             errors,
         )
+        xdr_properties = _get(xdr, "properties")
+        _compare(
+            "xdr fields",
+            validator.SURFACE_FIELDS["xdr"],
+            list(xdr_properties) if isinstance(xdr_properties, dict) else [],
+            errors,
+        )
         _compare(
             "xdr type enum",
             validator.XDR_TYPES,
@@ -186,26 +193,47 @@ def check_sync(schema: dict, validator) -> list[str]:
             _required_fields(rpc),
             errors,
         )
+        rpc_properties = _get(rpc, "properties")
+        _compare(
+            "rpc fields",
+            validator.SURFACE_FIELDS["rpc"],
+            list(rpc_properties) if isinstance(rpc_properties, dict) else [],
+            errors,
+        )
         _compare(
             "rpc method enum",
             validator.RPC_METHODS,
             _enum_values(_get(rpc, "properties", "method")),
             errors,
         )
-        _compare(
-            "rpc assert kind enum",
-            validator.RPC_ASSERT_KINDS,
-            _enum_values(_get(rpc, "properties", "assert", "items", "properties", "kind")),
-            errors,
-        )
-        _compare(
-            "rpc assert expected_type enum",
-            validator.RPC_ASSERT_TYPES,
-            _enum_values(
-                _get(rpc, "properties", "assert", "items", "properties", "expected_type")
-            ),
-            errors,
-        )
+        assert_items = _get(rpc, "properties", "assert", "items")
+        if not isinstance(assert_items, dict):
+            errors.append("rpc assert: schema has no assert.items object")
+        else:
+            _compare(
+                "rpc assert kind enum",
+                validator.RPC_ASSERT_KINDS,
+                _enum_values(_get(assert_items, "properties", "kind")),
+                errors,
+            )
+            _compare(
+                "rpc assert expected_type enum",
+                validator.RPC_ASSERT_TYPES,
+                _enum_values(_get(assert_items, "properties", "expected_type")),
+                errors,
+            )
+            assert_properties = _get(assert_items, "properties")
+            _compare(
+                "rpc assert fields",
+                validator.RPC_ASSERT_FIELDS,
+                list(assert_properties) if isinstance(assert_properties, dict) else [],
+                errors,
+            )
+            if assert_items.get("additionalProperties") is not False:
+                errors.append(
+                    "rpc assert: schema must set additionalProperties: false on "
+                    "assert.items, mirroring canary-rpc's closed key set"
+                )
 
     soroban = surface_block(schema, "soroban")
     if soroban is None:
@@ -217,12 +245,35 @@ def check_sync(schema: dict, validator) -> list[str]:
             _required_fields(soroban),
             errors,
         )
+        soroban_properties = _get(soroban, "properties")
         _compare(
-            "soroban expect kind enum",
-            validator.SOROBAN_EXPECT_KINDS,
-            _enum_values(_get(soroban, "properties", "expect", "properties", "kind")),
+            "soroban fields",
+            validator.SURFACE_FIELDS["soroban"],
+            list(soroban_properties) if isinstance(soroban_properties, dict) else [],
             errors,
         )
+        expect_obj = _get(soroban, "properties", "expect")
+        if not isinstance(expect_obj, dict):
+            errors.append("soroban expect: schema has no expect object")
+        else:
+            _compare(
+                "soroban expect kind enum",
+                validator.SOROBAN_EXPECT_KINDS,
+                _enum_values(_get(expect_obj, "properties", "kind")),
+                errors,
+            )
+            expect_properties = _get(expect_obj, "properties")
+            _compare(
+                "soroban expect fields",
+                validator.SOROBAN_EXPECT_FIELDS,
+                list(expect_properties) if isinstance(expect_properties, dict) else [],
+                errors,
+            )
+            if expect_obj.get("additionalProperties") is not False:
+                errors.append(
+                    "soroban expect: schema must set additionalProperties: false on "
+                    "expect, mirroring canary-soroban's closed key set"
+                )
 
         args_items = _get(soroban, "properties", "args", "items")
         if not isinstance(args_items, dict):

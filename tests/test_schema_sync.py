@@ -112,6 +112,54 @@ class SchemaSyncDriftTests(unittest.TestCase):
         self.assertIn("schema is missing ['value_base64']", stderr)
         self.assertIn("FAILED: 2 schema/validator drift error(s)", stderr)
 
+    def test_surface_fields_drift_is_reported(self) -> None:
+        schema = copy.deepcopy(schema_sync.load_schema())
+        xdr = schema_sync.surface_block(schema, "xdr")
+        rpc = schema_sync.surface_block(schema, "rpc")
+        soroban = schema_sync.surface_block(schema, "soroban")
+        assert xdr is not None and rpc is not None and soroban is not None
+        xdr["properties"]["extra_xdr"] = {"type": "string"}
+        del rpc["properties"]["request"]
+        soroban["properties"]["extra_soroban"] = {"type": "string"}
+
+        exit_code, stdout, stderr = run_main_with_schema(schema)
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(stdout, "")
+        self.assertIn("xdr fields", stderr)
+        self.assertIn("schema lists unsupported ['extra_xdr']", stderr)
+        self.assertIn("rpc fields", stderr)
+        self.assertIn("schema is missing ['request']", stderr)
+        self.assertIn("soroban fields", stderr)
+        self.assertIn("schema lists unsupported ['extra_soroban']", stderr)
+        self.assertIn("FAILED: 3 schema/validator drift error(s)", stderr)
+
+    def test_rpc_assert_and_soroban_expect_fields_drift_is_reported(self) -> None:
+        schema = copy.deepcopy(schema_sync.load_schema())
+        rpc = schema_sync.surface_block(schema, "rpc")
+        soroban = schema_sync.surface_block(schema, "soroban")
+        assert rpc is not None and soroban is not None
+
+        assert_items = rpc["properties"]["assert"]["items"]
+        del assert_items["properties"]["min"]
+        assert_items["additionalProperties"] = True
+
+        expect_obj = soroban["properties"]["expect"]
+        expect_obj["properties"]["extra_expect"] = {"type": "string"}
+        expect_obj["additionalProperties"] = True
+
+        exit_code, stdout, stderr = run_main_with_schema(schema)
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(stdout, "")
+        self.assertIn("rpc assert fields", stderr)
+        self.assertIn("schema is missing ['min']", stderr)
+        self.assertIn("rpc assert: schema must set additionalProperties: false", stderr)
+        self.assertIn("soroban expect fields", stderr)
+        self.assertIn("schema lists unsupported ['extra_expect']", stderr)
+        self.assertIn("soroban expect: schema must set additionalProperties: false", stderr)
+        self.assertIn("FAILED: 4 schema/validator drift error(s)", stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
