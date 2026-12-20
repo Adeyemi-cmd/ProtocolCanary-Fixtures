@@ -94,4 +94,4 @@ ml-dsa-test:
 	cargo test --manifest-path tools/ml-dsa-vectors/Cargo.toml --bin verify
 	python3 -m unittest tests/test_cap87_ml_dsa_vectors.py -v
 
-check: lint validate registry-check test
+check: lint format-check validate registry-check test
