@@ -215,7 +215,7 @@ class KeywordTests(unittest.TestCase):
         self.assertEqual(self.errors(1, schema), [])
 
     def test_a_keyword_the_validator_does_not_implement_is_an_error(self) -> None:
-        for keyword in ("oneOf", "anyOf", "not", "format", "dependencies", "if"):
+        for keyword in ("oneOf", "not", "dependencies", "contains", "propertyNames"):
             with self.assertRaises(lite.SchemaError, msg=keyword):
                 lite.validate(1, {keyword: []})
 
@@ -262,14 +262,13 @@ class KeywordTests(unittest.TestCase):
         with self.assertRaisesRegex(lite.SchemaError, r"\$\.allOf\[0\]"):
             lite.validate(1, {"allOf": [3]})
         with self.assertRaises(lite.SchemaError):
-            lite.validate(1, {"allOf": [{"if": True}]})
+            lite.validate(1, {"allOf": [{"not": True}]})
 
-    def test_fixture_schema_still_fails_on_if(self) -> None:
-        schema = json.loads(
-            (REPO_ROOT / "schemas" / "fixture-v1.schema.json").read_text(encoding="utf-8")
-        )
-        with self.assertRaisesRegex(lite.SchemaError, "if"):
-            lite.validate({}, schema)
+    def test_fixture_and_verification_schemas_are_validated_for_real(self) -> None:
+        for name in ("fixture-v1.schema.json", "verification-v1.schema.json"):
+            with self.subTest(schema=name):
+                schema = json.loads((REPO_ROOT / "schemas" / name).read_text(encoding="utf-8"))
+                self.assertIn("missing required property", " ".join(self.errors({}, schema)))
 
     def test_a_remote_ref_is_an_error(self) -> None:
         with self.assertRaises(lite.SchemaError):
@@ -294,6 +293,201 @@ class KeywordTests(unittest.TestCase):
     def test_true_additional_properties_are_accepted(self) -> None:
         schema = {"type": "object", "additionalProperties": True}
         self.assertEqual(self.errors({"extra": {"anything": 1}}, schema), [])
+
+
+class ConditionalTests(unittest.TestCase):
+    """if / then / else (Draft 2020-12 section 10.2.2)."""
+
+    SCHEMA = {
+        "if": {"properties": {"surface": {"const": "rpc"}}},
+        "then": {"required": ["method"]},
+        "else": {"required": ["value"]},
+    }
+
+    def errors(self, document, schema) -> list[str]:
+        return lite.validate(document, schema)
+
+    def test_then_applies_when_if_passes(self) -> None:
+        self.assertEqual(self.errors({"surface": "rpc", "method": "m"}, self.SCHEMA), [])
+        self.assertEqual(
+            self.errors({"surface": "rpc"}, self.SCHEMA),
+            ["$: missing required property 'method'"],
+        )
+
+    def test_else_applies_when_if_fails(self) -> None:
+        self.assertEqual(self.errors({"surface": "xdr", "value": 1}, self.SCHEMA), [])
+        self.assertEqual(
+            self.errors({"surface": "xdr"}, self.SCHEMA),
+            ["$: missing required property 'value'"],
+        )
+
+    def test_the_failures_of_if_itself_are_never_reported(self) -> None:
+        errors = self.errors({"surface": "xdr", "value": 1}, self.SCHEMA)
+        self.assertEqual(errors, [])
+        self.assertNotIn("rpc", " ".join(self.errors({"surface": "xdr"}, self.SCHEMA)))
+
+    def test_an_if_on_an_absent_property_passes(self) -> None:
+        # properties only constrains members that are present, so {} passes the
+        # if and the then applies: the reference implementation does the same.
+        self.assertEqual(
+            self.errors({}, self.SCHEMA), ["$: missing required property 'method'"]
+        )
+
+    def test_if_without_then_or_else_constrains_nothing(self) -> None:
+        self.assertEqual(self.errors({"surface": "xdr"}, {"if": {"required": ["x"]}}), [])
+        self.assertEqual(
+            self.errors({}, {"if": {"required": ["x"]}, "then": {"required": ["y"]}}), []
+        )
+        self.assertEqual(
+            self.errors({"x": 1}, {"if": {"required": ["x"]}, "else": {"required": ["y"]}}),
+            [],
+        )
+
+    def test_then_and_else_without_if_have_no_effect(self) -> None:
+        self.assertEqual(self.errors({}, {"then": False, "else": False}), [])
+
+    def test_boolean_subschemas(self) -> None:
+        self.assertEqual(self.errors(1, {"if": True, "then": True, "else": False}), [])
+        self.assertEqual(
+            self.errors(1, {"if": False, "else": False}), ["$: no value is allowed here"]
+        )
+
+    def test_nested_paths_and_sibling_keywords(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {"items": {"items": self.SCHEMA}},
+        }
+        errors = self.errors({"items": [{"surface": "rpc", "method": "m"}, {"surface": "rpc"}]},
+                             schema)
+        self.assertEqual(errors, ["$.items[1]: missing required property 'method'"])
+
+    def test_malformed_conditionals_are_schema_errors(self) -> None:
+        with self.assertRaisesRegex(lite.SchemaError, r"\$\.if"):
+            lite.validate(1, {"if": []})
+        with self.assertRaisesRegex(lite.SchemaError, r"\$\.then"):
+            lite.validate(1, {"if": True, "then": 3})
+        with self.assertRaisesRegex(lite.SchemaError, r"\$\.else"):
+            lite.validate(1, {"if": False, "else": "no"})
+        with self.assertRaisesRegex(lite.SchemaError, "unsupported schema keyword"):
+            lite.validate(1, {"if": {"not": {}}})
+
+
+class AnyOfTests(unittest.TestCase):
+    """anyOf (Draft 2020-12 section 10.2.1.2)."""
+
+    SCHEMA = {"anyOf": [{"required": ["min"]}, {"required": ["max"]}]}
+
+    def errors(self, document, schema) -> list[str]:
+        return lite.validate(document, schema)
+
+    def test_one_matching_alternative_is_enough(self) -> None:
+        self.assertEqual(self.errors({"min": 1}, self.SCHEMA), [])
+        self.assertEqual(self.errors({"max": 1}, self.SCHEMA), [])
+        self.assertEqual(self.errors({"min": 1, "max": 2}, self.SCHEMA), [])
+
+    def test_no_matching_alternative_is_one_error(self) -> None:
+        errors = self.errors({}, self.SCHEMA)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("does not match any of the 2 anyOf alternative(s)", errors[0])
+        self.assertIn("missing required property 'min'", errors[0])
+
+    def test_failures_inside_a_branch_that_does_not_match_are_not_reported(self) -> None:
+        schema = {"anyOf": [{"type": "string"}, {"type": "integer", "minimum": 5}]}
+        self.assertEqual(self.errors("x", schema), [])
+        self.assertEqual(self.errors(7, schema), [])
+        self.assertEqual(len(self.errors(3, schema)), 1)
+
+    def test_boolean_alternatives(self) -> None:
+        self.assertEqual(self.errors(1, {"anyOf": [False, True]}), [])
+        self.assertEqual(len(self.errors(1, {"anyOf": [False]})), 1)
+
+    def test_nested_path(self) -> None:
+        schema = {"properties": {"range": self.SCHEMA}}
+        self.assertTrue(self.errors({"range": {}}, schema)[0].startswith("$.range: "))
+
+    def test_malformed_anyof_is_a_schema_error(self) -> None:
+        for value in ([], {}, "x"):
+            with self.assertRaisesRegex(lite.SchemaError, r"\$\.anyOf"):
+                lite.validate(1, {"anyOf": value})
+        with self.assertRaisesRegex(lite.SchemaError, r"\$\.anyOf\[1\]"):
+            lite.validate(1, {"anyOf": [True, 3]})
+
+
+class DateTimeFormatTests(unittest.TestCase):
+    """format: date-time, asserted per RFC 3339 section 5.6."""
+
+    SCHEMA = {"type": "string", "format": "date-time"}
+
+    def errors(self, document, schema=None) -> list[str]:
+        return lite.validate(document, schema or self.SCHEMA)
+
+    def test_valid_date_times(self) -> None:
+        for value in (
+            "2026-12-20T13:22:41Z",
+            "2026-12-20T13:22:41.250Z",
+            "2026-12-20t13:22:41z",
+            "2026-12-20T13:22:41+01:00",
+            "2026-12-20T13:22:41-08:00",
+            "2026-12-20T13:22:41.5-00:00",
+            "2024-02-29T00:00:00Z",
+            "2000-02-29T00:00:00Z",
+            "2026-12-31T23:59:60Z",
+            "2027-01-01T00:59:60+01:00",
+            "2026-12-31T15:59:60-08:00",
+            "0000-01-01T00:00:00Z",
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(self.errors(value), [])
+
+    def test_invalid_date_times(self) -> None:
+        for value in (
+            "",
+            "2026-12-20",
+            "13:22:41Z",
+            "2026-12-20T13:22:41",
+            "2026-12-20 13:22:41Z",
+            "2026-12-20T13:22Z",
+            "2026-12-20T13:22:41.Z",
+            "2026-13-01T00:00:00Z",
+            "2026-00-01T00:00:00Z",
+            "2026-04-31T00:00:00Z",
+            "2026-02-29T00:00:00Z",
+            "1900-02-29T00:00:00Z",
+            "2026-12-00T00:00:00Z",
+            "2026-12-20T24:00:00Z",
+            "2026-12-20T13:60:00Z",
+            "2026-12-20T13:22:61Z",
+            "2026-12-20T12:00:60Z",
+            "2026-12-31T23:59:60+01:00",
+            "2026-12-20T13:22:41+24:00",
+            "2026-12-20T13:22:41+0100",
+            "2026-12-20T13:22:41Z\n",
+            " 2026-12-20T13:22:41Z",
+            "2026-12-20T13:22:41\u00a0Z",
+            "\u0662\u0660\u0662\u0666-12-20T13:22:41Z",
+        ):
+            with self.subTest(value=value):
+                errors = self.errors(value)
+                self.assertEqual(len(errors), 1)
+                self.assertIn("is not a valid date-time", errors[0])
+
+    def test_non_strings_are_not_checked(self) -> None:
+        schema = {"format": "date-time"}
+        for value in (0, 1.5, True, None, [], {}):
+            with self.subTest(value=value):
+                self.assertEqual(self.errors(value, schema), [])
+
+    def test_format_and_pattern_are_both_applied(self) -> None:
+        schema = {"type": "string", "format": "date-time", "pattern": "Z$"}
+        self.assertEqual(self.errors("2026-12-20T13:22:41Z", schema), [])
+        self.assertEqual(len(self.errors("2026-12-20T13:22:41+01:00", schema)), 1)
+        self.assertEqual(len(self.errors("2026-02-30T00:00:00Z", schema)), 1)
+
+    def test_other_formats_are_schema_errors(self) -> None:
+        for value in ("date", "email", "uri", "", 3, None, ["date-time"]):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(lite.SchemaError, "unsupported format"):
+                    lite.validate("x", {"format": value})
 
 
 class RegistrySchemaTests(unittest.TestCase):
