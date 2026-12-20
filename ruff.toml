@@ -53,14 +53,9 @@ ignore = [
 # the simple default layout.
 known-first-party = []
 
-[lint.per-file-ignores]
-# validate.py is a CLI script with a shebang; EXE001 (shebang on non-executable)
-# is not useful here because the file is invoked via `python3 tools/validate/validate.py`,
-# not executed directly.
-"tools/validate/validate.py" = ["EXE001"]
-
-
-[lint.mccabe]
-# McCabe complexity threshold. The existing code is straightforward; this is
-# a future-proofing default in case complexity grows.
-max-complexity = 10
+# No [lint.mccabe] or per-file EXE001 ignore (#712): C90 and EXE are not in
+# `select`, so neither setting was ever applied. Add the rule family to
+# `select` in the same change if one of them is wanted.
+#
+# Formatting uses Ruff's defaults (double quotes, spaces, the line-length
+# above); `ruff format --check .` is enforced in .github/workflows/validate.yml.
