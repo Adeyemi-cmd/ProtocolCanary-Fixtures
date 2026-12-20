@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-ledger-entry-claimable-balance-predicate-and-three-children",
+  "fixtureSha256": "44a69d514b6d86ecd11accb64ee8a2dc021c682abc2fe1f090ac31bc72a3fc6f",
+  "method": "structural",
+  "checkedAt": "2026-12-20T11:23:23Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "acd207678993"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

@@ -1,0 +1,89 @@
+{
+  "source": "official stellar-xdr 28.0.1 crate, LedgerEntry with a CONFIG_SETTING data arm; synthetic values, not network settings",
+  "vectors": {
+    "0": {
+      "name": "contract-max-size-bytes",
+      "value_base64": "ABLWhwAAAAgAAAAAAAEAAAAAAAA="
+    },
+    "1": {
+      "name": "contract-compute",
+      "value_base64": "ABLWhwAAAAgAAAABAAAAAB3NZQAAAAAABfXhAAAAAAAAAAAZAmJaAAAAAAA="
+    },
+    "2": {
+      "name": "contract-ledger-cost",
+      "value_base64": "ABLWhwAAAAgAAAACAAAAAQAAAAIAAAADAAAABAAAAAUAAAAGAAAABwAAAAgAAAAAAAAACQAAAAAAAAAKAAAAAAAAAAsAAAAAAAAADAAAAAAAAAANAAAAAAAAAA4AAAAPAAAAAA=="
+    },
+    "3": {
+      "name": "contract-historical-data",
+      "value_base64": "ABLWhwAAAAgAAAADAAAAAAAAE4gAAAAA"
+    },
+    "4": {
+      "name": "contract-events",
+      "value_base64": "ABLWhwAAAAgAAAAEAAAgBgAAAAAAACcQAAAAAA=="
+    },
+    "5": {
+      "name": "contract-bandwidth",
+      "value_base64": "ABLWhwAAAAgAAAAFAAIIAAACCAAAAAAAAAAGWAAAAAA="
+    },
+    "6": {
+      "name": "contract-cost-params-cpu",
+      "value_base64": "ABLWhwAAAAgAAAAGAAAAAgAAAAAAAAAAAAAAZAAAAAAAAAAAAAAAAAAAAAAAAABl//////////4AAAAA"
+    },
+    "7": {
+      "name": "contract-cost-params-mem",
+      "value_base64": "ABLWhwAAAAgAAAAHAAAAAgAAAAAAAAAAAAAAyAAAAAAAAAAAAAAAAAAAAAAAAADJ//////////4AAAAA"
+    },
+    "8": {
+      "name": "contract-data-key-size-bytes",
+      "value_base64": "ABLWhwAAAAgAAAAIAAABLAAAAAA="
+    },
+    "9": {
+      "name": "contract-data-entry-size-bytes",
+      "value_base64": "ABLWhwAAAAgAAAAJAAEAAAAAAAA="
+    },
+    "10": {
+      "name": "state-archival",
+      "value_base64": "ABLWhwAAAAgAAAAKAGBQQAAAQ4AAH6QAAAAAAAAABXoAAAAAAAAK9AAAAGQAAAAeAAAAQAABhqAAAAAHAAAAAA=="
+    },
+    "11": {
+      "name": "contract-execution-lanes",
+      "value_base64": "ABLWhwAAAAgAAAALAAAAZAAAAAA="
+    },
+    "12": {
+      "name": "live-soroban-state-size-window",
+      "value_base64": "ABLWhwAAAAgAAAAMAAAAAwAAAAAAAAPoAAAAAAAAB9D//////////wAAAAA="
+    },
+    "13": {
+      "name": "eviction-iterator",
+      "value_base64": "ABLWhwAAAAgAAAANAAAABAAAAAEAAAAAB1vNFQAAAAA="
+    },
+    "14": {
+      "name": "contract-parallel-compute",
+      "value_base64": "ABLWhwAAAAgAAAAOAAAABAAAAAA="
+    },
+    "15": {
+      "name": "contract-ledger-cost-ext",
+      "value_base64": "ABLWhwAAAAgAAAAPAAAAZAAAAAAAAA2sAAAAAA=="
+    },
+    "16": {
+      "name": "scp-timing",
+      "value_base64": "ABLWhwAAAAgAAAAQAAATiAAAA+gAAAH0AAAD6AAAAfQAAAAA"
+    },
+    "17": {
+      "name": "frozen-ledger-keys",
+      "value_base64": "ABLWhwAAAAgAAAARAAAAAgAAAAUBAQEBAQAAAAAAAAUCAgICAgAAAAAAAAA="
+    },
+    "18": {
+      "name": "frozen-ledger-keys-delta",
+      "value_base64": "ABLWhwAAAAgAAAASAAAAAQAAAAUDAwMDAwAAAAAAAAIAAAAFBAQEBAQAAAAAAAAFBQUFBQUAAAAAAAAA"
+    },
+    "19": {
+      "name": "freeze-bypass-txs",
+      "value_base64": "ABLWhwAAAAgAAAATAAAAAgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcAAAAA"
+    },
+    "20": {
+      "name": "freeze-bypass-txs-delta",
+      "value_base64": "ABLWhwAAAAgAAAAUAAAAAQgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIAAAAAgkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoAAAAA"
+    }
+  }
+}
