@@ -2883,10 +2883,22 @@ def main(argv: list[str]) -> int:
         # same instant, so two records cannot disagree because the run
         # straddled a second boundary.
         now = datetime.now(UTC)
+        seen_records: dict[tuple[object, object], Path] = {}
         for path in evidence_files:
             record = validate_evidence_file(path, combined, now=now)
-            if record is not None:
-                check_evidence_against_fixtures(path, record, hashes, combined)
+            if record is None:
+                continue
+            key = (record.get("fixtureId"), record.get("method"))
+            first_path = seen_records.get(key)
+            if first_path is None:
+                seen_records[key] = path
+            else:
+                combined.error(
+                    path,
+                    f"duplicate verification record for fixtureId {key[0]!r} "
+                    f"and method {key[1]!r} (also recorded in {first_path})",
+                )
+            check_evidence_against_fixtures(path, record, hashes, combined)
 
     if args.format == "json":
         # One complete document on stdout and nothing else, so `| jq` and
