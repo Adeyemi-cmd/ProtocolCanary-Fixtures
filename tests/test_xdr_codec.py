@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import sys
 import tomllib
 import unittest
@@ -405,18 +406,309 @@ class TransactionEnvelopeCodecTests(unittest.TestCase):
             xdr_codec.decode_xdr("TransactionEnvelope", bytes(mutated))
         self.assertIn("unsupported OperationType arm", str(caught.exception))
 
-    def test_unsupported_preconditions_arm_rejected(self) -> None:
-        # PreconditionType 2 is PRECOND_V2, an arm the codec does not model.
+    def test_unknown_preconditions_arm_rejected(self) -> None:
+        # PreconditionType 0, 1 and 2 are defined; 3 is the first undefined value.
         raw = self._fixture_bytes("p28-xdr-transaction-envelope-v1-roundtrip.toml")
         mutated = bytearray(raw)
-        mutated[52:56] = (2).to_bytes(4, "big")
+        mutated[52:56] = (3).to_bytes(4, "big")
         with self.assertRaises(xdr_codec.XdrCodecError) as caught:
             xdr_codec.decode_xdr("TransactionEnvelope", bytes(mutated))
-        self.assertIn("unsupported Preconditions arm", str(caught.exception))
+        self.assertIn("unknown PreconditionType discriminant: 3", str(caught.exception))
 
     def test_unsupported_type_name_rejected(self) -> None:
         with self.assertRaises(xdr_codec.XdrCodecError):
             xdr_codec.decode_xdr("LedgerEntry", b"\x00\x00\x00\x00")
+
+
+LEDGER_ENTRY_DIR = REPO_ROOT / "protocol-28" / "xdr" / "ledger-entry"
+ENVELOPE_DIR = REPO_ROOT / "protocol-28" / "xdr" / "transaction-envelope"
+CONFIG_SETTING_VECTORS = REPO_ROOT / "tests" / "vectors" / "config_setting" / "all_arms.json"
+
+
+def _fixture(directory: Path, slug: str) -> tuple[dict, bytes]:
+    with open(directory / f"p28-xdr-{directory.name}-{slug}.toml", "rb") as f:
+        data = tomllib.load(f)
+    return data, base64.b64decode(data["value_base64"], validate=True)
+
+
+def _patched(raw: bytes, offset: int, old: int, new: int) -> bytes:
+    assert int.from_bytes(raw[offset:offset + 4], "big") == old
+    return raw[:offset] + new.to_bytes(4, "big") + raw[offset + 4:]
+
+
+class LedgerEntryArmCodecTests(unittest.TestCase):
+    """CLAIMABLE_BALANCE, LIQUIDITY_POOL and CONFIG_SETTING ledger entries (issue #718)."""
+
+    ROUNDTRIPS = (
+        "claimable-balance-predicates",
+        "claimable-balance-ext-v1-flags",
+        "liquidity-pool-constant-product",
+        "config-setting-contract-compute",
+        "config-setting-cost-params-cpu",
+        "config-setting-state-size-window",
+        "config-setting-eviction-iterator",
+        "config-setting-frozen-keys-delta",
+    )
+    FAILURES = (
+        ("claimable-balance-predicate-unknown-discriminant", "unknown ClaimPredicateType discriminant: 6"),
+        ("claimable-balance-predicate-and-three-children", "child list length prefix 3 exceeds maximum 2"),
+        ("config-setting-unknown-id", "unknown ConfigSettingID discriminant: 21"),
+        ("liquidity-pool-unknown-type", "unknown LiquidityPoolType discriminant: 1"),
+    )
+
+    def test_fixtures_roundtrip_byte_for_byte(self) -> None:
+        for slug in self.ROUNDTRIPS:
+            with self.subTest(slug):
+                data, raw = _fixture(LEDGER_ENTRY_DIR, slug)
+                self.assertEqual(data["kind"], "roundtrip")
+                decoded = xdr_codec.decode_xdr("LedgerEntry", raw)
+                self.assertEqual(xdr_codec.encode_xdr("LedgerEntry", decoded), raw)
+
+    def test_failure_fixtures_are_rejected_with_a_specific_message(self) -> None:
+        for slug, message in self.FAILURES:
+            with self.subTest(slug):
+                data, raw = _fixture(LEDGER_ENTRY_DIR, slug)
+                self.assertEqual(data["kind"], "decode-failure")
+                with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+                    xdr_codec.decode_xdr("LedgerEntry", raw)
+                self.assertIn(message, str(caught.exception))
+
+    def test_every_truncation_is_rejected(self) -> None:
+        for slug in self.ROUNDTRIPS:
+            _, raw = _fixture(LEDGER_ENTRY_DIR, slug)
+            for length in range(len(raw)):
+                with self.subTest(slug=slug, length=length):
+                    with self.assertRaises(xdr_codec.XdrCodecError):
+                        xdr_codec.decode_xdr("LedgerEntry", raw[:length])
+
+    def test_claimable_balance_fields(self) -> None:
+        _, raw = _fixture(LEDGER_ENTRY_DIR, "claimable-balance-predicates")
+        entry = xdr_codec.decode_ledger_entry(raw)
+        self.assertEqual(entry.entry_type, xdr_codec.LEDGER_ENTRY_TYPE_CLAIMABLE_BALANCE)
+        balance = entry.claimable_balance
+        self.assertEqual(balance.balance_id, b"\x55" * 32)
+        self.assertEqual(balance.amount, 5_000_000)
+        self.assertIsNone(balance.flags)
+        first, second = balance.claimants
+        self.assertEqual(first.predicate.predicate_type, 0)
+        and_predicate = second.predicate
+        self.assertEqual(and_predicate.predicate_type, 1)
+        before, negated = and_predicate.children
+        self.assertEqual(before.time, 1_800_000_000)
+        self.assertEqual(negated.child.time, 86_400)
+
+    def test_claimable_balance_v1_flags_and_absent_not_predicate(self) -> None:
+        _, raw = _fixture(LEDGER_ENTRY_DIR, "claimable-balance-ext-v1-flags")
+        balance = xdr_codec.decode_ledger_entry(raw).claimable_balance
+        self.assertEqual(balance.flags, 1)
+        (claimant,) = balance.claimants
+        absent, relative = claimant.predicate.children
+        self.assertIsNone(absent.child)
+        self.assertEqual(relative.time, 3_600)
+
+    def test_liquidity_pool_fields(self) -> None:
+        _, raw = _fixture(LEDGER_ENTRY_DIR, "liquidity-pool-constant-product")
+        pool = xdr_codec.decode_ledger_entry(raw).liquidity_pool
+        self.assertEqual(pool.pool_id, b"\x66" * 32)
+        self.assertEqual(pool.asset_a.asset_type, 0)
+        self.assertEqual(pool.asset_b.asset_type, 1)
+        self.assertEqual((pool.fee, pool.reserve_a, pool.reserve_b), (30, 10_000_000, 20_000_000))
+        self.assertEqual((pool.total_pool_shares, pool.pool_shares_trust_line_count), (14_142_135, 3))
+
+    def test_every_config_setting_arm_roundtrips(self) -> None:
+        vectors = json.loads(CONFIG_SETTING_VECTORS.read_text(encoding="utf-8"))["vectors"]
+        self.assertEqual(sorted(int(k) for k in vectors), list(range(21)))
+        for key, vector in vectors.items():
+            with self.subTest(setting_id=key, name=vector["name"]):
+                raw = base64.b64decode(vector["value_base64"], validate=True)
+                entry = xdr_codec.decode_xdr("LedgerEntry", raw)
+                self.assertEqual(entry.entry_type, xdr_codec.LEDGER_ENTRY_TYPE_CONFIG_SETTING)
+                self.assertEqual(entry.config_setting.setting_id, int(key))
+                self.assertEqual(xdr_codec.encode_xdr("LedgerEntry", entry), raw)
+
+    def test_config_setting_values(self) -> None:
+        _, raw = _fixture(LEDGER_ENTRY_DIR, "config-setting-contract-compute")
+        setting = xdr_codec.decode_ledger_entry(raw).config_setting
+        self.assertEqual(setting.value, (500_000_000, 100_000_000, 25, 40_000_000))
+        _, raw = _fixture(LEDGER_ENTRY_DIR, "config-setting-cost-params-cpu")
+        self.assertEqual(xdr_codec.decode_ledger_entry(raw).config_setting.value, ((100, 0), (101, -2)))
+        _, raw = _fixture(LEDGER_ENTRY_DIR, "config-setting-eviction-iterator")
+        self.assertEqual(xdr_codec.decode_ledger_entry(raw).config_setting.value, (4, True, 123_456_789))
+
+    def test_bool_word_other_than_zero_or_one_is_rejected(self) -> None:
+        # stellar-xdr reads any word other than 1 as false; that cannot round-trip, so
+        # this codec rejects it instead of silently normalising.
+        _, raw = _fixture(LEDGER_ENTRY_DIR, "config-setting-eviction-iterator")
+        offset = raw.index((4).to_bytes(4, "big") + (1).to_bytes(4, "big")) + 4
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.decode_xdr("LedgerEntry", _patched(raw, offset, 1, 2))
+        self.assertIn("invalid bool word: 2", str(caught.exception))
+
+    def test_cost_params_over_the_count_limit_are_rejected(self) -> None:
+        _, raw = _fixture(LEDGER_ENTRY_DIR, "config-setting-cost-params-cpu")
+        offset = raw.index((6).to_bytes(4, "big") + (2).to_bytes(4, "big")) + 4
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.decode_xdr("LedgerEntry", _patched(raw, offset, 2, 1025))
+        self.assertIn("exceeds maximum 1024", str(caught.exception))
+
+    def test_more_than_ten_claimants_are_rejected(self) -> None:
+        _, raw = _fixture(LEDGER_ENTRY_DIR, "claimable-balance-predicates")
+        offset = raw.index(b"\x55" * 32) + 32
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.decode_xdr("LedgerEntry", _patched(raw, offset, 2, 11))
+        self.assertIn("claimants length prefix 11 exceeds maximum 10", str(caught.exception))
+
+    def test_unsupported_ext_discriminants_are_rejected(self) -> None:
+        _, raw = _fixture(LEDGER_ENTRY_DIR, "claimable-balance-ext-v1-flags")
+        offset = len(raw) - 4 - 4 - 4 - 4  # LedgerEntry ext, flags, nested ext, entry ext
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.decode_xdr("LedgerEntry", _patched(raw, offset, 1, 2))
+        self.assertIn("ClaimableBalanceEntry ext discriminant: 2", str(caught.exception))
+
+    def test_nesting_beyond_the_predicate_depth_limit_is_a_codec_error(self) -> None:
+        from tests import claimant_xdr
+
+        predicate = claimant_xdr.ClaimPredicate(predicate_type=claimant_xdr.CLAIM_PREDICATE_UNCONDITIONAL)
+        for _ in range(claimant_xdr.MAX_PREDICATE_DEPTH + 1):
+            predicate = claimant_xdr.ClaimPredicate(
+                predicate_type=claimant_xdr.CLAIM_PREDICATE_NOT, child=predicate
+            )
+        with self.assertRaises(claimant_xdr.ClaimantCodecError):
+            claimant_xdr.encode_predicate(xdr_codec.XdrWriter(), predicate)
+
+    def test_encoding_rejects_malformed_values(self) -> None:
+        from tests import config_setting_xdr
+
+        writer = xdr_codec.XdrWriter()
+        for entry in (
+            config_setting_xdr.ConfigSettingEntry(99, 1),
+            config_setting_xdr.ConfigSettingEntry(0, 2**32),
+            config_setting_xdr.ConfigSettingEntry(1, (1, 2, 3)),
+            config_setting_xdr.ConfigSettingEntry(13, (1, 1, 2)),
+        ):
+            with self.subTest(entry=entry), self.assertRaises(config_setting_xdr.ConfigSettingCodecError):
+                config_setting_xdr.encode_config_setting_entry(writer, entry)
+
+
+class PreconditionsV2CodecTests(unittest.TestCase):
+    """PRECOND_V2 (issue #718)."""
+
+    def test_fixtures_roundtrip_and_decode_every_field(self) -> None:
+        for slug in ("precond-v2-all-fields", "precond-v2-empty"):
+            with self.subTest(slug):
+                _, raw = _fixture(ENVELOPE_DIR, slug)
+                envelope = xdr_codec.decode_xdr("TransactionEnvelope", raw)
+                self.assertEqual(xdr_codec.encode_xdr("TransactionEnvelope", envelope), raw)
+        _, raw = _fixture(ENVELOPE_DIR, "precond-v2-all-fields")
+        cond = xdr_codec.decode_transaction_envelope(raw).v1.tx.cond
+        self.assertEqual(cond.precond_type, xdr_codec.PRECOND_V2)
+        v2 = cond.v2
+        self.assertEqual((v2.time_bounds.min_time, v2.time_bounds.max_time), (1_000, 2_000_000_000))
+        self.assertEqual((v2.ledger_bounds.min_ledger, v2.ledger_bounds.max_ledger), (10, 0))
+        self.assertEqual((v2.min_seq_num, v2.min_seq_age, v2.min_seq_ledger_gap), (3_456_788, 3_600, 5))
+        plain, signed = v2.extra_signers
+        self.assertEqual((plain.key_type, plain.key, plain.payload), (0, b"\x99" * 32, None))
+        self.assertEqual((signed.key_type, signed.payload), (3, bytes([1, 2, 3, 4, 5])))
+        _, raw = _fixture(ENVELOPE_DIR, "precond-v2-empty")
+        empty = xdr_codec.decode_transaction_envelope(raw).v1.tx.cond.v2
+        self.assertEqual(
+            (empty.time_bounds, empty.ledger_bounds, empty.min_seq_num, empty.extra_signers),
+            (None, None, None, ()),
+        )
+
+    def test_failure_fixture_is_rejected(self) -> None:
+        data, raw = _fixture(ENVELOPE_DIR, "precond-v2-three-extra-signers")
+        self.assertEqual(data["kind"], "decode-failure")
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.decode_xdr("TransactionEnvelope", raw)
+        self.assertIn("extraSigners length prefix 3 exceeds maximum 2", str(caught.exception))
+
+    def test_every_truncation_is_rejected(self) -> None:
+        _, raw = _fixture(ENVELOPE_DIR, "precond-v2-all-fields")
+        for length in range(len(raw)):
+            with self.subTest(length=length), self.assertRaises(xdr_codec.XdrCodecError):
+                xdr_codec.decode_xdr("TransactionEnvelope", raw[:length])
+
+    def test_unknown_signer_key_type_and_oversize_payload_are_rejected(self) -> None:
+        _, raw = _fixture(ENVELOPE_DIR, "precond-v2-all-fields")
+        signed = raw.index(b"\xaa" * 32) - 4
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.decode_xdr("TransactionEnvelope", _patched(raw, signed, 3, 4))
+        self.assertIn("unknown SignerKeyType discriminant: 4", str(caught.exception))
+        length = raw.index(b"\xaa" * 32) + 32
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.decode_xdr("TransactionEnvelope", _patched(raw, length, 5, 65))
+        self.assertIn("exceeds maximum allowed 64", str(caught.exception))
+
+    def test_encoding_rejects_a_missing_v2_body(self) -> None:
+        with self.assertRaises(xdr_codec.XdrCodecError):
+            xdr_codec._encode_preconditions(
+                xdr_codec.XdrWriter(), xdr_codec.Preconditions(precond_type=xdr_codec.PRECOND_V2)
+            )
+
+
+class CreateContractCodecTests(unittest.TestCase):
+    """HOST_FUNCTION_TYPE_CREATE_CONTRACT and CREATE_CONTRACT_V2 (issue #718)."""
+
+    def _host_function(self, slug: str) -> xdr_codec.HostFunction:
+        _, raw = _fixture(ENVELOPE_DIR, slug)
+        envelope = xdr_codec.decode_xdr("TransactionEnvelope", raw)
+        self.assertEqual(xdr_codec.encode_xdr("TransactionEnvelope", envelope), raw)
+        return envelope.v1.tx.operations[0].body.invoke_host_function.host_function
+
+    def test_create_contract_from_address(self) -> None:
+        function = self._host_function("create-contract-from-address")
+        self.assertEqual(function.host_function_type, xdr_codec.HOST_FUNCTION_TYPE_CREATE_CONTRACT)
+        args = function.create_contract
+        self.assertIsNone(args.constructor_args)
+        preimage = args.contract_id_preimage
+        self.assertEqual(preimage.preimage_type, xdr_codec.CONTRACT_ID_PREIMAGE_FROM_ADDRESS)
+        self.assertEqual(preimage.salt, b"\x42" * 32)
+        self.assertEqual(args.executable.wasm_hash, b"\x99" * 32)
+
+    def test_create_contract_v2_with_asset_preimage_and_constructor_args(self) -> None:
+        function = self._host_function("create-contract-v2-constructor-args")
+        self.assertEqual(function.host_function_type, xdr_codec.HOST_FUNCTION_TYPE_CREATE_CONTRACT_V2)
+        args = function.create_contract
+        self.assertEqual(args.contract_id_preimage.preimage_type, xdr_codec.CONTRACT_ID_PREIMAGE_FROM_ASSET)
+        self.assertEqual(args.executable.executable_type, xdr_codec.CONTRACT_EXECUTABLE_STELLAR_ASSET)
+        self.assertEqual(args.constructor_args, [("u32", 7), ("symbol", "admin")])
+
+    def test_create_contract_v2_with_external_reference(self) -> None:
+        args = self._host_function("create-contract-v2-external-ref").create_contract
+        self.assertEqual(args.constructor_args, [])
+        reference = args.executable.external_ref
+        self.assertEqual(reference.tag, "v1")
+        self.assertEqual(reference.executable_owner.contract_id, b"\xcd" * 32)
+
+    def test_failure_fixture_is_rejected(self) -> None:
+        data, raw = _fixture(ENVELOPE_DIR, "create-contract-unknown-preimage-type")
+        self.assertEqual(data["kind"], "decode-failure")
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.decode_xdr("TransactionEnvelope", raw)
+        self.assertIn("unknown ContractIDPreimageType discriminant: 2", str(caught.exception))
+
+    def test_every_truncation_is_rejected(self) -> None:
+        for slug in ("create-contract-from-address", "create-contract-v2-constructor-args"):
+            _, raw = _fixture(ENVELOPE_DIR, slug)
+            for length in range(len(raw)):
+                with self.subTest(slug=slug, length=length), self.assertRaises(xdr_codec.XdrCodecError):
+                    xdr_codec.decode_xdr("TransactionEnvelope", raw[:length])
+
+    def test_invalid_constructor_argument_is_a_codec_error(self) -> None:
+        _, raw = _fixture(ENVELOPE_DIR, "create-contract-v2-constructor-args")
+        offset = raw.index((3).to_bytes(4, "big") + (7).to_bytes(4, "big"))
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.decode_xdr("TransactionEnvelope", _patched(raw, offset, 3, 23))
+        self.assertIn("invalid SCVal in vector", str(caught.exception))
+
+    def test_constructor_args_must_match_the_arm(self) -> None:
+        v1 = self._host_function("create-contract-from-address")
+        v2 = self._host_function("create-contract-v2-constructor-args")
+        with self.assertRaises(xdr_codec.XdrCodecError):
+            xdr_codec._encode_create_contract_args(xdr_codec.XdrWriter(), v1.create_contract, True)
+        with self.assertRaises(xdr_codec.XdrCodecError):
+            xdr_codec._encode_create_contract_args(xdr_codec.XdrWriter(), v2.create_contract, False)
 
 
 class LedgerEntryCodecTests(unittest.TestCase):

@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-ledger-entry-config-setting-contract-compute",
+  "fixtureSha256": "f68ad4c1583dbff5abef3c59fb534ca065906adfba7ac915e69248acbad418bb",
+  "method": "structural",
+  "checkedAt": "2026-12-20T11:23:23Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "acd207678993"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

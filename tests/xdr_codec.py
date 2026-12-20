@@ -109,8 +109,10 @@ instead of being silently accepted:
   :mod:`tests.operation_xdr`; ``REVOKE_SPONSORSHIP`` reads a ``LedgerKey`` with
   :mod:`tests.ledger_key_xdr` and ``CREATE_CLAIMABLE_BALANCE`` a ``Claimant``
   with :mod:`tests.claimant_xdr`. Only an undefined number is rejected.
-- ``HostFunctionType``: ``INVOKE_CONTRACT`` and ``UPLOAD_CONTRACT_WASM``.
-- ``PreconditionType``: ``PRECOND_NONE`` and ``PRECOND_TIME``.
+- ``HostFunctionType``: ``INVOKE_CONTRACT``, ``CREATE_CONTRACT``,
+  ``UPLOAD_CONTRACT_WASM`` and ``CREATE_CONTRACT_V2``. A ``CREATE_CONTRACT_V2``
+  constructor-argument vector is read with ``tests/scval_xdr.py``.
+- ``PreconditionType``: ``PRECOND_NONE``, ``PRECOND_TIME`` and ``PRECOND_V2``.
 - ``SCVal`` vectors (contract call arguments): any ``ScVal`` the
   ``tests/scval_xdr.py`` codec implements.
 - ``SorobanAuthorizationEntry`` vectors: ``SOROBAN_CREDENTIALS_SOURCE_ACCOUNT``
@@ -122,11 +124,12 @@ instead of being silently accepted:
   ``DATA``, ``CLAIMABLE_BALANCE``, ``LIQUIDITY_POOL``, ``CONTRACT_DATA``, ``CONTRACT_CODE``,
   ``CONFIG_SETTING`` and ``TTL``), non-empty.
 - ``LedgerEntry``: the ``ACCOUNT``, ``TRUSTLINE``, ``OFFER``, ``DATA``,
-  ``CONTRACT_DATA``, ``CONTRACT_CODE`` and ``TTL`` arms, with every ``ext`` arm of ``AccountEntry``
-  (V1, V2, V3), ``TrustLineEntry`` (V1, V2) and ``LedgerEntry`` (V1) and the empty arm of the other
-  entries' ``ext``, and the embedded ``SCVal`` key/value decoded in full by
-  ``tests/scval_xdr.py`` (every ScVal arm that module implements, not only ``SCV_U32`` and
-  ``SCV_SYMBOL``).
+  ``CLAIMABLE_BALANCE``, ``LIQUIDITY_POOL``, ``CONTRACT_DATA``, ``CONTRACT_CODE``,
+  ``CONFIG_SETTING`` (every ``ConfigSettingID``, see ``tests/config_setting_xdr.py``)
+  and ``TTL`` arms, with every ``ext`` arm of ``AccountEntry`` (V1, V2, V3),
+  ``TrustLineEntry`` (V1, V2) and ``LedgerEntry`` (V1) and the empty arm of the
+  other entries' ``ext``, and the embedded ``SCVal`` key/value decoded in full by
+  ``tests/scval_xdr.py`` (every ScVal arm that module implements).
 """
 from __future__ import annotations
 
@@ -135,7 +138,7 @@ import struct
 from dataclasses import dataclass
 from typing import Any
 
-from . import operation_xdr, scval_xdr
+from . import claimant_xdr, config_setting_xdr, operation_xdr, scval_xdr
 
 
 class XdrCodecError(ValueError):
@@ -363,9 +366,33 @@ class TimeBounds:
 
 
 @dataclass(frozen=True)
+class LedgerBounds:
+    min_ledger: int  # uint32
+    max_ledger: int  # uint32; 0 means no maximum
+
+
+@dataclass(frozen=True)
+class SignerKey:
+    key_type: int  # SignerKeyType: 0 ed25519, 1 pre-auth tx, 2 hash(x), 3 signed payload
+    key: bytes  # 32 bytes
+    payload: bytes | None = None  # up to 64 bytes, for the signed-payload arm only
+
+
+@dataclass(frozen=True)
+class PreconditionsV2:
+    time_bounds: TimeBounds | None
+    ledger_bounds: LedgerBounds | None
+    min_seq_num: int | None  # SequenceNumber (int64)
+    min_seq_age: int  # Duration (uint64)
+    min_seq_ledger_gap: int  # uint32
+    extra_signers: tuple  # SignerKey values, at most 2
+
+
+@dataclass(frozen=True)
 class Preconditions:
     precond_type: int  # PreconditionType
     time_bounds: TimeBounds | None = None  # for PRECOND_TIME
+    v2: PreconditionsV2 | None = None  # for PRECOND_V2
 
 
 @dataclass(frozen=True)
@@ -537,6 +564,28 @@ class TTLEntry:
 
 
 @dataclass(frozen=True)
+class ClaimableBalanceEntry:
+    balance_id: bytes  # ClaimableBalanceID, arm V0: a 32-byte hash
+    claimants: tuple  # claimant_xdr.Claimant values, at most 10
+    asset: Asset
+    amount: int  # int64
+    flags: int | None = None  # ext arm V1 flags (uint32); None for ext arm V0
+
+
+@dataclass(frozen=True)
+class LiquidityPoolEntry:
+    # Body arm LIQUIDITY_POOL_CONSTANT_PRODUCT, the only arm the definition has.
+    pool_id: bytes  # 32 bytes
+    asset_a: Asset
+    asset_b: Asset
+    fee: int  # int32, basis points
+    reserve_a: int  # int64
+    reserve_b: int  # int64
+    total_pool_shares: int  # int64
+    pool_shares_trust_line_count: int  # int64
+
+
+@dataclass(frozen=True)
 class LedgerEntryExtensionV1:
     sponsoring_id: PublicKey | None  # SponsorshipDescriptor (AccountID*)
 
@@ -549,8 +598,11 @@ class LedgerEntry:
     trustline: TrustLineEntry | None = None
     offer: OfferEntry | None = None
     data: DataEntry | None = None
+    claimable_balance: ClaimableBalanceEntry | None = None
+    liquidity_pool: LiquidityPoolEntry | None = None
     contract_data: ContractDataEntry | None = None
     contract_code: ContractCodeEntry | None = None
+    config_setting: config_setting_xdr.ConfigSettingEntry | None = None
     ttl: TTLEntry | None = None
     ext_v1: LedgerEntryExtensionV1 | None = None  # None is LedgerEntry.ext's void (V0) arm
 
@@ -575,11 +627,34 @@ class InvokeContractArgs:
     args: list  # SCVal vector; each element is a tests/scval_xdr.py (kind, payload) tuple
 
 
+# ContractIDPreimageType
+CONTRACT_ID_PREIMAGE_FROM_ADDRESS = 0
+CONTRACT_ID_PREIMAGE_FROM_ASSET = 1
+
+
+@dataclass(frozen=True)
+class ContractIDPreimage:
+    preimage_type: int  # ContractIDPreimageType
+    address: SCAddress | None = None  # for CONTRACT_ID_PREIMAGE_FROM_ADDRESS
+    salt: bytes | None = None  # 32 bytes, for CONTRACT_ID_PREIMAGE_FROM_ADDRESS
+    asset: Asset | None = None  # for CONTRACT_ID_PREIMAGE_FROM_ASSET
+
+
+@dataclass(frozen=True)
+class CreateContractArgs:
+    contract_id_preimage: ContractIDPreimage
+    executable: ContractExecutable
+    # CreateContractArgsV2.constructorArgs: a list of tests/scval_xdr.py tuples for
+    # HOST_FUNCTION_TYPE_CREATE_CONTRACT_V2, and None for CREATE_CONTRACT (V1 has none).
+    constructor_args: list | None = None
+
+
 @dataclass(frozen=True)
 class HostFunction:
     host_function_type: int  # HostFunctionType
     invoke_contract: InvokeContractArgs | None = None  # for HOST_FUNCTION_TYPE_INVOKE_CONTRACT
     wasm: bytes | None = None  # for HOST_FUNCTION_TYPE_UPLOAD_CONTRACT_WASM
+    create_contract: CreateContractArgs | None = None  # for CREATE_CONTRACT and CREATE_CONTRACT_V2
 
 
 # SorobanCredentialsType
@@ -1123,6 +1198,93 @@ def _encode_time_bounds(writer: XdrWriter, bounds: TimeBounds) -> None:
     writer.write_uint64(bounds.max_time)
 
 
+# SignerKeyType values for ``SignerKey`` (Stellar-types.x lines 45-58)
+SIGNER_KEY_TYPE_ED25519 = 0
+SIGNER_KEY_TYPE_PRE_AUTH_TX = 1
+SIGNER_KEY_TYPE_HASH_X = 2
+SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD = 3
+MAX_EXTRA_SIGNERS = 2
+MAX_SIGNED_PAYLOAD_BYTES = 64
+
+
+def _decode_signer_key(reader: XdrReader) -> SignerKey:
+    key_type = reader.read_int32()
+    if key_type in (
+        SIGNER_KEY_TYPE_ED25519,
+        SIGNER_KEY_TYPE_PRE_AUTH_TX,
+        SIGNER_KEY_TYPE_HASH_X,
+    ):
+        return SignerKey(key_type=key_type, key=reader.read_fixed_opaque(32))
+    if key_type == SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD:
+        key = reader.read_fixed_opaque(32)
+        payload = reader.read_var_opaque(MAX_SIGNED_PAYLOAD_BYTES)
+        return SignerKey(key_type=key_type, key=key, payload=payload)
+    raise XdrCodecError(f"unknown SignerKeyType discriminant: {key_type}")
+
+
+def _encode_signer_key(writer: XdrWriter, signer: SignerKey) -> None:
+    writer.write_int32(signer.key_type)
+    if signer.key_type not in (
+        SIGNER_KEY_TYPE_ED25519,
+        SIGNER_KEY_TYPE_PRE_AUTH_TX,
+        SIGNER_KEY_TYPE_HASH_X,
+        SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD,
+    ):
+        raise XdrCodecError(f"unknown SignerKeyType discriminant: {signer.key_type}")
+    if len(signer.key) != 32:
+        raise XdrCodecError("signer key must be 32 bytes")
+    writer.write_fixed_opaque(signer.key)
+    if signer.key_type == SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD:
+        if signer.payload is None:
+            raise XdrCodecError("payload required for SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD")
+        writer.write_var_opaque(signer.payload, max_length=MAX_SIGNED_PAYLOAD_BYTES)
+
+
+def _decode_preconditions_v2(reader: XdrReader) -> PreconditionsV2:
+    time_bounds = (
+        _decode_time_bounds(reader) if _read_optional_flag(reader, "timeBounds") else None
+    )
+    ledger_bounds = None
+    if _read_optional_flag(reader, "ledgerBounds"):
+        ledger_bounds = LedgerBounds(
+            min_ledger=reader.read_uint32(), max_ledger=reader.read_uint32()
+        )
+    min_seq_num = reader.read_int64() if _read_optional_flag(reader, "minSeqNum") else None
+    min_seq_age = reader.read_uint64()
+    min_seq_ledger_gap = reader.read_uint32()
+    count = _read_vector_length(reader, MAX_EXTRA_SIGNERS, "extraSigners")
+    return PreconditionsV2(
+        time_bounds=time_bounds,
+        ledger_bounds=ledger_bounds,
+        min_seq_num=min_seq_num,
+        min_seq_age=min_seq_age,
+        min_seq_ledger_gap=min_seq_ledger_gap,
+        extra_signers=tuple(_decode_signer_key(reader) for _ in range(count)),
+    )
+
+
+def _encode_preconditions_v2(writer: XdrWriter, v2: PreconditionsV2) -> None:
+    _write_optional_flag(writer, v2.time_bounds is not None)
+    if v2.time_bounds is not None:
+        _encode_time_bounds(writer, v2.time_bounds)
+    _write_optional_flag(writer, v2.ledger_bounds is not None)
+    if v2.ledger_bounds is not None:
+        writer.write_uint32(v2.ledger_bounds.min_ledger)
+        writer.write_uint32(v2.ledger_bounds.max_ledger)
+    _write_optional_flag(writer, v2.min_seq_num is not None)
+    if v2.min_seq_num is not None:
+        writer.write_int64(v2.min_seq_num)
+    writer.write_uint64(v2.min_seq_age)
+    writer.write_uint32(v2.min_seq_ledger_gap)
+    if len(v2.extra_signers) > MAX_EXTRA_SIGNERS:
+        raise XdrCodecError(
+            f"extraSigners length {len(v2.extra_signers)} exceeds maximum {MAX_EXTRA_SIGNERS}"
+        )
+    writer.write_uint32(len(v2.extra_signers))
+    for signer in v2.extra_signers:
+        _encode_signer_key(writer, signer)
+
+
 def _decode_preconditions(reader: XdrReader) -> Preconditions:
     precond_type = reader.read_int32()
     if precond_type == PRECOND_NONE:
@@ -1130,10 +1292,7 @@ def _decode_preconditions(reader: XdrReader) -> Preconditions:
     elif precond_type == PRECOND_TIME:
         return Preconditions(precond_type=precond_type, time_bounds=_decode_time_bounds(reader))
     elif precond_type == PRECOND_V2:
-        raise XdrCodecError(
-            "unsupported Preconditions arm: PRECOND_V2 is not implemented by the "
-            "independent codec"
-        )
+        return Preconditions(precond_type=precond_type, v2=_decode_preconditions_v2(reader))
     else:
         raise XdrCodecError(f"unknown PreconditionType discriminant: {precond_type}")
 
@@ -1147,10 +1306,9 @@ def _encode_preconditions(writer: XdrWriter, cond: Preconditions) -> None:
             raise XdrCodecError("time_bounds required for PRECOND_TIME")
         _encode_time_bounds(writer, cond.time_bounds)
     elif cond.precond_type == PRECOND_V2:
-        raise XdrCodecError(
-            "unsupported Preconditions arm: PRECOND_V2 is not implemented by the "
-            "independent codec"
-        )
+        if cond.v2 is None:
+            raise XdrCodecError("v2 required for PRECOND_V2")
+        _encode_preconditions_v2(writer, cond.v2)
     else:
         raise XdrCodecError(f"unknown PreconditionType discriminant: {cond.precond_type}")
 
@@ -1230,6 +1388,57 @@ def _encode_scval_vector(writer: XdrWriter, values: list) -> None:
             writer.write_raw(scval_xdr.encode(value))
         except scval_xdr.XdrEncodeError as exc:
             raise XdrCodecError(f"invalid SCVal in vector: {exc}") from None
+
+
+def _decode_contract_id_preimage(reader: XdrReader) -> ContractIDPreimage:
+    preimage_type = reader.read_int32()
+    if preimage_type == CONTRACT_ID_PREIMAGE_FROM_ADDRESS:
+        address = _decode_sc_address(reader)
+        return ContractIDPreimage(
+            preimage_type=preimage_type, address=address, salt=reader.read_fixed_opaque(32)
+        )
+    if preimage_type == CONTRACT_ID_PREIMAGE_FROM_ASSET:
+        return ContractIDPreimage(preimage_type=preimage_type, asset=_decode_asset(reader))
+    raise XdrCodecError(f"unknown ContractIDPreimageType discriminant: {preimage_type}")
+
+
+def _encode_contract_id_preimage(writer: XdrWriter, preimage: ContractIDPreimage) -> None:
+    writer.write_int32(preimage.preimage_type)
+    if preimage.preimage_type == CONTRACT_ID_PREIMAGE_FROM_ADDRESS:
+        if preimage.address is None or preimage.salt is None or len(preimage.salt) != 32:
+            raise XdrCodecError(
+                "address and a 32-byte salt required for CONTRACT_ID_PREIMAGE_FROM_ADDRESS"
+            )
+        _encode_sc_address(writer, preimage.address)
+        writer.write_fixed_opaque(preimage.salt)
+    elif preimage.preimage_type == CONTRACT_ID_PREIMAGE_FROM_ASSET:
+        if preimage.asset is None:
+            raise XdrCodecError("asset required for CONTRACT_ID_PREIMAGE_FROM_ASSET")
+        _encode_asset(writer, preimage.asset)
+    else:
+        raise XdrCodecError(f"unknown ContractIDPreimageType discriminant: {preimage.preimage_type}")
+
+
+def _decode_create_contract_args(reader: XdrReader, with_constructor_args: bool) -> CreateContractArgs:
+    preimage = _decode_contract_id_preimage(reader)
+    executable = _decode_contract_executable(reader)
+    constructor_args = _decode_scval_vector(reader) if with_constructor_args else None
+    return CreateContractArgs(
+        contract_id_preimage=preimage, executable=executable, constructor_args=constructor_args
+    )
+
+
+def _encode_create_contract_args(
+    writer: XdrWriter, args: CreateContractArgs, with_constructor_args: bool
+) -> None:
+    if with_constructor_args != (args.constructor_args is not None):
+        raise XdrCodecError(
+            "constructor_args is required for CREATE_CONTRACT_V2 and not allowed for CREATE_CONTRACT"
+        )
+    _encode_contract_id_preimage(writer, args.contract_id_preimage)
+    _encode_contract_executable(writer, args.executable)
+    if args.constructor_args is not None:
+        _encode_scval_vector(writer, args.constructor_args)
 
 
 def _decode_invoke_contract_args(reader: XdrReader) -> InvokeContractArgs:
@@ -1380,9 +1589,11 @@ def _decode_host_function(reader: XdrReader) -> HostFunction:
     elif host_type == HOST_FUNCTION_TYPE_UPLOAD_CONTRACT_WASM:
         return HostFunction(host_function_type=host_type, wasm=reader.read_var_opaque())
     elif host_type in (HOST_FUNCTION_TYPE_CREATE_CONTRACT, HOST_FUNCTION_TYPE_CREATE_CONTRACT_V2):
-        raise XdrCodecError(
-            f"unsupported HostFunctionType arm: {host_type} is not implemented by the "
-            "independent codec"
+        return HostFunction(
+            host_function_type=host_type,
+            create_contract=_decode_create_contract_args(
+                reader, host_type == HOST_FUNCTION_TYPE_CREATE_CONTRACT_V2
+            ),
         )
     else:
         raise XdrCodecError(f"unknown HostFunctionType discriminant: {host_type}")
@@ -1403,9 +1614,12 @@ def _encode_host_function(writer: XdrWriter, host_function: HostFunction) -> Non
         HOST_FUNCTION_TYPE_CREATE_CONTRACT,
         HOST_FUNCTION_TYPE_CREATE_CONTRACT_V2,
     ):
-        raise XdrCodecError(
-            f"unsupported HostFunctionType arm: {host_function.host_function_type} is not "
-            "implemented by the independent codec"
+        if host_function.create_contract is None:
+            raise XdrCodecError("create_contract required for the CREATE_CONTRACT arms")
+        _encode_create_contract_args(
+            writer,
+            host_function.create_contract,
+            host_function.host_function_type == HOST_FUNCTION_TYPE_CREATE_CONTRACT_V2,
         )
     else:
         raise XdrCodecError(
@@ -2170,8 +2384,7 @@ def encode_ledger_close_meta(meta: LedgerCloseMeta) -> bytes:
 
 # --------------------------------------------- ContractExecutable Codec
 
-def decode_contract_executable(raw: bytes) -> ContractExecutable:
-    reader = XdrReader(raw)
+def _decode_contract_executable(reader: XdrReader) -> ContractExecutable:
     exec_type = reader.read_int32()
     if exec_type == CONTRACT_EXECUTABLE_WASM:
         wasm_hash = reader.read_fixed_opaque(32)
@@ -2185,13 +2398,17 @@ def decode_contract_executable(raw: bytes) -> ContractExecutable:
         exec_val = ContractExecutable(executable_type=exec_type, external_ref=ref)
     else:
         raise XdrCodecError(f"unknown ContractExecutableType discriminant: {exec_type}")
+    return exec_val
 
+
+def decode_contract_executable(raw: bytes) -> ContractExecutable:
+    reader = XdrReader(raw)
+    exec_val = _decode_contract_executable(reader)
     reader.assert_eof()
     return exec_val
 
 
-def encode_contract_executable(val: ContractExecutable) -> bytes:
-    writer = XdrWriter()
+def _encode_contract_executable(writer: XdrWriter, val: ContractExecutable) -> None:
     writer.write_int32(val.executable_type)
     if val.executable_type == CONTRACT_EXECUTABLE_WASM:
         if val.wasm_hash is None or len(val.wasm_hash) != 32:
@@ -2207,6 +2424,10 @@ def encode_contract_executable(val: ContractExecutable) -> bytes:
     else:
         raise XdrCodecError(f"unknown ContractExecutableType discriminant: {val.executable_type}")
 
+
+def encode_contract_executable(val: ContractExecutable) -> bytes:
+    writer = XdrWriter()
+    _encode_contract_executable(writer, val)
     return writer.to_bytes()
 
 
@@ -2656,6 +2877,96 @@ def _encode_data_entry(writer: XdrWriter, entry: DataEntry) -> None:
     writer.write_int32(0)  # DataEntry ext V0
 
 
+MAX_CLAIMANTS = 10
+
+
+def _decode_claimable_balance_entry(reader: XdrReader) -> ClaimableBalanceEntry:
+    id_type = reader.read_int32()
+    if id_type != 0:
+        raise XdrCodecError(f"unknown ClaimableBalanceIDType discriminant: {id_type}")
+    balance_id = reader.read_fixed_opaque(32)
+    count = _read_vector_length(reader, MAX_CLAIMANTS, "claimants")
+    try:
+        claimants = tuple(
+            claimant_xdr.decode_claimant(reader, _decode_public_key) for _ in range(count)
+        )
+    except claimant_xdr.ClaimantCodecError as exc:
+        raise XdrCodecError(str(exc)) from None
+    asset = _decode_asset(reader)
+    amount = reader.read_int64()
+    ext = reader.read_int32()
+    flags = None
+    if ext == 1:
+        inner = reader.read_int32()
+        if inner != 0:
+            raise XdrCodecError(f"unsupported ClaimableBalanceEntryExtensionV1 ext discriminant: {inner}")
+        flags = reader.read_uint32()
+    elif ext != 0:
+        raise XdrCodecError(f"unsupported ClaimableBalanceEntry ext discriminant: {ext}")
+    return ClaimableBalanceEntry(
+        balance_id=balance_id, claimants=claimants, asset=asset, amount=amount, flags=flags
+    )
+
+
+def _encode_claimable_balance_entry(writer: XdrWriter, entry: ClaimableBalanceEntry) -> None:
+    if len(entry.balance_id) != 32:
+        raise XdrCodecError("balance_id must be 32 bytes")
+    if len(entry.claimants) > MAX_CLAIMANTS:
+        raise XdrCodecError(
+            f"claimants length {len(entry.claimants)} exceeds maximum {MAX_CLAIMANTS}"
+        )
+    writer.write_int32(0)  # CLAIMABLE_BALANCE_ID_TYPE_V0
+    writer.write_fixed_opaque(entry.balance_id)
+    writer.write_uint32(len(entry.claimants))
+    try:
+        for claimant in entry.claimants:
+            claimant_xdr.encode_claimant(writer, claimant, _encode_public_key)
+    except claimant_xdr.ClaimantCodecError as exc:
+        raise XdrCodecError(str(exc)) from None
+    _encode_asset(writer, entry.asset)
+    writer.write_int64(entry.amount)
+    if entry.flags is None:
+        writer.write_int32(0)
+    else:
+        writer.write_int32(1)
+        writer.write_int32(0)
+        writer.write_uint32(entry.flags)
+
+
+LIQUIDITY_POOL_CONSTANT_PRODUCT = 0
+
+
+def _decode_liquidity_pool_entry(reader: XdrReader) -> LiquidityPoolEntry:
+    pool_id = reader.read_fixed_opaque(32)
+    pool_type = reader.read_int32()
+    if pool_type != LIQUIDITY_POOL_CONSTANT_PRODUCT:
+        raise XdrCodecError(f"unknown LiquidityPoolType discriminant: {pool_type}")
+    return LiquidityPoolEntry(
+        pool_id=pool_id,
+        asset_a=_decode_asset(reader),
+        asset_b=_decode_asset(reader),
+        fee=reader.read_int32(),
+        reserve_a=reader.read_int64(),
+        reserve_b=reader.read_int64(),
+        total_pool_shares=reader.read_int64(),
+        pool_shares_trust_line_count=reader.read_int64(),
+    )
+
+
+def _encode_liquidity_pool_entry(writer: XdrWriter, entry: LiquidityPoolEntry) -> None:
+    if len(entry.pool_id) != 32:
+        raise XdrCodecError("pool_id must be 32 bytes")
+    writer.write_fixed_opaque(entry.pool_id)
+    writer.write_int32(LIQUIDITY_POOL_CONSTANT_PRODUCT)
+    _encode_asset(writer, entry.asset_a)
+    _encode_asset(writer, entry.asset_b)
+    writer.write_int32(entry.fee)
+    writer.write_int64(entry.reserve_a)
+    writer.write_int64(entry.reserve_b)
+    writer.write_int64(entry.total_pool_shares)
+    writer.write_int64(entry.pool_shares_trust_line_count)
+
+
 def decode_ledger_entry(raw: bytes) -> LedgerEntry:
     reader = XdrReader(raw)
     last_modified = reader.read_uint32()
@@ -2684,6 +2995,28 @@ def decode_ledger_entry(raw: bytes) -> LedgerEntry:
             last_modified_ledger_seq=last_modified,
             entry_type=entry_type,
             data=_decode_data_entry(reader),
+        )
+    elif entry_type == LEDGER_ENTRY_TYPE_CLAIMABLE_BALANCE:
+        entry = LedgerEntry(
+            last_modified_ledger_seq=last_modified,
+            entry_type=entry_type,
+            claimable_balance=_decode_claimable_balance_entry(reader),
+        )
+    elif entry_type == LEDGER_ENTRY_TYPE_LIQUIDITY_POOL:
+        entry = LedgerEntry(
+            last_modified_ledger_seq=last_modified,
+            entry_type=entry_type,
+            liquidity_pool=_decode_liquidity_pool_entry(reader),
+        )
+    elif entry_type == LEDGER_ENTRY_TYPE_CONFIG_SETTING:
+        try:
+            config_setting = config_setting_xdr.decode_config_setting_entry(reader)
+        except config_setting_xdr.ConfigSettingCodecError as exc:
+            raise XdrCodecError(str(exc)) from None
+        entry = LedgerEntry(
+            last_modified_ledger_seq=last_modified,
+            entry_type=entry_type,
+            config_setting=config_setting,
         )
     elif entry_type == LEDGER_ENTRY_TYPE_CONTRACT_DATA:
         entry = LedgerEntry(
@@ -2730,6 +3063,21 @@ def encode_ledger_entry(value: LedgerEntry) -> bytes:
         if value.data is None:
             raise XdrCodecError("data entry required for DATA")
         _encode_data_entry(writer, value.data)
+    elif value.entry_type == LEDGER_ENTRY_TYPE_CLAIMABLE_BALANCE:
+        if value.claimable_balance is None:
+            raise XdrCodecError("claimable balance entry required for CLAIMABLE_BALANCE")
+        _encode_claimable_balance_entry(writer, value.claimable_balance)
+    elif value.entry_type == LEDGER_ENTRY_TYPE_LIQUIDITY_POOL:
+        if value.liquidity_pool is None:
+            raise XdrCodecError("liquidity pool entry required for LIQUIDITY_POOL")
+        _encode_liquidity_pool_entry(writer, value.liquidity_pool)
+    elif value.entry_type == LEDGER_ENTRY_TYPE_CONFIG_SETTING:
+        if value.config_setting is None:
+            raise XdrCodecError("config setting entry required for CONFIG_SETTING")
+        try:
+            config_setting_xdr.encode_config_setting_entry(writer, value.config_setting)
+        except config_setting_xdr.ConfigSettingCodecError as exc:
+            raise XdrCodecError(str(exc)) from None
     elif value.entry_type == LEDGER_ENTRY_TYPE_CONTRACT_DATA:
         if value.contract_data is None:
             raise XdrCodecError("contract data entry required for CONTRACT_DATA")
