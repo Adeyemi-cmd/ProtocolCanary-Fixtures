@@ -324,6 +324,17 @@ source_reference = "https://example.com/source-ref"
         finally:
             temp_path.unlink()
 
+    def test_extract_links_from_file_strips_utf8_bom(self) -> None:
+        fixture_content = "\ufeff# Header comment with https://example.com/bom-link.\n\nid = \"p28-test\"\n"
+        with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False, encoding="utf-8") as fp:
+            fp.write(fixture_content)
+            temp_path = Path(fp.name)
+        try:
+            links = extract_links_from_file(temp_path)
+            self.assertEqual(links, ["https://example.com/bom-link"])
+        finally:
+            temp_path.unlink()
+
     def test_extract_links_skips_cap_identifiers(self) -> None:
         fixture_content = """# Header with no URLs.
 id = "p28-test-cap"
