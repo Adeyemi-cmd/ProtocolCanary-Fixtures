@@ -870,18 +870,20 @@ def decode(data: bytes, max_container_depth: int | None = None) -> tuple[str, An
     return scval
 
 
-def decode_prefix(data: bytes, offset: int = 0) -> tuple[tuple[str, Any], int]:
-    """Decode one ``ScVal`` that starts at ``offset`` inside a longer buffer.
+def decode_prefix(
+    data: bytes, offset: int = 0, max_container_depth: int | None = None
+) -> tuple[tuple[str, Any], int]:
+    """Decode one ``ScVal`` that starts at ``offset`` inside a larger stream.
 
-    Returns the value and the offset just after it, so a caller that parses a
-    larger structure (a contract call's argument vector, a ledger key) can
-    continue from there. Unlike :func:`decode`, trailing bytes are not an error.
+    Returns the value and the offset just past it, so a caller that is walking a
+    structure (a ``ContractDataEntry``, a ``LedgerKey``) can carry on from there.
+    Bytes after the value are left alone; ``decode`` is the strict whole-buffer form.
     """
     if offset < 0 or offset > len(data):
         raise XdrDecodeError(f"offset {offset} is outside the {len(data)}-byte buffer")
     r = _Reader(data)
     r.pos = offset
-    scval = _decode_scval(r, 0, None)
+    scval = _decode_scval(r, 0, max_container_depth)
     return scval, r.pos
 
 

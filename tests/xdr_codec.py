@@ -102,13 +102,13 @@ the pack does not exercise yet raises an explicit ``XdrCodecError`` that names
 the unsupported arm, so a future fixture that needs a wider codec fails loudly
 instead of being silently accepted:
 
-- ``OperationType``: ``CREATE_ACCOUNT``, ``PATH_PAYMENT_STRICT_RECEIVE``,
-  ``PAYMENT``, ``ACCOUNT_MERGE``, ``INFLATION``, ``MANAGE_DATA``,
-  ``BUMP_SEQUENCE``, ``PATH_PAYMENT_STRICT_SEND``, ``CLAIM_CLAIMABLE_BALANCE``,
-  ``BEGIN_SPONSORING_FUTURE_RESERVES``, ``END_SPONSORING_FUTURE_RESERVES``,
-  ``CLAWBACK``, ``CLAWBACK_CLAIMABLE_BALANCE``, ``SET_TRUST_LINE_FLAGS``,
-  ``INVOKE_HOST_FUNCTION``,
-  ``EXTEND_FOOTPRINT_TTL`` and ``RESTORE_FOOTPRINT``.
+- ``OperationType``: every defined value, 0 through 26 (``CREATE_ACCOUNT`` to
+  ``RESTORE_FOOTPRINT``). ``SET_OPTIONS``, ``CHANGE_TRUST``, ``ALLOW_TRUST``,
+  ``CREATE_CLAIMABLE_BALANCE``, ``REVOKE_SPONSORSHIP``,
+  ``LIQUIDITY_POOL_DEPOSIT`` and ``LIQUIDITY_POOL_WITHDRAW`` live in
+  :mod:`tests.operation_xdr`; ``REVOKE_SPONSORSHIP`` reads a ``LedgerKey`` with
+  :mod:`tests.ledger_key_xdr` and ``CREATE_CLAIMABLE_BALANCE`` a ``Claimant``
+  with :mod:`tests.claimant_xdr`. Only an undefined number is rejected.
 - ``HostFunctionType``: ``INVOKE_CONTRACT`` and ``UPLOAD_CONTRACT_WASM``.
 - ``PreconditionType``: ``PRECOND_NONE`` and ``PRECOND_TIME``.
 - ``SCVal`` vectors (contract call arguments): any ``ScVal`` the
@@ -118,15 +118,19 @@ instead of being silently accepted:
   ``SOROBAN_AUTHORIZED_FUNCTION_TYPE_CONTRACT_FN`` root and sub-invocations;
   the V2 and with-delegates credential arms and the two create-contract
   function arms are rejected as unsupported.
-- ``LedgerKey`` footprint vectors: empty vectors only.
+- ``LedgerKey`` footprint vectors: every ``LedgerKey`` arm (``ACCOUNT``, ``TRUSTLINE``, ``OFFER``,
+  ``DATA``, ``CLAIMABLE_BALANCE``, ``LIQUIDITY_POOL``, ``CONTRACT_DATA``, ``CONTRACT_CODE``,
+  ``CONFIG_SETTING`` and ``TTL``), non-empty.
 - ``LedgerEntry``: the ``ACCOUNT``, ``TRUSTLINE``, ``OFFER``, ``DATA``,
-  ``CONTRACT_DATA``, ``CONTRACT_CODE`` and ``TTL`` arms, with ext arm V0 only, and the embedded
-  ``SCVal`` key/value restricted to ``SCV_U32`` and ``SCV_SYMBOL`` (the arms
-  the pack's contract-data fixtures use; the full ScVal codec is
-  ``tests/scval_xdr.py``).
+  ``CONTRACT_DATA``, ``CONTRACT_CODE`` and ``TTL`` arms, with every ``ext`` arm of ``AccountEntry``
+  (V1, V2, V3), ``TrustLineEntry`` (V1, V2) and ``LedgerEntry`` (V1) and the empty arm of the other
+  entries' ``ext``, and the embedded ``SCVal`` key/value decoded in full by
+  ``tests/scval_xdr.py`` (every ScVal arm that module implements, not only ``SCV_U32`` and
+  ``SCV_SYMBOL``).
 """
 from __future__ import annotations
 
+import dataclasses
 import struct
 from dataclasses import dataclass
 from typing import Any
@@ -390,8 +394,11 @@ LEDGER_ENTRY_TYPE_ACCOUNT = 0
 LEDGER_ENTRY_TYPE_TRUSTLINE = 1
 LEDGER_ENTRY_TYPE_OFFER = 2
 LEDGER_ENTRY_TYPE_DATA = 3
+LEDGER_ENTRY_TYPE_CLAIMABLE_BALANCE = 4
+LEDGER_ENTRY_TYPE_LIQUIDITY_POOL = 5
 LEDGER_ENTRY_TYPE_CONTRACT_DATA = 6
 LEDGER_ENTRY_TYPE_CONTRACT_CODE = 7
+LEDGER_ENTRY_TYPE_CONFIG_SETTING = 8
 LEDGER_ENTRY_TYPE_TTL = 9
 
 # AssetType::ASSET_TYPE_POOL_SHARE, used by TrustLineAsset.
@@ -416,6 +423,33 @@ class Signer:
 
 
 @dataclass(frozen=True)
+class Liabilities:
+    buying: int  # int64
+    selling: int  # int64
+
+
+@dataclass(frozen=True)
+class AccountEntryExtensionV3:
+    seq_ledger: int  # uint32
+    seq_time: int  # TimePoint (uint64)
+
+
+@dataclass(frozen=True)
+class AccountEntryExtensionV2:
+    num_sponsored: int  # uint32
+    num_sponsoring: int  # uint32
+    # SponsorshipDescriptor (AccountID*) signerSponsoringIDs<MAX_SIGNERS>
+    signer_sponsoring_ids: tuple[PublicKey | None, ...]
+    v3: AccountEntryExtensionV3 | None = None  # None is the nested ext's void (V0) arm
+
+
+@dataclass(frozen=True)
+class AccountEntryExtensionV1:
+    liabilities: Liabilities
+    v2: AccountEntryExtensionV2 | None = None  # None is the nested ext's void (V0) arm
+
+
+@dataclass(frozen=True)
 class AccountEntry:
     account_id: PublicKey
     balance: int  # int64
@@ -426,6 +460,7 @@ class AccountEntry:
     home_domain: str  # string32
     thresholds: bytes  # 4 bytes
     signers: tuple[Signer, ...]
+    ext_v1: AccountEntryExtensionV1 | None = None  # None is AccountEntry.ext's void (V0) arm
 
 
 @dataclass(frozen=True)
@@ -437,12 +472,24 @@ class TrustLineAsset:
 
 
 @dataclass(frozen=True)
+class TrustLineEntryExtensionV2:
+    liquidity_pool_use_count: int  # int32
+
+
+@dataclass(frozen=True)
+class TrustLineEntryV1:
+    liabilities: Liabilities
+    v2: TrustLineEntryExtensionV2 | None = None  # None is the nested ext's void (V0) arm
+
+
+@dataclass(frozen=True)
 class TrustLineEntry:
     account_id: PublicKey
     asset: TrustLineAsset
     balance: int  # int64
     limit: int  # int64
     flags: int  # uint32
+    ext_v1: TrustLineEntryV1 | None = None  # None is TrustLineEntry.ext's void (V0) arm
 
 
 @dataclass(frozen=True)
@@ -490,6 +537,11 @@ class TTLEntry:
 
 
 @dataclass(frozen=True)
+class LedgerEntryExtensionV1:
+    sponsoring_id: PublicKey | None  # SponsorshipDescriptor (AccountID*)
+
+
+@dataclass(frozen=True)
 class LedgerEntry:
     last_modified_ledger_seq: int  # uint32
     entry_type: int  # LedgerEntryType
@@ -500,6 +552,7 @@ class LedgerEntry:
     contract_data: ContractDataEntry | None = None
     contract_code: ContractCodeEntry | None = None
     ttl: TTLEntry | None = None
+    ext_v1: LedgerEntryExtensionV1 | None = None  # None is LedgerEntry.ext's void (V0) arm
 
 
 @dataclass(frozen=True)
@@ -606,9 +659,35 @@ class SorobanTransactionDataExt:
 
 
 @dataclass(frozen=True)
+class LedgerKey:
+    """One ``LedgerKey`` union arm; the fields an arm does not use stay ``None``.
+
+    ACCOUNT: ``account_id``. TRUSTLINE: ``account_id``, ``asset``. OFFER:
+    ``account_id`` (the sellerID), ``offer_id``. DATA: ``account_id``,
+    ``data_name``. CLAIMABLE_BALANCE: ``balance_id`` (the 32-byte v0 hash).
+    LIQUIDITY_POOL: ``pool_id``. CONTRACT_DATA: ``contract``, ``key``,
+    ``durability``. CONTRACT_CODE: ``hash``. CONFIG_SETTING:
+    ``config_setting_id``. TTL: ``hash`` (the keyHash).
+    """
+
+    key_type: int  # LedgerEntryType
+    account_id: PublicKey | None = None
+    asset: TrustLineAsset | None = None
+    offer_id: int | None = None  # int64
+    data_name: bytes | None = None  # string64
+    balance_id: bytes | None = None  # 32 bytes
+    pool_id: bytes | None = None  # 32 bytes
+    contract: SCAddress | None = None
+    key: tuple[str, Any] | None = None  # SCVal
+    durability: int | None = None  # ContractDataDurability
+    hash: bytes | None = None  # 32 bytes
+    config_setting_id: int | None = None  # ConfigSettingID
+
+
+@dataclass(frozen=True)
 class LedgerFootprint:
-    read_only: list  # LedgerKey vector; empty only
-    read_write: list  # LedgerKey vector; empty only
+    read_only: list  # list of LedgerKey
+    read_write: list  # list of LedgerKey
 
 
 @dataclass(frozen=True)
@@ -970,7 +1049,11 @@ def _decode_muxed_account(reader: XdrReader) -> MuxedAccount:
             muxed=MuxedEd25519Account(id=muxed_id, ed25519=ed25519),
         )
     else:
-        raise XdrCodecError(f"unknown CryptoKeyType discriminant: {key_type}")
+        raise XdrCodecError(
+            f"unknown CryptoKeyType discriminant: {key_type} (a MuxedAccount accepts only "
+            f"KEY_TYPE_ED25519 {KEY_TYPE_ED25519} and KEY_TYPE_MUXED_ED25519 "
+            f"{KEY_TYPE_MUXED_ED25519})"
+        )
 
 
 def _encode_muxed_account(writer: XdrWriter, account: MuxedAccount) -> None:
@@ -988,7 +1071,11 @@ def _encode_muxed_account(writer: XdrWriter, account: MuxedAccount) -> None:
             raise XdrCodecError("muxed account ed25519 key must be 32 bytes")
         writer.write_fixed_opaque(muxed.ed25519)
     else:
-        raise XdrCodecError(f"unknown CryptoKeyType discriminant: {account.key_type}")
+        raise XdrCodecError(
+            f"unknown CryptoKeyType discriminant: {account.key_type} (a MuxedAccount accepts only "
+            f"KEY_TYPE_ED25519 {KEY_TYPE_ED25519} and KEY_TYPE_MUXED_ED25519 "
+            f"{KEY_TYPE_MUXED_ED25519})"
+        )
 
 
 def _decode_memo(reader: XdrReader) -> Memo:
@@ -1358,6 +1445,8 @@ def _decode_operation(reader: XdrReader) -> Operation:
                 decode_account_id=_decode_public_key,
                 decode_muxed_account=_decode_muxed_account,
                 decode_asset=_decode_asset,
+                decode_trustline_asset=_decode_trustline_asset,
+                decode_sc_address=_decode_sc_address,
             )
         except operation_xdr.OperationCodecError as exc:
             raise XdrCodecError(str(exc)) from None
@@ -1397,6 +1486,8 @@ def _encode_operation(writer: XdrWriter, op: Operation) -> None:
                 encode_account_id=_encode_public_key,
                 encode_muxed_account=_encode_muxed_account,
                 encode_asset=_encode_asset,
+                encode_trustline_asset=_encode_trustline_asset,
+                encode_sc_address=_encode_sc_address,
             )
         except operation_xdr.OperationCodecError as exc:
             raise XdrCodecError(str(exc)) from None
@@ -1455,20 +1546,10 @@ def _decode_soroban_transaction_data(reader: XdrReader) -> SorobanTransactionDat
             "by the independent codec"
         )
 
-    read_only_count = reader.read_uint32()
-    if read_only_count != 0:
-        raise XdrCodecError(
-            "unsupported non-empty LedgerKey read-only footprint: the independent "
-            f"codec sees {read_only_count} key(s) but implements none"
-        )
-    read_write_count = reader.read_uint32()
-    if read_write_count != 0:
-        raise XdrCodecError(
-            "unsupported non-empty LedgerKey read-write footprint: the independent "
-            f"codec sees {read_write_count} key(s) but implements none"
-        )
+    read_only = _decode_ledger_key_vector(reader, "readOnly")
+    read_write = _decode_ledger_key_vector(reader, "readWrite")
     resources = SorobanResources(
-        footprint=LedgerFootprint(read_only=[], read_write=[]),
+        footprint=LedgerFootprint(read_only=read_only, read_write=read_write),
         instructions=reader.read_uint32(),
         disk_read_bytes=reader.read_uint32(),
         write_bytes=reader.read_uint32(),
@@ -1476,6 +1557,132 @@ def _decode_soroban_transaction_data(reader: XdrReader) -> SorobanTransactionDat
     return SorobanTransactionData(
         ext=data_ext, resources=resources, resource_fee=reader.read_int64()
     )
+
+
+CONFIG_SETTING_ID_MAX = 20  # CONFIG_SETTING_FREEZE_BYPASS_TXS_DELTA
+DATA_NAME_LIMIT_STRING64 = 64
+
+
+def _decode_ledger_key(reader: XdrReader) -> LedgerKey:
+    key_type = reader.read_int32()
+    if key_type == LEDGER_ENTRY_TYPE_ACCOUNT:
+        return LedgerKey(key_type, account_id=_decode_public_key(reader))
+    if key_type == LEDGER_ENTRY_TYPE_TRUSTLINE:
+        account_id = _decode_public_key(reader)
+        return LedgerKey(key_type, account_id=account_id, asset=_decode_trustline_asset(reader))
+    if key_type == LEDGER_ENTRY_TYPE_OFFER:
+        account_id = _decode_public_key(reader)
+        return LedgerKey(key_type, account_id=account_id, offer_id=reader.read_int64())
+    if key_type == LEDGER_ENTRY_TYPE_DATA:
+        account_id = _decode_public_key(reader)
+        name = reader.read_var_opaque(DATA_NAME_LIMIT_STRING64)
+        return LedgerKey(key_type, account_id=account_id, data_name=name)
+    if key_type == LEDGER_ENTRY_TYPE_CLAIMABLE_BALANCE:
+        balance_type = reader.read_int32()
+        if balance_type != 0:
+            raise XdrCodecError(f"unknown ClaimableBalanceID discriminant: {balance_type}")
+        return LedgerKey(key_type, balance_id=reader.read_fixed_opaque(32))
+    if key_type == LEDGER_ENTRY_TYPE_LIQUIDITY_POOL:
+        return LedgerKey(key_type, pool_id=reader.read_fixed_opaque(32))
+    if key_type == LEDGER_ENTRY_TYPE_CONTRACT_DATA:
+        contract = _decode_sc_address(reader)
+        key = _decode_scval_used(reader)
+        durability = reader.read_int32()
+        if durability not in (CONTRACT_DATA_TEMPORARY, CONTRACT_DATA_PERSISTENT):
+            raise XdrCodecError(f"unknown ContractDataDurability discriminant: {durability}")
+        return LedgerKey(key_type, contract=contract, key=key, durability=durability)
+    if key_type in (LEDGER_ENTRY_TYPE_CONTRACT_CODE, LEDGER_ENTRY_TYPE_TTL):
+        return LedgerKey(key_type, hash=reader.read_fixed_opaque(32))
+    if key_type == LEDGER_ENTRY_TYPE_CONFIG_SETTING:
+        setting_id = reader.read_int32()
+        if not 0 <= setting_id <= CONFIG_SETTING_ID_MAX:
+            raise XdrCodecError(f"unknown ConfigSettingID discriminant: {setting_id}")
+        return LedgerKey(key_type, config_setting_id=setting_id)
+    raise XdrCodecError(f"unknown LedgerKey discriminant: {key_type}")
+
+
+def _require_fields(key: LedgerKey, *names: str) -> None:
+    missing = [n for n in names if getattr(key, n) is None]
+    if missing:
+        raise XdrCodecError(
+            f"LedgerKey type {key.key_type} needs {', '.join(missing)} to be encoded"
+        )
+
+
+def _encode_ledger_key(writer: XdrWriter, key: LedgerKey) -> None:
+    kind = key.key_type
+    if kind == LEDGER_ENTRY_TYPE_ACCOUNT:
+        _require_fields(key, "account_id")
+        writer.write_int32(kind)
+        _encode_public_key(writer, key.account_id)
+    elif kind == LEDGER_ENTRY_TYPE_TRUSTLINE:
+        _require_fields(key, "account_id", "asset")
+        writer.write_int32(kind)
+        _encode_public_key(writer, key.account_id)
+        _encode_trustline_asset(writer, key.asset)
+    elif kind == LEDGER_ENTRY_TYPE_OFFER:
+        _require_fields(key, "account_id", "offer_id")
+        writer.write_int32(kind)
+        _encode_public_key(writer, key.account_id)
+        writer.write_int64(key.offer_id)
+    elif kind == LEDGER_ENTRY_TYPE_DATA:
+        _require_fields(key, "account_id", "data_name")
+        writer.write_int32(kind)
+        _encode_public_key(writer, key.account_id)
+        writer.write_var_opaque(key.data_name, max_length=DATA_NAME_LIMIT_STRING64)
+    elif kind == LEDGER_ENTRY_TYPE_CLAIMABLE_BALANCE:
+        _require_fields(key, "balance_id")
+        writer.write_int32(kind)
+        writer.write_int32(0)  # CLAIMABLE_BALANCE_ID_TYPE_V0
+        writer.write_fixed_opaque(_exactly_32(key.balance_id, "balance_id"))
+    elif kind == LEDGER_ENTRY_TYPE_LIQUIDITY_POOL:
+        _require_fields(key, "pool_id")
+        writer.write_int32(kind)
+        writer.write_fixed_opaque(_exactly_32(key.pool_id, "pool_id"))
+    elif kind == LEDGER_ENTRY_TYPE_CONTRACT_DATA:
+        _require_fields(key, "contract", "key", "durability")
+        if key.durability not in (CONTRACT_DATA_TEMPORARY, CONTRACT_DATA_PERSISTENT):
+            raise XdrCodecError(f"unknown ContractDataDurability discriminant: {key.durability}")
+        writer.write_int32(kind)
+        _encode_sc_address(writer, key.contract)
+        _encode_scval_used(writer, key.key)
+        writer.write_int32(key.durability)
+    elif kind in (LEDGER_ENTRY_TYPE_CONTRACT_CODE, LEDGER_ENTRY_TYPE_TTL):
+        _require_fields(key, "hash")
+        writer.write_int32(kind)
+        writer.write_fixed_opaque(_exactly_32(key.hash, "hash"))
+    elif kind == LEDGER_ENTRY_TYPE_CONFIG_SETTING:
+        _require_fields(key, "config_setting_id")
+        if not 0 <= key.config_setting_id <= CONFIG_SETTING_ID_MAX:
+            raise XdrCodecError(f"unknown ConfigSettingID discriminant: {key.config_setting_id}")
+        writer.write_int32(kind)
+        writer.write_int32(key.config_setting_id)
+    else:
+        raise XdrCodecError(f"unknown LedgerKey discriminant: {kind}")
+
+
+def _exactly_32(value: bytes, name: str) -> bytes:
+    if len(value) != 32:
+        raise XdrCodecError(f"LedgerKey {name} must be 32 bytes, got {len(value)}")
+    return value
+
+
+def _decode_ledger_key_vector(reader: XdrReader, field_name: str) -> list:
+    # LedgerKey vec<> has no declared maximum. The smallest key is eight bytes,
+    # so a length prefix that cannot fit in what is left is refused up front.
+    count = reader.read_uint32()
+    if count * 8 > reader.remaining():
+        raise XdrCodecError(
+            f"LedgerKey {field_name} length prefix {count} cannot fit in the "
+            f"{reader.remaining()} byte(s) that remain"
+        )
+    return [_decode_ledger_key(reader) for _ in range(count)]
+
+
+def _encode_ledger_key_vector(writer: XdrWriter, keys: list) -> None:
+    writer.write_uint32(len(keys))
+    for key in keys:
+        _encode_ledger_key(writer, key)
 
 
 def _encode_soroban_transaction_data(writer: XdrWriter, data: SorobanTransactionData) -> None:
@@ -1496,13 +1703,8 @@ def _encode_soroban_transaction_data(writer: XdrWriter, data: SorobanTransaction
             "implemented by the independent codec"
         )
 
-    if data.resources.footprint.read_only or data.resources.footprint.read_write:
-        raise XdrCodecError(
-            "unsupported non-empty LedgerKey footprint: the independent codec encodes "
-            "footprint keys but implements none"
-        )
-    writer.write_uint32(0)
-    writer.write_uint32(0)
+    _encode_ledger_key_vector(writer, data.resources.footprint.read_only)
+    _encode_ledger_key_vector(writer, data.resources.footprint.read_write)
     writer.write_uint32(data.resources.instructions)
     writer.write_uint32(data.resources.disk_read_bytes)
     writer.write_uint32(data.resources.write_bytes)
@@ -1632,9 +1834,12 @@ def _decode_fee_bump_transaction(reader: XdrReader) -> FeeBumpTransaction:
     fee = reader.read_int64()
     inner_type = reader.read_int32()
     if inner_type != ENVELOPE_TYPE_TX:
+        # FeeBumpTransaction.innerTx is a union with exactly one arm, so every
+        # other value is invalid by the XDR definition, whether or not it is a
+        # defined EnvelopeType (ENVELOPE_TYPE_TX_FEE_BUMP, for one, is).
         raise XdrCodecError(
-            f"unsupported FeeBumpTransaction inner transaction arm: {inner_type} is not "
-            "implemented by the independent codec"
+            f"invalid FeeBumpTransaction innerTx discriminant: {inner_type} (the only "
+            f"arm is ENVELOPE_TYPE_TX {ENVELOPE_TYPE_TX})"
         )
     inner_tx = _decode_transaction_v1_envelope(reader)
     ext_type = reader.read_int32()
@@ -2059,29 +2264,170 @@ def encode_transaction_envelope(val: TransactionEnvelope) -> bytes:
 # (16), Signer
 # (106-110), ContractDataEntry (490-497), ContractDataDurability (485-488),
 # ContractCodeEntry (513-528) and TTLEntry (530-534). Extension arms other
-# than V0 are rejected rather than guessed; the pack's fixtures use V0 only.
+# than the ones listed in the coverage boundary above are rejected rather than guessed.
 
 def _decode_scval_used(reader: XdrReader) -> tuple[str, Any]:
-    code = reader.read_int32()
-    if code == SCV_U32:
-        return "u32", reader.read_uint32()
-    if code == SCV_SYMBOL:
-        return "symbol", reader.read_string(32)
-    raise XdrCodecError(
-        f"unsupported ScVal discriminant in the LedgerEntry codec: {code}"
-    )
+    """Decode a full ``SCVal`` at the reader's position, through ``tests/scval_xdr.py``."""
+    try:
+        value, end = scval_xdr.decode_prefix(reader.data, reader.pos)
+    except scval_xdr.XdrDecodeError as exc:
+        raise XdrCodecError(str(exc)) from None
+    reader.pos = end
+    return value
 
 
 def _encode_scval_used(writer: XdrWriter, value: tuple[str, Any]) -> None:
-    kind, payload = value
-    if kind == "u32":
-        writer.write_int32(SCV_U32)
-        writer.write_uint32(payload)
-    elif kind == "symbol":
-        writer.write_int32(SCV_SYMBOL)
-        writer.write_string(payload, max_length=32)
+    try:
+        writer.buf.extend(scval_xdr.encode(value))
+    except scval_xdr.XdrEncodeError as exc:
+        raise XdrCodecError(str(exc)) from None
+
+
+MAX_SIGNERS = 20
+
+
+def _decode_liabilities(reader: XdrReader) -> Liabilities:
+    return Liabilities(buying=reader.read_int64(), selling=reader.read_int64())
+
+
+def _encode_liabilities(writer: XdrWriter, liabilities: Liabilities) -> None:
+    writer.write_int64(liabilities.buying)
+    writer.write_int64(liabilities.selling)
+
+
+def _decode_sponsorship_descriptor(reader: XdrReader) -> PublicKey | None:
+    # typedef AccountID* SponsorshipDescriptor: a presence flag, then the id.
+    if _read_optional_flag(reader, "SponsorshipDescriptor"):
+        return _decode_public_key(reader)
+    return None
+
+
+def _encode_sponsorship_descriptor(writer: XdrWriter, descriptor: PublicKey | None) -> None:
+    _write_optional_flag(writer, descriptor is not None)
+    if descriptor is not None:
+        _encode_public_key(writer, descriptor)
+
+
+def _decode_union_v(reader: XdrReader, label: str, arms: tuple[int, ...]) -> int:
+    """Read an ``int v`` union discriminant and reject any value that is not an arm."""
+    v = reader.read_int32()
+    if v not in arms:
+        raise XdrCodecError(f"unknown {label} discriminant: {v} (the arms are {list(arms)})")
+    return v
+
+
+def _decode_account_entry_ext_v3(reader: XdrReader) -> AccountEntryExtensionV3:
+    _decode_union_v(reader, "AccountEntryExtensionV3.ext (ExtensionPoint)", (0,))
+    return AccountEntryExtensionV3(seq_ledger=reader.read_uint32(), seq_time=reader.read_uint64())
+
+
+def _encode_account_entry_ext_v3(writer: XdrWriter, ext: AccountEntryExtensionV3) -> None:
+    writer.write_int32(0)  # ExtensionPoint::V0
+    writer.write_uint32(ext.seq_ledger)
+    writer.write_uint64(ext.seq_time)
+
+
+def _decode_account_entry_ext_v2(reader: XdrReader) -> AccountEntryExtensionV2:
+    num_sponsored = reader.read_uint32()
+    num_sponsoring = reader.read_uint32()
+    count = _read_vector_length(reader, MAX_SIGNERS, "signerSponsoringIDs")
+    ids = tuple(_decode_sponsorship_descriptor(reader) for _ in range(count))
+    v = _decode_union_v(reader, "AccountEntryExtensionV2.ext", (0, 3))
+    v3 = _decode_account_entry_ext_v3(reader) if v == 3 else None
+    return AccountEntryExtensionV2(
+        num_sponsored=num_sponsored, num_sponsoring=num_sponsoring,
+        signer_sponsoring_ids=ids, v3=v3,
+    )
+
+
+def _encode_account_entry_ext_v2(writer: XdrWriter, ext: AccountEntryExtensionV2) -> None:
+    writer.write_uint32(ext.num_sponsored)
+    writer.write_uint32(ext.num_sponsoring)
+    if len(ext.signer_sponsoring_ids) > MAX_SIGNERS:
+        raise XdrCodecError(
+            f"signerSponsoringIDs length {len(ext.signer_sponsoring_ids)} exceeds maximum {MAX_SIGNERS}"
+        )
+    writer.write_uint32(len(ext.signer_sponsoring_ids))
+    for descriptor in ext.signer_sponsoring_ids:
+        _encode_sponsorship_descriptor(writer, descriptor)
+    if ext.v3 is None:
+        writer.write_int32(0)
     else:
-        raise XdrCodecError(f"unsupported ScVal kind in the LedgerEntry codec: {kind!r}")
+        writer.write_int32(3)
+        _encode_account_entry_ext_v3(writer, ext.v3)
+
+
+def _decode_account_entry_ext_v1(reader: XdrReader) -> AccountEntryExtensionV1:
+    liabilities = _decode_liabilities(reader)
+    v = _decode_union_v(reader, "AccountEntryExtensionV1.ext", (0, 2))
+    v2 = _decode_account_entry_ext_v2(reader) if v == 2 else None
+    return AccountEntryExtensionV1(liabilities=liabilities, v2=v2)
+
+
+def _encode_account_entry_ext_v1(writer: XdrWriter, ext: AccountEntryExtensionV1) -> None:
+    _encode_liabilities(writer, ext.liabilities)
+    if ext.v2 is None:
+        writer.write_int32(0)
+    else:
+        writer.write_int32(2)
+        _encode_account_entry_ext_v2(writer, ext.v2)
+
+
+def _decode_account_entry_ext(reader: XdrReader) -> AccountEntryExtensionV1 | None:
+    v = _decode_union_v(reader, "AccountEntry.ext", (0, 1))
+    return _decode_account_entry_ext_v1(reader) if v == 1 else None
+
+
+def _encode_account_entry_ext(writer: XdrWriter, ext: AccountEntryExtensionV1 | None) -> None:
+    if ext is None:
+        writer.write_int32(0)
+    else:
+        writer.write_int32(1)
+        _encode_account_entry_ext_v1(writer, ext)
+
+
+def _decode_trustline_entry_ext(reader: XdrReader) -> TrustLineEntryV1 | None:
+    if _decode_union_v(reader, "TrustLineEntry.ext", (0, 1)) == 0:
+        return None
+    liabilities = _decode_liabilities(reader)
+    v = _decode_union_v(reader, "TrustLineEntry.ext.v1.ext", (0, 2))
+    v2 = None
+    if v == 2:
+        count = reader.read_int32()
+        _decode_union_v(reader, "TrustLineEntryExtensionV2.ext", (0,))
+        v2 = TrustLineEntryExtensionV2(liquidity_pool_use_count=count)
+    return TrustLineEntryV1(liabilities=liabilities, v2=v2)
+
+
+def _encode_trustline_entry_ext(writer: XdrWriter, ext: TrustLineEntryV1 | None) -> None:
+    if ext is None:
+        writer.write_int32(0)
+        return
+    writer.write_int32(1)
+    _encode_liabilities(writer, ext.liabilities)
+    if ext.v2 is None:
+        writer.write_int32(0)
+    else:
+        writer.write_int32(2)
+        writer.write_int32(ext.v2.liquidity_pool_use_count)
+        writer.write_int32(0)  # TrustLineEntryExtensionV2.ext: void
+
+
+def _decode_ledger_entry_ext(reader: XdrReader) -> LedgerEntryExtensionV1 | None:
+    if _decode_union_v(reader, "LedgerEntry.ext", (0, 1)) == 0:
+        return None
+    sponsoring_id = _decode_sponsorship_descriptor(reader)
+    _decode_union_v(reader, "LedgerEntryExtensionV1.ext", (0,))
+    return LedgerEntryExtensionV1(sponsoring_id=sponsoring_id)
+
+
+def _encode_ledger_entry_ext(writer: XdrWriter, ext: LedgerEntryExtensionV1 | None) -> None:
+    if ext is None:
+        writer.write_int32(0)
+        return
+    writer.write_int32(1)
+    _encode_sponsorship_descriptor(writer, ext.sponsoring_id)
+    writer.write_int32(0)  # LedgerEntryExtensionV1.ext: void
 
 
 def _decode_account_entry(reader: XdrReader) -> AccountEntry:
@@ -2100,9 +2446,7 @@ def _decode_account_entry(reader: XdrReader) -> AccountEntry:
         if key_type not in (0, 1, 2):
             raise XdrCodecError(f"unsupported SignerKeyType discriminant: {key_type}")
         signers.append(Signer(key_type=key_type, key=reader.read_fixed_opaque(32), weight=reader.read_uint32()))
-    ext = reader.read_int32()
-    if ext != 0:
-        raise XdrCodecError(f"unsupported AccountEntryExt discriminant: {ext}")
+    ext_v1 = _decode_account_entry_ext(reader)
     return AccountEntry(
         account_id=account_id,
         balance=balance,
@@ -2113,6 +2457,7 @@ def _decode_account_entry(reader: XdrReader) -> AccountEntry:
         home_domain=home_domain,
         thresholds=thresholds,
         signers=tuple(signers),
+        ext_v1=ext_v1,
     )
 
 
@@ -2134,7 +2479,7 @@ def _encode_account_entry(writer: XdrWriter, entry: AccountEntry) -> None:
         writer.write_int32(signer.key_type)
         writer.write_fixed_opaque(signer.key)
         writer.write_uint32(signer.weight)
-    writer.write_int32(0)  # AccountEntryExt::V0
+    _encode_account_entry_ext(writer, entry.ext_v1)
 
 
 def _decode_trustline_asset(reader: XdrReader) -> TrustLineAsset:
@@ -2192,11 +2537,10 @@ def _decode_trustline_entry(reader: XdrReader) -> TrustLineEntry:
     balance = reader.read_int64()
     limit = reader.read_int64()
     flags = reader.read_uint32()
-    ext = reader.read_int32()
-    if ext != 0:
-        raise XdrCodecError(f"unsupported TrustLineEntryExt discriminant: {ext}")
+    ext_v1 = _decode_trustline_entry_ext(reader)
     return TrustLineEntry(
-        account_id=account_id, asset=asset, balance=balance, limit=limit, flags=flags
+        account_id=account_id, asset=asset, balance=balance, limit=limit, flags=flags,
+        ext_v1=ext_v1,
     )
 
 
@@ -2206,7 +2550,7 @@ def _encode_trustline_entry(writer: XdrWriter, entry: TrustLineEntry) -> None:
     writer.write_int64(entry.balance)
     writer.write_int64(entry.limit)
     writer.write_uint32(entry.flags)
-    writer.write_int32(0)  # TrustLineEntryExt::V0
+    _encode_trustline_entry_ext(writer, entry.ext_v1)
 
 
 def _decode_contract_data_entry(reader: XdrReader) -> ContractDataEntry:
@@ -2361,9 +2705,7 @@ def decode_ledger_entry(raw: bytes) -> LedgerEntry:
         )
     else:
         raise XdrCodecError(f"unsupported LedgerEntryType discriminant: {entry_type}")
-    ext = reader.read_int32()
-    if ext != 0:
-        raise XdrCodecError(f"unsupported LedgerEntryExt discriminant: {ext}")
+    entry = dataclasses.replace(entry, ext_v1=_decode_ledger_entry_ext(reader))
     reader.assert_eof()
     return entry
 
@@ -2402,7 +2744,7 @@ def encode_ledger_entry(value: LedgerEntry) -> bytes:
         _encode_ttl_entry(writer, value.ttl)
     else:
         raise XdrCodecError(f"unsupported LedgerEntryType discriminant: {value.entry_type}")
-    writer.write_int32(0)  # LedgerEntryExt::V0
+    _encode_ledger_entry_ext(writer, value.ext_v1)
     return writer.to_bytes()
 
 

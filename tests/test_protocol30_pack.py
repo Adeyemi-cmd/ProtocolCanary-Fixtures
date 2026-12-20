@@ -34,6 +34,7 @@ ALL_RPC_IDS = (
     "p30-rpc-version-info-protocol-30",
     "p30-rpc-health-shape",
     "p30-rpc-fee-stats-shape",
+    "p30-rpc-network",
     *PAGED_FIXTURES,
 )
 CAP84_FIXTURE = PACK30 / "xdr" / "cap-0084" / "p30-xdr-cap0084-muxed-contract-address-roundtrip.toml"

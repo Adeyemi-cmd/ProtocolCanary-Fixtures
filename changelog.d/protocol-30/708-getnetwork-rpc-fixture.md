@@ -1,0 +1,1 @@
+- Add a live Testnet `getNetwork` fixture asserting Protocol 30 and the canonical Testnet passphrase, using the existing read-only capture (#708).

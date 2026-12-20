@@ -54,6 +54,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 STAGED_DIR = REPO_ROOT / "tests" / "vectors" / "resource_estimation"
+RESTORE_PREAMBLE_VECTOR_PATH = STAGED_DIR / "p28-soroban-sim-restore-preamble.json"
+BUDGET_EXCEEDED_VECTOR_PATH = STAGED_DIR / "p28-soroban-sim-error-budget-exceeded.json"
 PROPOSED_SCHEMA_PATH = (
     REPO_ROOT / "schemas" / "proposed" / "simulation-resource-estimate.expect.json"
 )
@@ -407,6 +409,62 @@ class StagedCorpusStructureTests(unittest.TestCase):
     def test_three_distinct_functions_are_covered(self) -> None:
         functions = {fx["function"] for fx in self.fixtures.values()}
         self.assertEqual(functions, {"name", "decimals", "symbol"})
+
+
+class StagedRestorePreambleVectorTests(unittest.TestCase):
+    """The staged restorePreamble vector (issue #732).
+
+    A successful simulation with archived entries can carry a ``restorePreamble``
+    object (``minResourceFee`` and ``transactionData``). ``canary-soroban`` has
+    no assertion kind for those fields, so the case is staged here as a
+    structural vector outside ``protocol-28/`` and decoded byte-exactly below.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.vector = json.loads(
+            RESTORE_PREAMBLE_VECTOR_PATH.read_text(encoding="utf-8")
+        )
+        cls.preamble = cls.vector["response"]["restorePreamble"]
+
+    def test_vector_is_staged_and_outside_the_shipped_pack(self) -> None:
+        self.assertIs(self.vector["staged"], True)
+        self.assertEqual(self.vector["kind"], "simulation-restore-preamble")
+        self.assertEqual(self.vector["method"], "simulateTransaction")
+        self.assertTrue(self.vector["source_reference"].startswith("https://"))
+        self.assertFalse(RESTORE_PREAMBLE_VECTOR_PATH.is_relative_to(REPO_ROOT / "protocol-28"))
+
+    def test_restore_preamble_has_documented_shape(self) -> None:
+        self.assertEqual(
+            sorted(self.preamble), ["minResourceFee", "transactionData"]
+        )
+        self.assertRegex(self.preamble["minResourceFee"], r"^[1-9][0-9]*$")
+        self.assertLessEqual(int(self.preamble["minResourceFee"]), INT64_MAX)
+        self.assertIsInstance(self.preamble["transactionData"], str)
+        self.assertTrue(self.preamble["transactionData"])
+
+    def test_restore_preamble_transaction_data_decodes_byte_exactly(self) -> None:
+        decoded = decode_soroban_transaction_data(self.preamble["transactionData"])
+        self.assertEqual(decoded["consumed_bytes"], decoded["decoded_bytes"])
+        self.assertEqual(decoded["resource_fee"], int(self.preamble["minResourceFee"]))
+        self.assertEqual(decoded["ext_v"], 0)
+        self.assertEqual(decoded["archived_soroban_entries"], [])
+        self.assertEqual(len(decoded["footprint_read_only"]), 1)
+        self.assertEqual(decoded["footprint_read_write"], [])
+
+    def test_restore_preamble_is_not_claimed_by_a_shipped_fixture(self) -> None:
+        schema = SHIPPED_SCHEMA_PATH.read_text(encoding="utf-8")
+        self.assertNotIn("restorePreamble", schema)
+        for pack in sorted(p for p in REPO_ROOT.glob("protocol-*") if p.is_dir()):
+            for path in validate.find_fixture_files(pack):
+                fx = validate.load_fixture(path, validate.Report())
+                if fx is not None:
+                    self.assertNotIn("restorePreamble", fx.data)
+
+    def test_staged_readme_names_both_staged_vectors(self) -> None:
+        readme = (STAGED_DIR / "README.md").read_text(encoding="utf-8")
+        self.assertIn(RESTORE_PREAMBLE_VECTOR_PATH.name, readme)
+        self.assertIn(BUDGET_EXCEEDED_VECTOR_PATH.name, readme)
 
 
 class ProposedVocabularyTests(unittest.TestCase):
@@ -911,6 +969,10 @@ class DocumentationTests(unittest.TestCase):
 
     def test_docs_cite_the_same_upstream_commit_as_the_fixtures(self) -> None:
         self.assertIn(UPSTREAM_COMMIT, self.docs)
+
+    def test_docs_name_the_staged_restore_preamble_and_budget_vectors(self) -> None:
+        self.assertIn("restorePreamble", self.docs)
+        self.assertIn("Error(Budget, ExceededLimit)", self.docs)
 
     def test_docs_no_longer_claim_the_pack_has_no_resource_fixtures_at_all(self) -> None:
         # The pre-existing gap record said "Nothing, yet" for both auth and

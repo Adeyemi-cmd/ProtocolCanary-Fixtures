@@ -1,0 +1,43 @@
+# Protocol 28 / RPC get-ledgers pagination and xdrFormat.
+#
+# Exercises getLedgers with the approved D-06 page limit and base64 XDR
+# encoding. Ledger sequence and result values advance over time, so the
+# assertions remain structural and do not pin a live ledger.
+#
+# Reference: https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getLedgers
+
+id = "p28-rpc-get-ledgers-pagination-xdr-format"
+protocol = 28
+surface = "rpc"
+category = "pagination"
+description = "getLedgers paginates a ledger window with base64 XDR format"
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getLedgers"
+
+method = "get-ledgers"
+
+[request]
+startLedger = 4919600
+xdrFormat = "base64"
+
+[request.pagination]
+limit = 10
+
+[[assert]]
+kind = "field-type"
+field = "ledgers"
+expected_type = "array"
+
+[[assert]]
+kind = "field-type"
+field = "latestLedger"
+expected_type = "number"
+
+[[assert]]
+kind = "field-type"
+field = "oldestLedger"
+expected_type = "number"
+
+[[assert]]
+kind = "field-type"
+field = "cursor"
+expected_type = "string"

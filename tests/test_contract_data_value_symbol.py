@@ -86,7 +86,8 @@ class ContractDataValueSymbolFixtureTests(unittest.TestCase):
     def test_unknown_value_discriminant_is_rejected_by_both_decoders(self) -> None:
         _, _, raw = load(FIXTURE)
         mutated = bytearray(raw)
-        mutated[60:64] = (0).to_bytes(4, "big")
+        # 99 is not an ScVal arm. (0 is SCV_BOOL, which the codec now decodes.)
+        mutated[60:64] = (99).to_bytes(4, "big")
         for name, decoder in (
             ("decode_ledger_entry", xdr_codec.decode_ledger_entry),
             ("decode_xdr", lambda value: xdr_codec.decode_xdr("LedgerEntry", value)),

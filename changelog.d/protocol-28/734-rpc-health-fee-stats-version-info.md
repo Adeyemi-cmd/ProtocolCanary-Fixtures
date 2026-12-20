@@ -1,0 +1,1 @@
+- Add Protocol 28 `get-health`, `get-fee-stats` and `get-version-info` RPC fixtures (`p28-rpc-health`, `p28-rpc-fee-stats`, `p28-rpc-version-info`) covering the stable response shapes modeled by `canary-rpc` (#734).
