@@ -3753,6 +3753,24 @@ class EvidenceCommandLineTests(unittest.TestCase):
         self.assertIn("line 1", err)
         self.assertIn("U+200B", err)
 
+    def test_duplicate_fixture_and_method_records_fail(self) -> None:
+        self.write("first.json", self.record())
+        self.write("second.json", self.record())
+        code, _, err = self.run_main("--evidence", str(self.evidence))
+        self.assertEqual(code, 1)
+        self.assertIn("duplicate verification record", err)
+        self.assertIn(repr(self.fixture_id), err)
+        self.assertIn("structural", err)
+        self.assertIn("first.json", err)
+        self.assertIn("second.json", err)
+
+    def test_same_fixture_with_different_methods_is_not_a_duplicate(self) -> None:
+        self.write("structural.json", self.record())
+        self.write("source.json", self.record(method="source-checked"))
+        code, out, err = self.run_main("--evidence", str(self.evidence))
+        self.assertEqual(code, 0, err)
+        self.assertIn("2 evidence record(s) valid", out)
+
     def test_without_the_flag_nothing_changes(self) -> None:
         self.write("bad.json", {"verificationVersion": 9})
         code, out, _ = self.run_main()

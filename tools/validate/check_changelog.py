@@ -177,19 +177,32 @@ def parse_labels_string(s: str) -> set[str]:
     return {p.strip().lower() for p in parts if p.strip()}
 
 
-def get_git_diff_files(base_ref: str, repo_root: Path | None = None) -> list[str]:
-    """Retrieve changed files from git diff between base_ref and HEAD."""
-    cwd = str(repo_root) if repo_root else os.getcwd()
-
+def _base_candidates(base_ref: str, allow_fallback: bool) -> list[str]:
+    """Return the refs to try. An explicit base is authoritative."""
     candidates = [base_ref]
+    if not allow_fallback:
+        return candidates
     if base_ref.startswith("origin/"):
         candidates.append(base_ref[len("origin/") :])
     candidates.extend(["FETCH_HEAD", "origin/main", "main"])
+    return candidates
+
+
+def get_git_diff_files(
+    base_ref: str,
+    repo_root: Path | None = None,
+    *,
+    allow_fallback: bool = True,
+) -> list[str]:
+    """Retrieve changed files from git diff between base_ref and HEAD."""
+    cwd = str(repo_root) if repo_root else os.getcwd()
+
+    candidates = _base_candidates(base_ref, allow_fallback)
 
     last_error = ""
     for ref in candidates:
         for diff_args in ([f"{ref}...HEAD"], [ref, "HEAD"]):
-            cmd = ["git", "diff", "--name-only", *diff_args]
+            cmd = ["git", "-c", "core.quotePath=false", "diff", "--name-only", *diff_args]
             try:
                 res = subprocess.run(
                     cmd,
@@ -207,13 +220,15 @@ def get_git_diff_files(base_ref: str, repo_root: Path | None = None) -> list[str
     raise RuntimeError(f"git diff failed for base ref '{base_ref}': {last_error}")
 
 
-def get_git_added_fragments(base_ref: str, repo_root: Path | None = None) -> list[str]:
+def get_git_added_fragments(
+    base_ref: str,
+    repo_root: Path | None = None,
+    *,
+    allow_fallback: bool = True,
+) -> list[str]:
     """Return changelog fragments newly added relative to ``base_ref``."""
     cwd = str(repo_root) if repo_root else os.getcwd()
-    candidates = [base_ref]
-    if base_ref.startswith("origin/"):
-        candidates.append(base_ref[len("origin/") :])
-    candidates.extend(["FETCH_HEAD", "origin/main", "main"])
+    candidates = _base_candidates(base_ref, allow_fallback)
     last_error = ""
     for ref in candidates:
         try:
@@ -232,6 +247,8 @@ def get_git_added_fragments(base_ref: str, repo_root: Path | None = None) -> lis
         for diff_args in ([f"{ref}...HEAD"], [ref, "HEAD"]):
             command = [
                 "git",
+                "-c",
+                "core.quotePath=false",
                 "diff",
                 "--diff-filter=A",
                 "--name-only",
@@ -282,7 +299,9 @@ def check_changelog(
         for fragment in fragments:
             fragment_path = Path(repo_root) / fragment
             try:
-                if not fragment_path.is_file() or not fragment_path.read_text(encoding="utf-8").strip():
+                if not fragment_path.is_file() or not fragment_path.read_text(
+                    encoding="utf-8"
+                ).removeprefix("\ufeff").strip():
                     empty_fragments.append(fragment)
             except (OSError, UnicodeDecodeError):
                 empty_fragments.append(fragment)
@@ -403,7 +422,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--base",
         metavar="REF",
-        help="Git base reference to diff against (e.g. 'origin/main' or 'origin/pr-base').",
+        help=(
+            "Git base reference to diff against (e.g. 'origin/main' or 'origin/pr-base'). "
+            "An explicitly supplied reference is authoritative: if it cannot be resolved "
+            "or diffed, the check fails instead of falling back to another branch."
+        ),
     )
     parser.add_argument(
         "--stdin",
@@ -468,9 +491,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.base:
         try:
-            diff_files = get_git_diff_files(args.base, repo_root=args.repo_root)
+            diff_files = get_git_diff_files(
+                args.base, repo_root=args.repo_root, allow_fallback=False
+            )
             changed_files.extend(diff_files)
-            added_fragments = get_git_added_fragments(args.base, repo_root=args.repo_root)
+            added_fragments = get_git_added_fragments(
+                args.base, repo_root=args.repo_root, allow_fallback=False
+            )
         except (RuntimeError, subprocess.SubprocessError, subprocess.CalledProcessError) as e:
             print(f"Error determining changed files via git: {e}", file=sys.stderr)
             return 2
