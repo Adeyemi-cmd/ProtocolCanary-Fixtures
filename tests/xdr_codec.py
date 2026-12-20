@@ -53,6 +53,15 @@ definitions in ``stellar/stellar-xdr`` at tag ``v28.0`` (commit
   - ``struct PaymentOp`` (lines 92-98)
   - ``enum HostFunctionType`` (lines 475-481)
   - ``struct InvokeContractArgs`` (lines 515-519)
+  - ``enum SorobanAuthorizedFunctionType`` (lines 533-538)
+  - ``union SorobanAuthorizedFunction switch (SorobanAuthorizedFunctionType type)``
+    (lines 540-556)
+  - ``struct SorobanAuthorizedInvocation`` (lines 558-562)
+  - ``struct SorobanAddressCredentials`` (lines 564-570)
+  - ``enum SorobanCredentialsType`` (lines 585-591)
+  - ``union SorobanCredentials switch (SorobanCredentialsType type)``
+    (lines 593-603)
+  - ``struct SorobanAuthorizationEntry`` (lines 610-614)
   - ``union HostFunction switch (HostFunctionType type)`` (lines 521-531)
   - ``struct InvokeHostFunctionOp`` (lines 623-629)
   - ``struct Operation`` (lines 654-652)
@@ -102,8 +111,14 @@ instead of being silently accepted:
   ``EXTEND_FOOTPRINT_TTL`` and ``RESTORE_FOOTPRINT``.
 - ``HostFunctionType``: ``INVOKE_CONTRACT`` and ``UPLOAD_CONTRACT_WASM``.
 - ``PreconditionType``: ``PRECOND_NONE`` and ``PRECOND_TIME``.
-- ``SCVal`` vectors (contract call arguments), ``LedgerKey`` footprint vectors
-  and ``SorobanAuthorizationEntry`` vectors: empty vectors only.
+- ``SCVal`` vectors (contract call arguments): any ``ScVal`` the
+  ``tests/scval_xdr.py`` codec implements.
+- ``SorobanAuthorizationEntry`` vectors: ``SOROBAN_CREDENTIALS_SOURCE_ACCOUNT``
+  and ``SOROBAN_CREDENTIALS_ADDRESS`` credentials, with a
+  ``SOROBAN_AUTHORIZED_FUNCTION_TYPE_CONTRACT_FN`` root and sub-invocations;
+  the V2 and with-delegates credential arms and the two create-contract
+  function arms are rejected as unsupported.
+- ``LedgerKey`` footprint vectors: empty vectors only.
 - ``LedgerEntry``: the ``ACCOUNT``, ``TRUSTLINE``, ``OFFER``, ``DATA``,
   ``CONTRACT_DATA``, ``CONTRACT_CODE`` and ``TTL`` arms, with ext arm V0 only, and the embedded
   ``SCVal`` key/value restricted to ``SCV_U32`` and ``SCV_SYMBOL`` (the arms
@@ -116,7 +131,7 @@ import struct
 from dataclasses import dataclass
 from typing import Any
 
-from . import operation_xdr
+from . import operation_xdr, scval_xdr
 
 
 class XdrCodecError(ValueError):
@@ -504,7 +519,7 @@ class PaymentOp:
 class InvokeContractArgs:
     contract_address: SCAddress
     function_name: str  # SCSymbol
-    args: list  # SCVal vector; empty only
+    args: list  # SCVal vector; each element is a tests/scval_xdr.py (kind, payload) tuple
 
 
 @dataclass(frozen=True)
@@ -514,10 +529,55 @@ class HostFunction:
     wasm: bytes | None = None  # for HOST_FUNCTION_TYPE_UPLOAD_CONTRACT_WASM
 
 
+# SorobanCredentialsType
+SOROBAN_CREDENTIALS_SOURCE_ACCOUNT = 0
+SOROBAN_CREDENTIALS_ADDRESS = 1
+SOROBAN_CREDENTIALS_ADDRESS_V2 = 2
+SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES = 3
+
+# SorobanAuthorizedFunctionType
+SOROBAN_AUTHORIZED_FUNCTION_TYPE_CONTRACT_FN = 0
+SOROBAN_AUTHORIZED_FUNCTION_TYPE_CREATE_CONTRACT_HOST_FN = 1
+SOROBAN_AUTHORIZED_FUNCTION_TYPE_CREATE_CONTRACT_V2_HOST_FN = 2
+
+# The XDR definition has no depth limit and ``stellar-xdr`` imposes none under
+# ``Limits::none()``. This codec recurses, so it refuses nesting past this
+# bound with an XdrCodecError instead of letting Python raise RecursionError.
+MAX_AUTH_INVOCATION_DEPTH = 100
+
+
+@dataclass(frozen=True)
+class SorobanAddressCredentials:
+    address: SCAddress
+    nonce: int  # int64
+    signature_expiration_ledger: int  # uint32
+    signature: tuple  # SCVal as a tests/scval_xdr.py (kind, payload) tuple
+
+
+@dataclass(frozen=True)
+class SorobanCredentials:
+    credentials_type: int  # SorobanCredentialsType; 0 and 1 only
+    address: SorobanAddressCredentials | None = None  # for SOROBAN_CREDENTIALS_ADDRESS
+
+
+@dataclass(frozen=True)
+class SorobanAuthorizedInvocation:
+    # SorobanAuthorizedFunction: only the CONTRACT_FN arm, so the function is
+    # its InvokeContractArgs directly.
+    function: InvokeContractArgs
+    sub_invocations: list  # SorobanAuthorizedInvocation vector
+
+
+@dataclass(frozen=True)
+class SorobanAuthorizationEntry:
+    credentials: SorobanCredentials
+    root_invocation: SorobanAuthorizedInvocation
+
+
 @dataclass(frozen=True)
 class InvokeHostFunctionOp:
     host_function: HostFunction
-    auth: list  # SorobanAuthorizationEntry vector; empty only
+    auth: list  # SorobanAuthorizationEntry vector
 
 
 @dataclass(frozen=True)
@@ -735,6 +795,10 @@ class XdrWriter:
 
     def write_uint64(self, val: int) -> None:
         self.buf.extend(struct.pack(">Q", val))
+
+    def write_raw(self, data: bytes) -> None:
+        """Append bytes that are already XDR-encoded (a whole nested value)."""
+        self.buf.extend(data)
 
     def write_fixed_opaque(self, data: bytes) -> None:
         self.buf.extend(data)
@@ -1059,22 +1123,172 @@ def _encode_decorated_signature(writer: XdrWriter, sig: DecoratedSignature) -> N
     writer.write_var_opaque(sig.signature, max_length=64)
 
 
+def _decode_scval_vector(reader: XdrReader) -> list:
+    """Decode an ``SCVal<>`` vector with the independent ScVal codec."""
+    count = reader.read_uint32()
+    values = []
+    for _ in range(count):
+        try:
+            value, reader.pos = scval_xdr.decode_prefix(reader.data, reader.pos)
+        except scval_xdr.XdrDecodeError as exc:
+            raise XdrCodecError(f"invalid SCVal in vector: {exc}") from None
+        values.append(value)
+    return values
+
+
+def _encode_scval_vector(writer: XdrWriter, values: list) -> None:
+    writer.write_uint32(len(values))
+    for value in values:
+        try:
+            writer.write_raw(scval_xdr.encode(value))
+        except scval_xdr.XdrEncodeError as exc:
+            raise XdrCodecError(f"invalid SCVal in vector: {exc}") from None
+
+
+def _decode_invoke_contract_args(reader: XdrReader) -> InvokeContractArgs:
+    contract_address = _decode_sc_address(reader)
+    function_name = reader.read_string(max_length=SCSYMBOL_LIMIT)
+    return InvokeContractArgs(
+        contract_address=contract_address,
+        function_name=function_name,
+        args=_decode_scval_vector(reader),
+    )
+
+
+def _encode_invoke_contract_args(writer: XdrWriter, args: InvokeContractArgs) -> None:
+    _encode_sc_address(writer, args.contract_address)
+    writer.write_string(args.function_name, max_length=SCSYMBOL_LIMIT)
+    _encode_scval_vector(writer, args.args)
+
+
+def _decode_authorized_invocation(
+    reader: XdrReader, depth: int = 0
+) -> SorobanAuthorizedInvocation:
+    if depth >= MAX_AUTH_INVOCATION_DEPTH:
+        raise XdrCodecError(
+            f"SorobanAuthorizedInvocation nesting exceeds this codec's limit of "
+            f"{MAX_AUTH_INVOCATION_DEPTH}"
+        )
+    function_type = reader.read_int32()
+    if function_type == SOROBAN_AUTHORIZED_FUNCTION_TYPE_CONTRACT_FN:
+        function = _decode_invoke_contract_args(reader)
+    elif function_type in (
+        SOROBAN_AUTHORIZED_FUNCTION_TYPE_CREATE_CONTRACT_HOST_FN,
+        SOROBAN_AUTHORIZED_FUNCTION_TYPE_CREATE_CONTRACT_V2_HOST_FN,
+    ):
+        raise XdrCodecError(
+            f"unsupported SorobanAuthorizedFunctionType arm: {function_type} is not "
+            "implemented by the independent codec"
+        )
+    else:
+        raise XdrCodecError(f"unknown SorobanAuthorizedFunctionType discriminant: {function_type}")
+    count = reader.read_uint32()
+    subs = [_decode_authorized_invocation(reader, depth + 1) for _ in range(count)]
+    return SorobanAuthorizedInvocation(function=function, sub_invocations=subs)
+
+
+def _encode_authorized_invocation(
+    writer: XdrWriter, invocation: SorobanAuthorizedInvocation, depth: int = 0
+) -> None:
+    if depth >= MAX_AUTH_INVOCATION_DEPTH:
+        raise XdrCodecError(
+            f"SorobanAuthorizedInvocation nesting exceeds this codec's limit of "
+            f"{MAX_AUTH_INVOCATION_DEPTH}"
+        )
+    writer.write_int32(SOROBAN_AUTHORIZED_FUNCTION_TYPE_CONTRACT_FN)
+    _encode_invoke_contract_args(writer, invocation.function)
+    writer.write_uint32(len(invocation.sub_invocations))
+    for sub in invocation.sub_invocations:
+        _encode_authorized_invocation(writer, sub, depth + 1)
+
+
+def _decode_soroban_credentials(reader: XdrReader) -> SorobanCredentials:
+    credentials_type = reader.read_int32()
+    if credentials_type == SOROBAN_CREDENTIALS_SOURCE_ACCOUNT:
+        return SorobanCredentials(credentials_type=credentials_type)
+    if credentials_type == SOROBAN_CREDENTIALS_ADDRESS:
+        address = _decode_sc_address(reader)
+        nonce = reader.read_int64()
+        expiration = reader.read_uint32()
+        try:
+            signature, reader.pos = scval_xdr.decode_prefix(reader.data, reader.pos)
+        except scval_xdr.XdrDecodeError as exc:
+            raise XdrCodecError(f"invalid SCVal in credentials signature: {exc}") from None
+        return SorobanCredentials(
+            credentials_type=credentials_type,
+            address=SorobanAddressCredentials(
+                address=address,
+                nonce=nonce,
+                signature_expiration_ledger=expiration,
+                signature=signature,
+            ),
+        )
+    if credentials_type in (
+        SOROBAN_CREDENTIALS_ADDRESS_V2,
+        SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES,
+    ):
+        raise XdrCodecError(
+            f"unsupported SorobanCredentialsType arm: {credentials_type} is not "
+            "implemented by the independent codec"
+        )
+    raise XdrCodecError(f"unknown SorobanCredentialsType discriminant: {credentials_type}")
+
+
+def _encode_soroban_credentials(writer: XdrWriter, credentials: SorobanCredentials) -> None:
+    writer.write_int32(credentials.credentials_type)
+    if credentials.credentials_type == SOROBAN_CREDENTIALS_SOURCE_ACCOUNT:
+        return
+    if credentials.credentials_type == SOROBAN_CREDENTIALS_ADDRESS:
+        address = credentials.address
+        if address is None:
+            raise XdrCodecError("address required for SOROBAN_CREDENTIALS_ADDRESS")
+        _encode_sc_address(writer, address.address)
+        writer.write_int64(address.nonce)
+        writer.write_uint32(address.signature_expiration_ledger)
+        try:
+            writer.write_raw(scval_xdr.encode(address.signature))
+        except scval_xdr.XdrEncodeError as exc:
+            raise XdrCodecError(f"invalid SCVal in credentials signature: {exc}") from None
+        return
+    if credentials.credentials_type in (
+        SOROBAN_CREDENTIALS_ADDRESS_V2,
+        SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES,
+    ):
+        raise XdrCodecError(
+            f"unsupported SorobanCredentialsType arm: {credentials.credentials_type} is not "
+            "implemented by the independent codec"
+        )
+    raise XdrCodecError(
+        f"unknown SorobanCredentialsType discriminant: {credentials.credentials_type}"
+    )
+
+
+def _decode_authorization_entries(reader: XdrReader) -> list:
+    count = reader.read_uint32()
+    entries = []
+    for _ in range(count):
+        credentials = _decode_soroban_credentials(reader)
+        entries.append(
+            SorobanAuthorizationEntry(
+                credentials=credentials,
+                root_invocation=_decode_authorized_invocation(reader),
+            )
+        )
+    return entries
+
+
+def _encode_authorization_entries(writer: XdrWriter, entries: list) -> None:
+    writer.write_uint32(len(entries))
+    for entry in entries:
+        _encode_soroban_credentials(writer, entry.credentials)
+        _encode_authorized_invocation(writer, entry.root_invocation)
+
+
 def _decode_host_function(reader: XdrReader) -> HostFunction:
     host_type = reader.read_int32()
     if host_type == HOST_FUNCTION_TYPE_INVOKE_CONTRACT:
-        contract_address = _decode_sc_address(reader)
-        function_name = reader.read_string(max_length=SCSYMBOL_LIMIT)
-        arg_count = reader.read_uint32()
-        if arg_count != 0:
-            raise XdrCodecError(
-                "unsupported non-empty SCVal argument vector: the independent codec "
-                f"decodes {arg_count} contract call argument(s) but implements none"
-            )
         return HostFunction(
-            host_function_type=host_type,
-            invoke_contract=InvokeContractArgs(
-                contract_address=contract_address, function_name=function_name, args=[]
-            ),
+            host_function_type=host_type, invoke_contract=_decode_invoke_contract_args(reader)
         )
     elif host_type == HOST_FUNCTION_TYPE_UPLOAD_CONTRACT_WASM:
         return HostFunction(host_function_type=host_type, wasm=reader.read_var_opaque())
@@ -1093,14 +1307,7 @@ def _encode_host_function(writer: XdrWriter, host_function: HostFunction) -> Non
         args = host_function.invoke_contract
         if args is None:
             raise XdrCodecError("invoke_contract required for HOST_FUNCTION_TYPE_INVOKE_CONTRACT")
-        _encode_sc_address(writer, args.contract_address)
-        writer.write_string(args.function_name, max_length=SCSYMBOL_LIMIT)
-        if args.args:
-            raise XdrCodecError(
-                "unsupported non-empty SCVal argument vector: the independent codec "
-                "encodes contract call arguments but implements none"
-            )
-        writer.write_uint32(0)
+        _encode_invoke_contract_args(writer, args)
     elif host_function.host_function_type == HOST_FUNCTION_TYPE_UPLOAD_CONTRACT_WASM:
         if host_function.wasm is None:
             raise XdrCodecError("wasm required for HOST_FUNCTION_TYPE_UPLOAD_CONTRACT_WASM")
@@ -1137,15 +1344,11 @@ def _decode_operation(reader: XdrReader) -> Operation:
         )
     elif op_type == OPERATION_TYPE_INVOKE_HOST_FUNCTION:
         host_function = _decode_host_function(reader)
-        auth_count = reader.read_uint32()
-        if auth_count != 0:
-            raise XdrCodecError(
-                "unsupported non-empty Soroban authorization entry vector: the "
-                f"independent codec sees {auth_count} entry/entries but implements none"
-            )
         body = OperationBody(
             op_type=op_type,
-            invoke_host_function=InvokeHostFunctionOp(host_function=host_function, auth=[]),
+            invoke_host_function=InvokeHostFunctionOp(
+                host_function=host_function, auth=_decode_authorization_entries(reader)
+            ),
         )
     elif operation_xdr.supports_operation_type(op_type):
         try:
@@ -1184,12 +1387,7 @@ def _encode_operation(writer: XdrWriter, op: Operation) -> None:
         if invoke is None:
             raise XdrCodecError("invoke_host_function required for OPERATION_TYPE_INVOKE_HOST_FUNCTION")
         _encode_host_function(writer, invoke.host_function)
-        if invoke.auth:
-            raise XdrCodecError(
-                "unsupported non-empty Soroban authorization entry vector: the "
-                "independent codec encodes authorization entries but implements none"
-            )
-        writer.write_uint32(0)
+        _encode_authorization_entries(writer, invoke.auth)
     elif operation_xdr.supports_operation_type(op.body.op_type):
         try:
             operation_xdr.encode_operation_body(

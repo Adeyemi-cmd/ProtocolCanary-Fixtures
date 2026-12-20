@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-transaction-envelope-soroban-auth-address-nested",
+  "fixtureSha256": "6208f15f77e5643264d4195308a712f82af87b997f7238d3465d0fa93cf1cfd5",
+  "method": "structural",
+  "checkedAt": "2026-12-20T10:54:59Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "acd207678993"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}
