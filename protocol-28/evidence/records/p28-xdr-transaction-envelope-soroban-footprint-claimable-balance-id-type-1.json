@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-transaction-envelope-soroban-footprint-claimable-balance-id-type-1",
+  "fixtureSha256": "b3db2c31f44f0ddb9def4221777df76d980132871c949520ed339dac19ed1829",
+  "method": "structural",
+  "checkedAt": "2026-12-19T23:03:41Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

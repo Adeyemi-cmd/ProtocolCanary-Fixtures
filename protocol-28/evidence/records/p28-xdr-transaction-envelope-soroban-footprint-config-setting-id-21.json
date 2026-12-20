@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-transaction-envelope-soroban-footprint-config-setting-id-21",
+  "fixtureSha256": "cfd850f4151977db5e43f2f3044e296ccdc51274419dffd01ff19512f62befed",
+  "method": "structural",
+  "checkedAt": "2026-12-19T23:03:41Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

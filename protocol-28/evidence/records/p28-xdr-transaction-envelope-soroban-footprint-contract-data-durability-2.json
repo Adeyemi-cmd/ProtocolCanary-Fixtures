@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-transaction-envelope-soroban-footprint-contract-data-durability-2",
+  "fixtureSha256": "66b644c857e725ca6668a312f1145300d81c0d85626b6c217ebd1c1dcb01b84d",
+  "method": "structural",
+  "checkedAt": "2026-12-19T23:03:41Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

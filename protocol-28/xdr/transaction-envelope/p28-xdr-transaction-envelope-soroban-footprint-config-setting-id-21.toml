@@ -1,0 +1,59 @@
+# Protocol 28 / TransactionEnvelope: a footprint config-setting key whose id is 21 is rejected
+#
+# What this tests:
+# a v1 Soroban envelope with a footprint whose `CONFIG_SETTING` key has `ConfigSettingID` 21, one past the last defined setting (`CONFIG_SETTING_FREEZE_BYPASS_TXS_DELTA` = 20).
+#
+# Why it matters:
+# 21 is the closest undefined number to a real id, so it catches a decoder whose range check is off by one.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `union TransactionEnvelope` — Stellar-transaction.x lines 1002-1010; `struct TransactionV1Envelope` — lines 967-973;
+#     `struct Transaction` — lines 939-965; `struct InvokeHostFunctionOp` — lines 623-629;
+#   * `struct SorobanTransactionData` — lines 880-900; `struct SorobanResources` — lines 858-869;
+#     `struct LedgerFootprint` (two `LedgerKey` vectors, `readOnly` and `readWrite`) — lines 850-854;
+#   * `union LedgerKey` — Stellar-ledger-entries.x lines 588-651; `enum LedgerEntryType` — lines 92-104;
+#     `union TrustLineAsset` — lines 247-262; `typedef string string64<64>` — line 14;
+#   * `union ClaimableBalanceID` — Stellar-types.x lines 147-151; `typedef Hash PoolID` — line 140;
+#   * `enum ConfigSettingID` — Stellar-contract-config-setting.x lines 373-396.
+#
+# Malformation rule (documented, deterministic): this value_base64 is the
+# crate-produced encoding in p28-xdr-transaction-envelope-soroban-footprint-ttl-config-keys.toml
+# (348 bytes) with exactly one change: the four bytes at offset 184
+# (the `ConfigSettingID` word of the `CONFIG_SETTING` key) are 0x00000015 (21) instead of 0x00000001 (1). Every other byte is unchanged,
+# so the only thing wrong with the value is that word.
+#
+# Expected result and where it comes from: kind = "decode-failure" means the
+# value must not decode.
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694), rustc 1.99.0 (b940084d7 2026-09-28).
+# TransactionEnvelope::from_xdr_base64(.., Limits::none()) returned Err(Invalid) for this
+# input, and Ok for the unmodified encoding it was derived from.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# network object: the 0x77-filled source account, the 0x11- and 0x33-filled
+# footprint accounts, the 0x44-filled issuer, the 0xab-filled contract id and
+# the 0x55-, 0x66-, 0x99- and 0xaa-filled hashes are not real accounts,
+# contracts or ledger entries, the 0x88-filled signature hint and signature are
+# not a signature made by any key (no secret key is used anywhere), and the
+# fee, sequence number, resource limits and resource fee are arbitrary fixed
+# numbers. The authorization list is empty. The signature does not sign
+# anything: it is not a submitted transaction and was never observed on a network.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x
+
+id = "p28-xdr-transaction-envelope-soroban-footprint-config-setting-id-21"
+protocol = 28
+surface = "xdr"
+category = "transaction-envelope"
+description = "A Soroban `TransactionEnvelope` whose footprint holds a config-setting key with the undefined id 21 is correctly rejected"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x"
+
+type = "TransactionEnvelope"
+kind = "decode-failure"
+value_base64 = "AAAAAgAAAAB3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dwADDUAAAAAAADS/FQAAAAAAAAAAAAAAAQAAAAAAAAAYAAAAAAAAAAGrq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqwAAAAVoZWxsbwAAAAAAAAAAAAAAAAAAAQAAAAAAAAACAAAACaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAAAACAAAABUAAAABAAAABgAAAAGrq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqwAAAA8AAAAHY291bnRlcgAAAAABAAAD6AAAAGQAAABkAAAAAAAAA+gAAAABiIiIiAAAAECIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI"
