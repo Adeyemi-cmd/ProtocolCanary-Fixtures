@@ -68,6 +68,7 @@ class TestCheckRootFiles(unittest.TestCase):
             "README.md",
             "CONTRIBUTING.md",
             "Makefile",
+            "pyproject.toml",
             ".gitignore",
             ".gitattributes",
             "tools/validate/validate.py",
@@ -77,6 +78,10 @@ class TestCheckRootFiles(unittest.TestCase):
         ]
         unexpected = check_root_entries(stubbed_files)
         self.assertEqual(unexpected, [])
+
+    def test_pyproject_toml_is_allowlisted(self) -> None:
+        """Root pyproject.toml is accepted by the default root allow-list."""
+        self.assertEqual(check_root_entries(["pyproject.toml"]), [])
 
     def test_check_root_entries_fails_and_names_stray_file(self) -> None:
         """Validation fails and names the exact stray file when present."""

@@ -1,0 +1,1 @@
+Add `lint`, `format-check`, `records-all`, `ml-dsa-verify`, and `ml-dsa-test` targets plus updated `PACK` guidance to the root `Makefile`, and add a root `pyproject.toml` consolidating Python `>=3.11`, Ruff, and Coverage configuration metadata while allowing `pyproject.toml` in `tools/validate/check_root_files.py`.
