@@ -34,6 +34,12 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
         for capture in self.version.parent.glob("*.json"):
             self.mutate(capture, lambda c: c.update(capturedAt=record_time))
         self.mutate(self.network, lambda c: c.update(capturedAt=network_time))
+        # The getNetwork fixture's raw capture is the identity capture itself, so
+        # its record carries the capture's own timestamp.
+        self.mutate(
+            records / "p30-rpc-network.live-read-only.json",
+            lambda r: r.update(checkedAt=network_time),
+        )
 
     def mutate(self, path, change):
         data = json.loads(path.read_text(encoding="utf-8"))

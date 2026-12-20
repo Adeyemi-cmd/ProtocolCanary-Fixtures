@@ -1,0 +1,1 @@
+- Add four Protocol 28 decode-failure fixtures for a `FeeBumpTransaction` whose `innerTx` or `feeSource` discriminant is not an arm of its union, and make the independent codec's errors for those cases say so.

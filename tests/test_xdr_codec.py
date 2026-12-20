@@ -355,6 +355,34 @@ class TransactionEnvelopeCodecTests(unittest.TestCase):
                     with self.assertRaises(xdr_codec.XdrCodecError):
                         xdr_codec.decode_xdr("TransactionEnvelope", full[:length])
 
+    def test_every_bit_flip_is_rejected_or_changes_the_payload(self) -> None:
+        for name in (
+            "p28-xdr-transaction-envelope-v0-roundtrip.toml",
+            "p28-xdr-transaction-envelope-v1-roundtrip.toml",
+            "p28-xdr-transaction-envelope-soroban-invoke-roundtrip.toml",
+            "p28-xdr-transaction-envelope-fee-bump-roundtrip.toml",
+        ):
+            full = self._fixture_bytes(name)
+            for index in range(len(full)):
+                for bit in range(8):
+                    corrupted = bytearray(full)
+                    corrupted[index] ^= 1 << bit
+                    with self.subTest(fixture=name, byte=index, bit=bit):
+                        try:
+                            decoded = xdr_codec.decode_xdr(
+                                "TransactionEnvelope", bytes(corrupted)
+                            )
+                            re_encoded = xdr_codec.encode_xdr(
+                                "TransactionEnvelope", decoded
+                            )
+                        except xdr_codec.XdrCodecError:
+                            continue
+                        self.assertNotEqual(
+                            re_encoded,
+                            full,
+                            f"a bit flip at byte {index} bit {bit} decoded unchanged",
+                        )
+
     def test_trailing_bytes_rejected(self) -> None:
         raw = self._fixture_bytes("p28-xdr-transaction-envelope-v1-roundtrip.toml")
         with self.assertRaises(xdr_codec.XdrCodecError):
@@ -369,10 +397,11 @@ class TransactionEnvelopeCodecTests(unittest.TestCase):
         self.assertIn("discriminant", str(caught.exception))
 
     def test_unsupported_operation_arm_rejected(self) -> None:
-        # OperationType 5 is SET_OPTIONS, still unsupported by this codec.
+        # OperationType 27 is the first value past RESTORE_FOOTPRINT (26), which the
+        # pinned Stellar-transaction.x does not define; the codec must refuse it.
         raw = self._fixture_bytes("p28-xdr-transaction-envelope-v0-roundtrip.toml")
         mutated = bytearray(raw)
-        mutated[80:84] = (5).to_bytes(4, "big")
+        mutated[80:84] = (27).to_bytes(4, "big")
         with self.assertRaises(xdr_codec.XdrCodecError) as caught:
             xdr_codec.decode_xdr("TransactionEnvelope", bytes(mutated))
         self.assertIn("unsupported OperationType arm", str(caught.exception))
@@ -680,6 +709,71 @@ class CreateContractCodecTests(unittest.TestCase):
             xdr_codec._encode_create_contract_args(xdr_codec.XdrWriter(), v1.create_contract, True)
         with self.assertRaises(xdr_codec.XdrCodecError):
             xdr_codec._encode_create_contract_args(xdr_codec.XdrWriter(), v2.create_contract, False)
+
+
+class LedgerEntryCodecTests(unittest.TestCase):
+    """Codec-level regression tests for LedgerEntry fixtures."""
+
+    FIXTURE_DIR = REPO_ROOT / "protocol-28" / "xdr" / "ledger-entry"
+
+    FIXTURE_NAMES = (
+        "p28-xdr-ledger-entry-account.toml",
+        "p28-xdr-ledger-entry-trustline.toml",
+        "p28-xdr-ledger-entry-offer-roundtrip.toml",
+        "p28-xdr-ledger-entry-data-roundtrip.toml",
+        "p28-xdr-ledger-entry-contract-data.toml",
+        "p28-xdr-ledger-entry-contract-code.toml",
+        "p28-xdr-ledger-entry-ttl.toml",
+        "p28-xdr-ledger-entry-last-modified-u32-max.toml",
+    )
+
+    def _fixture_bytes(self, name: str) -> bytes:
+        path = self.FIXTURE_DIR / name
+        with open(path, "rb") as f:
+            data = tomllib.load(f)
+        self.assertEqual(data["type"], "LedgerEntry")
+        return base64.b64decode(data["value_base64"])
+
+    def test_pack_roundtrip_fixtures_decode_and_re_encode(self) -> None:
+        for name in self.FIXTURE_NAMES:
+            with self.subTest(fixture=name):
+                raw = self._fixture_bytes(name)
+                entry = xdr_codec.decode_xdr("LedgerEntry", raw)
+                self.assertEqual(
+                    xdr_codec.encode_xdr("LedgerEntry", entry),
+                    raw,
+                )
+
+    def test_truncation_at_every_byte_offset(self) -> None:
+        for name in self.FIXTURE_NAMES:
+            full = self._fixture_bytes(name)
+            for length in range(len(full)):
+                with self.subTest(fixture=name, offset=length):
+                    with self.assertRaises(xdr_codec.XdrCodecError):
+                        xdr_codec.decode_xdr("LedgerEntry", full[:length])
+
+    def test_every_bit_flip_is_rejected_or_changes_the_payload(self) -> None:
+        for name in self.FIXTURE_NAMES:
+            full = self._fixture_bytes(name)
+            for index in range(len(full)):
+                for bit in range(8):
+                    corrupted = bytearray(full)
+                    corrupted[index] ^= 1 << bit
+                    with self.subTest(fixture=name, byte=index, bit=bit):
+                        try:
+                            decoded = xdr_codec.decode_xdr(
+                                "LedgerEntry", bytes(corrupted)
+                            )
+                            re_encoded = xdr_codec.encode_xdr(
+                                "LedgerEntry", decoded
+                            )
+                        except xdr_codec.XdrCodecError:
+                            continue
+                        self.assertNotEqual(
+                            re_encoded,
+                            full,
+                            f"a bit flip at byte {index} bit {bit} decoded unchanged",
+                        )
 
 
 if __name__ == "__main__":

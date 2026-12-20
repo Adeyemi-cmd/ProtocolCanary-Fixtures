@@ -28,6 +28,9 @@ permissions: {}
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Bounded so a stuck step cannot hold a runner for the 360-minute default;
+    # the build runs the packer twice and verifies both artifacts.
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
@@ -78,10 +81,11 @@ jobs:
           VERSION: ${{ steps.selection.outputs.version }}
           VERIFIED: ${{ steps.selection.outputs.verified }}
         run: |
-          mkdir -p /tmp/build1
+          rm -rf "$RUNNER_TEMP/build1"
+          mkdir -p "$RUNNER_TEMP/build1"
           VERIFY_ARGS=()
           if [ "$VERIFIED" = "true" ]; then VERIFY_ARGS+=(--verified); fi
-          python3 tools/pack/pack.py "$PACK" --version "$VERSION" --output-dir /tmp/build1 "${VERIFY_ARGS[@]}"
+          python3 tools/pack/pack.py "$PACK" --version "$VERSION" --output-dir "$RUNNER_TEMP/build1" "${VERIFY_ARGS[@]}"
 
       - name: Build run-2 in separate clean directory
         env:
@@ -89,21 +93,22 @@ jobs:
           VERSION: ${{ steps.selection.outputs.version }}
           VERIFIED: ${{ steps.selection.outputs.verified }}
         run: |
-          mkdir -p /tmp/build2
+          rm -rf "$RUNNER_TEMP/build2"
+          mkdir -p "$RUNNER_TEMP/build2"
           VERIFY_ARGS=()
           if [ "$VERIFIED" = "true" ]; then VERIFY_ARGS+=(--verified); fi
-          python3 tools/pack/pack.py "$PACK" --version "$VERSION" --output-dir /tmp/build2 "${VERIFY_ARGS[@]}"
+          python3 tools/pack/pack.py "$PACK" --version "$VERSION" --output-dir "$RUNNER_TEMP/build2" "${VERIFY_ARGS[@]}"
 
       - name: Assert bit-for-bit identical hashes across independent builds
         env:
           VERSION: ${{ steps.selection.outputs.version }}
         run: |
           ARCHIVE="protocolcanary-fixtures-${VERSION}.tar.gz"
-          echo "Comparing /tmp/build1/$ARCHIVE and /tmp/build2/$ARCHIVE"
-          cmp "/tmp/build1/$ARCHIVE" "/tmp/build2/$ARCHIVE"
+          echo "Comparing $RUNNER_TEMP/build1/$ARCHIVE and $RUNNER_TEMP/build2/$ARCHIVE"
+          cmp "$RUNNER_TEMP/build1/$ARCHIVE" "$RUNNER_TEMP/build2/$ARCHIVE"
 
-          HASH1=$(sha256sum "/tmp/build1/$ARCHIVE" | awk '{print $1}')
-          HASH2=$(sha256sum "/tmp/build2/$ARCHIVE" | awk '{print $1}')
+          HASH1=$(sha256sum "$RUNNER_TEMP/build1/$ARCHIVE" | awk '{print $1}')
+          HASH2=$(sha256sum "$RUNNER_TEMP/build2/$ARCHIVE" | awk '{print $1}')
           echo "Build 1 SHA-256: $HASH1"
           echo "Build 2 SHA-256: $HASH2"
 
@@ -117,16 +122,16 @@ jobs:
       - name: Verify archive integrity against pack schema and digest
         env:
           VERSION: ${{ steps.selection.outputs.version }}
-        run: python3 tools/pack/verify_archive.py "/tmp/build1/protocolcanary-fixtures-${VERSION}.tar.gz"
+        run: python3 tools/pack/verify_archive.py "$RUNNER_TEMP/build1/protocolcanary-fixtures-${VERSION}.tar.gz"
 
       - name: Generate release manifest and SHA-256 checksums
         env:
           VERSION: ${{ steps.selection.outputs.version }}
           REVISION: ${{ github.sha }}
         run: |
-          ARCHIVE="/tmp/build1/protocolcanary-fixtures-${VERSION}.tar.gz"
-          MANIFEST="/tmp/build1/protocolcanary-fixtures-${VERSION}.manifest.json"
-          CHECKSUM="/tmp/build1/protocolcanary-fixtures-${VERSION}.sha256"
+          ARCHIVE="$RUNNER_TEMP/build1/protocolcanary-fixtures-${VERSION}.tar.gz"
+          MANIFEST="$RUNNER_TEMP/build1/protocolcanary-fixtures-${VERSION}.manifest.json"
+          CHECKSUM="$RUNNER_TEMP/build1/protocolcanary-fixtures-${VERSION}.sha256"
           python3 tools/release/manifest.py "$ARCHIVE" \
             --revision "$REVISION" \
             --output "$MANIFEST" \
@@ -136,11 +141,11 @@ jobs:
         env:
           VERSION: ${{ steps.selection.outputs.version }}
         run: |
-          ARCHIVE="/tmp/build1/protocolcanary-fixtures-${VERSION}.tar.gz"
-          MANIFEST="/tmp/build1/protocolcanary-fixtures-${VERSION}.manifest.json"
-          CHECKSUM="/tmp/build1/protocolcanary-fixtures-${VERSION}.sha256"
+          ARCHIVE="$RUNNER_TEMP/build1/protocolcanary-fixtures-${VERSION}.tar.gz"
+          MANIFEST="$RUNNER_TEMP/build1/protocolcanary-fixtures-${VERSION}.manifest.json"
+          CHECKSUM="$RUNNER_TEMP/build1/protocolcanary-fixtures-${VERSION}.sha256"
           python3 tools/pack/verify_archive.py "$ARCHIVE" --manifest "$MANIFEST"
-          (cd /tmp/build1 && sha256sum -c "$(basename "$CHECKSUM")")
+          (cd "$RUNNER_TEMP/build1" && sha256sum -c "$(basename "$CHECKSUM")")
 
       - name: Generate deterministic release changelog from fragments
         env:
@@ -151,17 +156,17 @@ jobs:
           python3 tools/release/changelog.py \
             --protocol "$PROTOCOL" \
             --version "$VERSION" \
-            --output "/tmp/build1/protocolcanary-fixtures-${VERSION}.changelog.md"
+            --output "$RUNNER_TEMP/build1/protocolcanary-fixtures-${VERSION}.changelog.md"
 
       - name: Upload verified release candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-candidate
           path: |
-            /tmp/build1/protocolcanary-fixtures-${{ steps.selection.outputs.version }}.tar.gz
-            /tmp/build1/protocolcanary-fixtures-${{ steps.selection.outputs.version }}.manifest.json
-            /tmp/build1/protocolcanary-fixtures-${{ steps.selection.outputs.version }}.sha256
-            /tmp/build1/protocolcanary-fixtures-${{ steps.selection.outputs.version }}.changelog.md
+            ${{ runner.temp }}/build1/protocolcanary-fixtures-${{ steps.selection.outputs.version }}.tar.gz
+            ${{ runner.temp }}/build1/protocolcanary-fixtures-${{ steps.selection.outputs.version }}.manifest.json
+            ${{ runner.temp }}/build1/protocolcanary-fixtures-${{ steps.selection.outputs.version }}.sha256
+            ${{ runner.temp }}/build1/protocolcanary-fixtures-${{ steps.selection.outputs.version }}.changelog.md
           if-no-files-found: error
           retention-days: 1
 
@@ -169,6 +174,8 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/fixtures-p')
     needs: build
     runs-on: ubuntu-latest
+    # Bounded so a stuck attestation step cannot hold a runner for the 360-minute default.
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
@@ -192,6 +199,8 @@ jobs:
     if: github.event_name == 'release' && github.event.action == 'published'
     needs: build
     runs-on: ubuntu-latest
+    # Bounded so a stuck publish step cannot hold a runner for the 360-minute default.
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -251,8 +260,8 @@ jobs:
           python3 tools/release/changelog.py \
             --protocol "$PROTOCOL" \
             --version "$VERSION" \
-            --output /tmp/release-changelog.md
-          cmp /tmp/release-changelog.md \
+            --output "$RUNNER_TEMP/release-changelog.md"
+          cmp "$RUNNER_TEMP/release-changelog.md" \
             "dist/protocolcanary-fixtures-${VERSION}.changelog.md"
 
       - name: Publish release assets

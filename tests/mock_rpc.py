@@ -29,15 +29,22 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 # How a method may misbehave.
 BEHAVIOR_OK = "ok"
 BEHAVIOR_ERROR = "error"
+BEHAVIOR_HTTP_429 = "http-429"
 BEHAVIOR_HANG = "hang"
 BEHAVIOR_MALFORMED = "malformed"
 BEHAVIOR_RPC_ERROR = "rpc-error"
+BEHAVIOR_RPC_INVALID_PARAMS = "rpc-invalid-params"
 BEHAVIOR_NO_RESULT = "no-result"
 BEHAVIOR_WRONG_ID = "wrong-id"
 BEHAVIOR_NOT_OBJECT = "not-object"
 BEHAVIOR_NO_PASSPHRASE = "no-passphrase"
 BEHAVIOR_NO_PROTOCOL = "no-protocol"
 BEHAVIOR_RESULT_NOT_OBJECT = "result-not-object"
+
+# Short compatibility aliases for callers that describe behaviors by class
+# rather than by their full mock-server name.
+BEHAVIOR_429 = BEHAVIOR_HTTP_429
+BEHAVIOR_RPC_ERROR_INVALID_PARAMS = BEHAVIOR_RPC_INVALID_PARAMS
 
 # The passphrase the public Testnet endpoint answers with.
 TESTNET_PASSPHRASE = "Test SDF Network ; September 2015"
@@ -174,6 +181,14 @@ class MockRpcServer:
                 "passphrase": TESTNET_PASSPHRASE,
                 "protocolVersion": self.protocol,
             }
+        if method == "simulateTransaction":
+            return {
+                "id": "0000000000000000000000000000000000000000000000000000000000000000",
+                "latestLedger": LATEST_LEDGER,
+                "latestLedgerCloseTime": "1790621587",
+                "minResourceFee": "100",
+                "results": [],
+            }
         if method == "getLatestLedger":
             return {
                 "id": "b14f99c1c9240f28649e681a70eb8d690d660103f384d142aaaf20ea09ef479b",
@@ -282,6 +297,18 @@ class MockRpcServer:
         behavior = self.behaviors.get(method, BEHAVIOR_OK) if method else BEHAVIOR_ERROR
         if behavior == BEHAVIOR_HANG:
             time.sleep(self.hang_seconds)
+        if behavior == BEHAVIOR_HTTP_429:
+            payload = b"Too Many Requests"
+            try:
+                handler.send_response(429)
+                handler.send_header("Content-Type", "application/json")
+                handler.send_header("Retry-After", "1")
+                handler.send_header("Content-Length", str(len(payload)))
+                handler.end_headers()
+                handler.wfile.write(payload)
+            except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, OSError):
+                handler.close_connection = True
+            return
         if behavior == BEHAVIOR_ERROR:
             self._send(handler, 500, b"the endpoint could not answer")
             return
@@ -295,6 +322,16 @@ class MockRpcServer:
                     "jsonrpc": "2.0",
                     "id": request_id,
                     "error": {"code": -32601, "message": "method not found"},
+                },
+            )
+            return
+        if behavior == BEHAVIOR_RPC_INVALID_PARAMS:
+            self._send_json(
+                handler,
+                {
+                    "jsonrpc": "2.0",
+                    "id": request_id,
+                    "error": {"code": -32602, "message": "invalid params"},
                 },
             )
             return
@@ -391,6 +428,14 @@ def main(argv: list[str] | None = None) -> int:
         help="a method that answers HTTP 500 (repeatable)",
     )
     parser.add_argument(
+        "--http-429-method",
+        "--429-method",
+        action="append",
+        default=[],
+        metavar="METHOD",
+        help="a method that answers HTTP 429 with Retry-After (repeatable)",
+    )
+    parser.add_argument(
         "--hang-method",
         action="append",
         default=[],
@@ -412,6 +457,14 @@ def main(argv: list[str] | None = None) -> int:
         help="a method that answers with a JSON-RPC error (repeatable)",
     )
     parser.add_argument(
+        "--invalid-params-method",
+        "--rpc-invalid-params-method",
+        action="append",
+        default=[],
+        metavar="METHOD",
+        help="a method that answers with JSON-RPC -32602 invalid params (repeatable)",
+    )
+    parser.add_argument(
         "--no-result-method",
         action="append",
         default=[],
@@ -430,12 +483,16 @@ def main(argv: list[str] | None = None) -> int:
     behaviors: dict[str, str] = {}
     for method in args.fail_method:
         behaviors[method] = BEHAVIOR_ERROR
+    for method in args.http_429_method:
+        behaviors[method] = BEHAVIOR_HTTP_429
     for method in args.hang_method:
         behaviors[method] = BEHAVIOR_HANG
     for method in args.malformed_method:
         behaviors[method] = BEHAVIOR_MALFORMED
     for method in args.rpc_error_method:
         behaviors[method] = BEHAVIOR_RPC_ERROR
+    for method in args.invalid_params_method:
+        behaviors[method] = BEHAVIOR_RPC_INVALID_PARAMS
     for method in args.no_result_method:
         behaviors[method] = BEHAVIOR_NO_RESULT
     for method in args.wrong_id_method:

@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-rpc-health",
+  "fixtureSha256": "c693d44f967c1f345b872ed9668cc788aacf64d4b533421da79aabbdfbf4085c",
+  "method": "structural",
+  "checkedAt": "2026-12-20T08:26:40Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "2389e007bf5326fea92c7a5ff92c52e971e85394"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

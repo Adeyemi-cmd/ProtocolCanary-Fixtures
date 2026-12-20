@@ -1,0 +1,54 @@
+# Protocol 28 / LedgerEntry: a `LedgerEntry` whose own ext is V1 with no sponsoring id round-trips
+#
+# What this tests:
+# an `ACCOUNT` ledger entry (V0 account ext) whose `LedgerEntry.ext` is the V1
+# arm with `sponsoringID` absent (a `false` presence flag) and a V0 ext.
+#
+# Why it matters:
+# The sponsoring id is optional. An absent value is the boundary: the arm is still V1, but only the flag is
+# written, so a decoder that always reads a 32-byte id consumes four bytes too many.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `struct LedgerEntry` — Stellar-ledger-entries.x lines 548-586, with its inline ext union (case 1 is `LedgerEntryExtensionV1`);
+#   * `struct LedgerEntryExtensionV1` — lines 536-546; `typedef AccountID* SponsorshipDescriptor` — line 137.
+#
+# Expected result and where it comes from: kind = "roundtrip" means a
+# decoder must accept this entry and re-encoding it must reproduce
+# value_base64 byte for byte, not merely an equal value. The payload was
+# produced by a program that builds the typed value with the official
+# `stellar-xdr 28.0.1` crate and serialises it with
+# to_xdr_base64(Limits::none()), never hand-assembled. Generation
+# expression, recorded verbatim:
+#
+#   LedgerEntry { last_modified_ledger_seq: 1_234_575, data: LedgerEntryData::Account(AccountEntry { account_id: AccountId(PublicKey::PublicKeyTypeEd25519(Uint256([0x11; 32]))), balance: 100_000_000, seq_num: SequenceNumber(42), num_sub_entries: 0, inflation_dest: None, flags: 0, home_domain: String32::try_from(b"example.test".to_vec()).unwrap(), thresholds: Thresholds([1, 0, 0, 0]), signers: VecM::try_from(Vec::<Signer>::new()).unwrap(), ext: AccountEntryExt::V0 }), ext: LedgerEntryExt::V1(LedgerEntryExtensionV1 { sponsoring_id: SponsorshipDescriptor(None), ext: LedgerEntryExtensionV1Ext::V0 }) }
+
+#
+# Generated and checked on 2026-12-19 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694), rustc 1.99.0 (b940084d7 2026-09-28).
+# The same program asserted the crate's own round trip: from_xdr_base64
+# returned Ok and re-encoding the decoded value reproduced the encoding
+# exactly.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger entry: the 0x11-, 0x33-, 0x44-, 0x55-, 0x56-, 0x66- and 0x77-filled
+# keys are fixed placeholders, no secret key is used or represented anywhere,
+# and the balances, liabilities, sequence numbers and ledger numbers are
+# arbitrary constants. Nothing here was observed on a network.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x
+
+id = "p28-xdr-ledger-entry-ext-v1-unsponsored"
+protocol = 28
+surface = "xdr"
+category = "ledger-entry"
+description = "A `LedgerEntry` whose ext is the V1 arm with an absent sponsoring id round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x"
+
+type = "LedgerEntry"
+kind = "roundtrip"
+value_base64 = "ABLWjwAAAAAAAAAAEREREREREREREREREREREREREREREREREREREREREREAAAAABfXhAAAAAAAAAAAqAAAAAAAAAAAAAAAAAAAADGV4YW1wbGUudGVzdAEAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAA=="

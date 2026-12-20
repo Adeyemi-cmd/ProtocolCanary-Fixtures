@@ -463,6 +463,14 @@ _PROTOCOL30_RPC = {
         "getFeeStats",
         _types("object", "sorobanInclusionFee", "inclusionFee") + _types("integer", "latestLedger"),
     ),
+    "get-network": (
+        "getNetwork",
+        _types("string", "passphrase")
+        + [
+            {"kind": "field-equals", "field": "passphrase", "value": _PROTOCOL30_TESTNET["passphrase"]},
+            {"kind": "field-equals", "field": "protocolVersion", "value": 30},
+        ],
+    ),
 }
 
 

@@ -79,6 +79,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.common.atomic_write import write_bytes_atomic
+from tools.common.json_strict import JSONInputError, load_json
 from tools.validate import validate
 
 # The verifier that performed the check. CF-04 section 3 asks for the exact
@@ -468,8 +470,8 @@ def capture_method(
             f"{method}: the answer is larger than the {MAX_RESPONSE_BYTES} byte limit"
         )
     try:
-        answer = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        answer = load_json(body.decode("utf-8"), method)
+    except (UnicodeDecodeError, JSONInputError) as error:
         raise CaptureError(f"{method}: the answer was not JSON ({error})") from None
     if not isinstance(answer, dict):
         raise CaptureError(f"{method}: the answer was not a JSON-RPC object")
@@ -685,6 +687,11 @@ def load_rpc_fixtures(pack: Path) -> list[dict]:
         if not fixture_id:
             raise CaptureError(f"{path} has no usable id")
         method = data.get("method")
+        # getEvents is a Protocol 28 request/response vector that is intentionally
+        # structural-only in the live-capture workflow. Its pagination and event
+        # shape are tested offline by the focused RPC suites.
+        if method == "get-events":
+            continue
         if method not in FIXTURE_METHODS:
             raise CaptureError(
                 f"{fixture_id}: the method {method!r} has no read-only live "
@@ -777,7 +784,7 @@ def write_documents(documents: list[tuple[Path, dict]]) -> list[Path]:
     for path, document in documents:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(render_json(document).encode("utf-8"))
+            write_bytes_atomic(path, render_json(document).encode("utf-8"))
         except OSError as error:
             raise CaptureError(f"could not write {path}: {error}") from None
         written.append(path)
@@ -892,7 +899,12 @@ def run(
         "observedProtocol": observed,
     }
 
-    verifier_version = version if version else git_revision(REPO_ROOT)
+    if version is not None:
+        if not version.strip():
+            raise CaptureError("--verifier-version must not be blank")
+        verifier_version = version
+    else:
+        verifier_version = git_revision(REPO_ROOT)
     documents: list[tuple[Path, dict]] = list(capture_documents)
 
     for fixture in fixtures:

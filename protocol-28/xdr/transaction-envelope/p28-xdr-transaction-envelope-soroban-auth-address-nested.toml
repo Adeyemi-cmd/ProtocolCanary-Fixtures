@@ -1,0 +1,75 @@
+# Protocol 28 / TransactionEnvelope: a `TransactionEnvelope` with an address-credential authorization entry and a nested sub-invocation round-trips
+#
+# What this tests:
+# a v1 Soroban envelope whose operation has two authorization entries. The
+# first has `SOROBAN_CREDENTIALS_ADDRESS` credentials (account 0x11.., nonce
+# 4242, expiration ledger 1234567, and a signature `SCVal` that is a vector
+# holding a map of two entries) and a root invocation of `hello` that has one
+# sub-invocation (`inner` on contract 0xcd..). The second is a source-account
+# entry.
+#
+# Why it matters:
+# This is the real shape of a Soroban authorization: an address, a nonce, an expiry, a signature that is itself a nested `SCVal`, and a tree of invocations. A decoder that reads the signature as a fixed type, drops the sub-invocation vector, or stops after the first entry fails here.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `union TransactionEnvelope` — Stellar-transaction.x lines 1001-1010;
+#   * `struct InvokeHostFunctionOp` — lines 618-629 (`auth` is `SorobanAuthorizationEntry auth<>`);
+#   * `struct InvokeContractArgs` — lines 515-519 (`args` is `SCVal args<>`);
+#   * `struct SorobanAuthorizationEntry` — lines 610-614; `union SorobanCredentials` — lines 593-603;
+#     `enum SorobanCredentialsType` — lines 585-591; `struct SorobanAddressCredentials` — lines 564-570;
+#   * `struct SorobanAuthorizedInvocation` — lines 558-562; `union SorobanAuthorizedFunction` — lines 540-556;
+#   * `union SCVal` — Stellar-contract.x lines 254-316; `union SCAddress` — Stellar-contract.x lines 206-222.
+#
+# Expected result and where it comes from: kind = "roundtrip" means a
+# decoder must accept this envelope and re-encoding it must reproduce
+# value_base64 byte for byte, not merely an equal value. The payload was
+# produced by a program that builds the typed value with the official
+# `stellar-xdr 28.0.1` crate and serialises it with
+# to_xdr_base64(Limits::none()), never hand-assembled. Generation
+# expression, recorded verbatim:
+#
+#   envelope(call(contract(0xab), "hello", vec![sym("a")]), vec![
+#       SorobanAuthorizationEntry { credentials: SorobanCredentials::Address(SorobanAddressCredentials { address: account(0x11), nonce: 4_242, signature_expiration_ledger: 1_234_567, signature: sig }), root_invocation: inv(call(contract(0xab), "hello", vec![sym("a")]), vec![inv(call(contract(0xcd), "inner", vec![ScVal::U32(2)]), vec![])]) },
+#       SorobanAuthorizationEntry { credentials: SorobanCredentials::SourceAccount, root_invocation: inv(call(contract(0xab), "hello", vec![]), vec![]) },
+#   ])   where sig = ScVal::Vec(Some(ScVec([ScVal::Map(Some(ScMap([
+#            ScMapEntry { key: sym("public_key"), val: bytes(vec![0x66; 32]) },
+#            ScMapEntry { key: sym("signature"), val: bytes(vec![0x99; 64]) }])))])))
+#
+#   (helpers: sym(s) = ScVal::Symbol; contract(b) / account(b) = an ScAddress filled with byte b;
+#    bytes(v) = ScVal::Bytes; call(addr, name, args) = InvokeContractArgs;
+#    inv(f, subs) = SorobanAuthorizedInvocation with a ContractFn function;
+#    envelope(f, auth) = the v1 Soroban envelope of fixture
+#    p28-xdr-transaction-envelope-soroban-invoke-roundtrip with that one
+#    InvokeContract operation and that authorization list)
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694).
+# The same program asserted the crate's own round trip: from_xdr_base64
+# returned Ok and re-encoding the decoded value reproduced the encoding
+# exactly. The encoding is 692 bytes.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# network object: the 0x77-filled source account, the 0xab, 0xcd and 0x33
+# filled contract ids, the 0x11-filled account, the 0x66 and 0x99 filled
+# "public key" and "signature" bytes, the 0x88 filled transaction signature,
+# the symbols and every number are fixed placeholders. No secret key is used
+# or represented anywhere and nothing here was observed on a network. The
+# authorization signatures do not sign anything.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x
+
+id = "p28-xdr-transaction-envelope-soroban-auth-address-nested"
+protocol = 28
+surface = "xdr"
+category = "transaction-envelope"
+description = "A Soroban `TransactionEnvelope` with an address-credential authorization entry holding a nested sub-invocation round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x"
+
+type = "TransactionEnvelope"
+kind = "roundtrip"
+value_base64 = "AAAAAgAAAAB3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dwADDUAAAAAAADS/FQAAAAAAAAAAAAAAAQAAAAAAAAAYAAAAAAAAAAGrq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqwAAAAVoZWxsbwAAAAAAAAEAAAAPAAAAAWEAAAAAAAACAAAAAQAAAAAAAAAAEREREREREREREREREREREREREREREREREREREREREREAAAAAAAAQkgAS1ocAAAAQAAAAAQAAAAEAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAAAgZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmYAAAAPAAAACXNpZ25hdHVyZQAAAAAAAA0AAABAmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmQAAAAAAAAABq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6sAAAAFaGVsbG8AAAAAAAABAAAADwAAAAFhAAAAAAAAAQAAAAAAAAABzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc0AAAAFaW5uZXIAAAAAAAABAAAAAwAAAAIAAAAAAAAAAAAAAAAAAAABq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6sAAAAFaGVsbG8AAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAPoAAAAZAAAAGQAAAAAAAAD6AAAAAGIiIiIAAAAQIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg="
