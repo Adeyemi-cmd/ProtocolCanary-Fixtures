@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-ledger-entry-liquidity-pool-constant-product",
+  "fixtureSha256": "9eaf21a4c7ca4c3e330b70ce7722924907de3a8f77265301887024ea948ea277",
+  "method": "structural",
+  "checkedAt": "2026-12-20T11:23:23Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "acd207678993"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

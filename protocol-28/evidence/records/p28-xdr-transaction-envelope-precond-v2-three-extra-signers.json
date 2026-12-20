@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-transaction-envelope-precond-v2-three-extra-signers",
+  "fixtureSha256": "c3143fbf47a653cac4ede5a49ac27f390c329561c54da771eb07e0213d3c5f98",
+  "method": "structural",
+  "checkedAt": "2026-12-20T11:23:23Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "acd207678993"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

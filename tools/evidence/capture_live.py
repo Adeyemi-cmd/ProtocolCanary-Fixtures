@@ -10,9 +10,10 @@ references the capture it was made from.
 What it does:
 
 * calls only the read-only methods CF-04 section 8 names
-  (``getNetwork``, ``getLatestLedger``, ``getVersionInfo``) and the two paged
-  reads ``getLedgers`` and ``getTransactions`` -- a name that is not on that
-  list is refused before a request is made, so a write call
+  (``getNetwork``, ``getLatestLedger``, ``getVersionInfo``, ``getHealth``,
+  ``getFeeStats``) and the two paged reads ``getLedgers`` and
+  ``getTransactions`` -- a name that is not on that list is refused before a
+  request is made, so a write call
   (``submitTransaction`` and friends) cannot be configured, by accident or on
   purpose;
 * sends parameters only for the two paged reads, only from the fixture's own
@@ -78,6 +79,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.common.atomic_write import write_bytes_atomic
+from tools.common.json_strict import JSONInputError, load_json
 from tools.validate import validate
 
 # The verifier that performed the check. CF-04 section 3 asks for the exact
@@ -86,11 +89,19 @@ from tools.validate import validate
 VERIFIER_NAME = "protocolcanary-fixtures-capture-live"
 
 # The complete set of JSON-RPC methods this tool may ever call: the read-only
-# methods CF-04 section 8 names. Nothing else is called -- a method that is
-# not in this tuple is refused before a request is made, so a write call can
-# never be configured. The committed corpus in
-# protocol-29/evidence/testnet/ holds exactly these three calls.
-READ_ONLY_METHODS = ("getNetwork", "getLatestLedger", "getVersionInfo")
+# methods CF-04 section 8 names, plus getHealth and getFeeStats, which the
+# Stellar RPC reference defines as parameterless reads. Nothing else is called
+# -- a method that is not in this tuple is refused before a request is made, so
+# a write call can never be configured.
+# https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getHealth
+# https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getFeeStats
+READ_ONLY_METHODS = (
+    "getNetwork",
+    "getLatestLedger",
+    "getVersionInfo",
+    "getHealth",
+    "getFeeStats",
+)
 
 # The paged read-only methods, and the result field that lists a page's
 # records. They need parameters, so they are called only for a fixture that
@@ -120,6 +131,8 @@ FIXTURE_METHODS = {
     "get-network": "getNetwork",
     "get-latest-ledger": "getLatestLedger",
     "get-version-info": "getVersionInfo",
+    "get-health": "getHealth",
+    "get-fee-stats": "getFeeStats",
     "get-ledgers": "getLedgers",
     "get-transactions": "getTransactions",
 }
@@ -131,6 +144,8 @@ CAPTURE_FILE_NAMES = {
     "getNetwork": "get-network",
     "getLatestLedger": "get-latest-ledger",
     "getVersionInfo": "get-version-info",
+    "getHealth": "get-health",
+    "getFeeStats": "get-fee-stats",
     "getLedgers": "get-ledgers",
     "getTransactions": "get-transactions",
 }
@@ -455,8 +470,8 @@ def capture_method(
             f"{method}: the answer is larger than the {MAX_RESPONSE_BYTES} byte limit"
         )
     try:
-        answer = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        answer = load_json(body.decode("utf-8"), method)
+    except (UnicodeDecodeError, JSONInputError) as error:
         raise CaptureError(f"{method}: the answer was not JSON ({error})") from None
     if not isinstance(answer, dict):
         raise CaptureError(f"{method}: the answer was not a JSON-RPC object")
@@ -672,6 +687,11 @@ def load_rpc_fixtures(pack: Path) -> list[dict]:
         if not fixture_id:
             raise CaptureError(f"{path} has no usable id")
         method = data.get("method")
+        # getEvents is a Protocol 28 request/response vector that is intentionally
+        # structural-only in the live-capture workflow. Its pagination and event
+        # shape are tested offline by the focused RPC suites.
+        if method == "get-events":
+            continue
         if method not in FIXTURE_METHODS:
             raise CaptureError(
                 f"{fixture_id}: the method {method!r} has no read-only live "
@@ -688,6 +708,10 @@ def load_rpc_fixtures(pack: Path) -> list[dict]:
                     f"{fixture_id}: the request is refused before any call: "
                     + "; ".join(problems)
                 )
+        elif data.get("request"):
+            # The other methods are called without parameters; a fixture that
+            # asks for some would be checked against a different request.
+            raise CaptureError(f"{fixture_id}: {method} takes no [request] parameters")
         fixtures.append(
             {
                 "id": fixture_id,
@@ -760,7 +784,7 @@ def write_documents(documents: list[tuple[Path, dict]]) -> list[Path]:
     for path, document in documents:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(render_json(document).encode("utf-8"))
+            write_bytes_atomic(path, render_json(document).encode("utf-8"))
         except OSError as error:
             raise CaptureError(f"could not write {path}: {error}") from None
         written.append(path)
@@ -875,7 +899,12 @@ def run(
         "observedProtocol": observed,
     }
 
-    verifier_version = version if version else git_revision(REPO_ROOT)
+    if version is not None:
+        if not version.strip():
+            raise CaptureError("--verifier-version must not be blank")
+        verifier_version = version
+    else:
+        verifier_version = git_revision(REPO_ROOT)
     documents: list[tuple[Path, dict]] = list(capture_documents)
 
     for fixture in fixtures:

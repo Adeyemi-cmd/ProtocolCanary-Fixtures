@@ -87,6 +87,57 @@ class WorkflowCachingAndProtocolsTests(unittest.TestCase):
         self.assertIn('if: always()', source)
         self.assertNotIn('continue-on-error: true', source)
 
+    def test_live_evidence_keeps_failure_diagnostics_like_protocol30(self):
+        source = (WORKFLOWS / "live-evidence.yml").read_text(encoding="utf-8")
+        for needle in (
+            "LIVE_DIR: protocol-28/evidence/live",
+            "--timeout 30",
+            'rm -rf "$LIVE_DIR"',
+            'mkdir -p "$LIVE_DIR/run"',
+            "continue-on-error: true",
+            '> "$LIVE_DIR/run/capture.log" 2>&1',
+            'printf \'%s\\n\' "$status" > "$LIVE_DIR/run/exit-code.txt"',
+            "if-no-files-found: warn",
+        ):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, source)
+        self.assertRegex(
+            source,
+            r"(?ms)- name: Upload the captures and the records\n        if: always\(\)",
+        )
+        self.assertIn("Require executed, passing checks", source)
+
+    def test_validate_workflow_installs_pinned_tools_with_hashed_requirements(self):
+        source = (WORKFLOWS / "validate.yml").read_text(encoding="utf-8")
+        pip_lines = [line for line in source.splitlines() if "pip install" in line]
+        self.assertTrue(pip_lines)
+        for line in pip_lines:
+            with self.subTest(line=line.strip()):
+                self.assertIn("--require-hashes", line)
+        for filename, package, version in (
+            ("requirements-ruff.txt", "ruff", "0.17.2"),
+            ("requirements-coverage.txt", "coverage", "7.16.2"),
+        ):
+            with self.subTest(requirement=filename):
+                self.assertIn(f"-r {filename}", source)
+                text = (ROOT / filename).read_text(encoding="utf-8")
+                requirements = [
+                    line.rstrip(" \\")
+                    for line in text.splitlines()
+                    if line and not line.startswith("#") and not line.startswith(" ")
+                ]
+                self.assertEqual(requirements, [f"{package}=={version}"])
+                self.assertIn("--hash=sha256:", text)
+
+    def test_protocol29_live_workflow_and_docs_are_manual_only(self):
+        workflow = (WORKFLOWS / "protocol29-live-evidence.yml").read_text(encoding="utf-8")
+        self.assertIn("  workflow_dispatch:\n", workflow)
+        self.assertNotIn("schedule:", workflow)
+        docs = (ROOT / "docs" / "protocol-29-live-verification.md").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch", docs)
+        self.assertNotIn("07:42", docs)
+        self.assertNotIn("weekly", docs.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

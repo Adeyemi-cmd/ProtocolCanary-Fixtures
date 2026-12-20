@@ -1,0 +1,68 @@
+# Protocol 28 / TransactionEnvelope: a `TransactionEnvelope` with one source-account authorization entry round-trips
+#
+# What this tests:
+# a v1 Soroban envelope whose INVOKE_HOST_FUNCTION operation has one
+# `SorobanAuthorizationEntry`: `SOROBAN_CREDENTIALS_SOURCE_ACCOUNT` credentials
+# (the arm with no payload) and a root invocation of `hello` with no
+# sub-invocations. The call itself passes one `SCV_U32` argument.
+#
+# Why it matters:
+# `InvokeHostFunctionOp.auth` was always empty in this pack. The source-account arm has no payload, so a decoder that always reads an address after the credentials type consumes the root invocation instead and misreads everything after it.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `union TransactionEnvelope` — Stellar-transaction.x lines 1001-1010;
+#   * `struct InvokeHostFunctionOp` — lines 618-629 (`auth` is `SorobanAuthorizationEntry auth<>`);
+#   * `struct InvokeContractArgs` — lines 515-519 (`args` is `SCVal args<>`);
+#   * `struct SorobanAuthorizationEntry` — lines 610-614; `union SorobanCredentials` — lines 593-603;
+#     `enum SorobanCredentialsType` — lines 585-591; `struct SorobanAddressCredentials` — lines 564-570;
+#   * `struct SorobanAuthorizedInvocation` — lines 558-562; `union SorobanAuthorizedFunction` — lines 540-556;
+#   * `union SCVal` — Stellar-contract.x lines 254-316; `union SCAddress` — Stellar-contract.x lines 206-222.
+#
+# Expected result and where it comes from: kind = "roundtrip" means a
+# decoder must accept this envelope and re-encoding it must reproduce
+# value_base64 byte for byte, not merely an equal value. The payload was
+# produced by a program that builds the typed value with the official
+# `stellar-xdr 28.0.1` crate and serialises it with
+# to_xdr_base64(Limits::none()), never hand-assembled. Generation
+# expression, recorded verbatim:
+#
+#   envelope(call(contract(0xab), "hello", vec![ScVal::U32(1)]), vec![SorobanAuthorizationEntry { credentials: SorobanCredentials::SourceAccount, root_invocation: inv(call(contract(0xab), "hello", vec![]), vec![]) }])
+#
+#   (helpers: sym(s) = ScVal::Symbol; contract(b) / account(b) = an ScAddress filled with byte b;
+#    bytes(v) = ScVal::Bytes; call(addr, name, args) = InvokeContractArgs;
+#    inv(f, subs) = SorobanAuthorizedInvocation with a ContractFn function;
+#    envelope(f, auth) = the v1 Soroban envelope of fixture
+#    p28-xdr-transaction-envelope-soroban-invoke-roundtrip with that one
+#    InvokeContract operation and that authorization list)
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694).
+# The same program asserted the crate's own round trip: from_xdr_base64
+# returned Ok and re-encoding the decoded value reproduced the encoding
+# exactly. The encoding is 316 bytes.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# network object: the 0x77-filled source account, the 0xab, 0xcd and 0x33
+# filled contract ids, the 0x11-filled account, the 0x66 and 0x99 filled
+# "public key" and "signature" bytes, the 0x88 filled transaction signature,
+# the symbols and every number are fixed placeholders. No secret key is used
+# or represented anywhere and nothing here was observed on a network. The
+# authorization signatures do not sign anything.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x
+
+id = "p28-xdr-transaction-envelope-soroban-auth-source-account"
+protocol = 28
+surface = "xdr"
+category = "transaction-envelope"
+description = "A Soroban `TransactionEnvelope` with one source-account authorization entry round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x"
+
+type = "TransactionEnvelope"
+kind = "roundtrip"
+value_base64 = "AAAAAgAAAAB3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dwADDUAAAAAAADS/FQAAAAAAAAAAAAAAAQAAAAAAAAAYAAAAAAAAAAGrq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqwAAAAVoZWxsbwAAAAAAAAEAAAADAAAAAQAAAAEAAAAAAAAAAAAAAAGrq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqwAAAAVoZWxsbwAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAA+gAAABkAAAAZAAAAAAAAAPoAAAAAYiIiIgAAABAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiA=="

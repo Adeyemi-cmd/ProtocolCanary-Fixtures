@@ -1,0 +1,52 @@
+# Protocol 28 / LedgerEntry: a `LIQUIDITY_POOL` entry whose pool type is 1 is rejected
+#
+# What this tests:
+# the crate-produced `ledger-entry-liquidity-pool-constant-product` value with the `LiquidityPoolType` discriminant (`LIQUIDITY_POOL_CONSTANT_PRODUCT`, 0) replaced by 1, a value the enum does not define.
+#
+# Why it matters:
+# The body union has exactly one arm today. A decoder that ignores the discriminant because there is only one arm accepts a pool type the network does not define.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `struct LiquidityPoolEntry` — Stellar-ledger-entries.x lines 464-483;
+#   * `struct LiquidityPoolConstantProductParameters` — lines 457-462; `enum LiquidityPoolType` — lines 242-245;
+#   * `struct LedgerEntry` — lines 548-586.
+#
+# Malformation rule (documented, deterministic): this value_base64 is the
+# crate-produced encoding in p28-xdr-ledger-entry-liquidity-pool-constant-product.toml
+# (132 bytes) with exactly one change: the four bytes at offset 40
+# (the `LiquidityPoolType` discriminant of the pool body) are 0x00000001 instead of 0x00000000.
+#
+# Expected result: kind = "decode-failure" means a decoder must reject this
+# value; the official crate's from_xdr_base64 does.
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694).
+# LedgerEntry::from_xdr_base64(.., Limits::none()) returned Err(Invalid) for this
+# input, and Ok for the unmodified encoding it was derived from.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger or network object: the 0x11, 0x22 and 0x44 filled accounts and
+# issuers, the 0x55 and 0x66 filled ids, the 0x77 source account, the 0x88
+# signature, the 0x99 and 0xaa signer keys, the 0xab and 0xcd contract ids,
+# the 0x42 salt, the symbols, and every number are fixed placeholders. No
+# secret key is used or represented anywhere and nothing here was observed on
+# a network. The numbers in the configuration-setting fixtures are arbitrary
+# and are not the network's real settings.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x
+
+id = "p28-xdr-ledger-entry-liquidity-pool-unknown-type"
+protocol = 28
+surface = "xdr"
+category = "ledger-entry"
+description = "A `LIQUIDITY_POOL` `LedgerEntry` whose pool type is the undefined value 1 is correctly rejected"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x"
+
+type = "LedgerEntry"
+kind = "decode-failure"
+value_base64 = "ABLWhwAAAAVmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZgAAAAEAAAAAAAAAAVVTRAAAAAAAREREREREREREREREREREREREREREREREREREREREREQAAAAeAAAAAACYloAAAAAAATEtAAAAAAAA18q3AAAAAAAAAAMAAAAA"

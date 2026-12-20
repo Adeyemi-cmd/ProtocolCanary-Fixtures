@@ -23,11 +23,20 @@ from tools.registry import generate as registry_generate  # noqa: E402
 PACK30 = ROOT / "protocol-30"
 PACK29 = ROOT / "protocol-29"
 FIXTURE = PACK30 / "rpc" / "p30-rpc-version-info-protocol-30.toml"
+HEALTH_FIXTURE = PACK30 / "rpc" / "p30-rpc-health-shape.toml"
+FEE_STATS_FIXTURE = PACK30 / "rpc" / "p30-rpc-fee-stats-shape.toml"
 PAGED_FIXTURES = {
     "p30-rpc-get-ledgers-bounded-page": ("get-ledgers", "ledgers"),
     "p30-rpc-get-transactions-bounded-page": ("get-transactions", "transactions"),
 }
 LIVE = PACK30 / "evidence" / "live" / "testnet"
+ALL_RPC_IDS = (
+    "p30-rpc-version-info-protocol-30",
+    "p30-rpc-health-shape",
+    "p30-rpc-fee-stats-shape",
+    "p30-rpc-network",
+    *PAGED_FIXTURES,
+)
 CAP84_FIXTURE = PACK30 / "xdr" / "cap-0084" / "p30-xdr-cap0084-muxed-contract-address-roundtrip.toml"
 CAP88_SIGNED_FIXTURE = PACK30 / "xdr" / "cap-0088" / "p30-xdr-cap0088-stellar-value-signed-ms-roundtrip.toml"
 CAP88_EMPTY_FIXTURE = PACK30 / "xdr" / "cap-0088" / "p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip.toml"
@@ -196,7 +205,7 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
         self.assertEqual(result.failures, [])
         self.assertEqual(
             {fixture_id: outcome for fixture_id, outcome, _ in result.outcomes},
-            dict.fromkeys(("p30-rpc-version-info-protocol-30", *PAGED_FIXTURES), "matched"),
+            dict.fromkeys(ALL_RPC_IDS, "matched"),
         )
 
     def test_paged_fixtures_are_bounded_and_pin_only_the_request_cursor(self) -> None:
@@ -264,6 +273,26 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
                 self.assertEqual(
                     capture_live.evaluate_asserts(data["assert"], capture["response"]["result"]), []
                 )
+
+    def test_health_and_fee_stats_pin_no_volatile_values(self) -> None:
+        for path, pinned in ((HEALTH_FIXTURE, ["status"]), (FEE_STATS_FIXTURE, [])):
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                [a["field"] for a in data["assert"] if a["kind"] != "field-type"], pinned
+            )
+
+    def test_committed_live_records_match_the_fixtures(self) -> None:
+        for path in (FIXTURE, HEALTH_FIXTURE, FEE_STATS_FIXTURE):
+            with self.subTest(fixture=path.stem):
+                data = tomllib.loads(path.read_text(encoding="utf-8"))
+                record = json.loads(
+                    (LIVE / "records" / f"{data['id']}.live-read-only.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(record["outcome"], "matched")
+                self.assertEqual(record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+                capture = json.loads((ROOT / record["evidenceRef"]).read_text(encoding="utf-8"))
+                self.assertEqual(capture["capturedAt"], record["checkedAt"])
+                self.assertEqual(capture_live.evaluate_asserts(data["assert"], capture["response"]["result"]), [])
 
     def test_p29_fails_p30_mock(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock_rpc.MockRpcServer(protocol=30) as server:

@@ -36,10 +36,13 @@ jobs:
           python-version: "3.11.16"
 
       - name: Install Ruff
+        # ruff==0.17.2 is pinned in requirements-ruff.txt with the SHA-256
+        # hashes of its published artifacts; --require-hashes makes pip
+        # verify every download. Bump the pin together with the ruff.toml
+        # validation target.
         run: |
-          pip install ruff==0.17.2
-          # Ruff is pinned to 0.17.2 to match the version validated against
-          # the ruff.toml configuration. Bump both together when upgrading.
+          python3 -m pip install --disable-pip-version-check --require-hashes \
+            -r requirements-ruff.txt
 
       - name: Ruff lint check
         # Lint only. `ruff format --check` is not enforced: it would reformat
@@ -60,7 +63,7 @@ jobs:
         # matches describes an earlier version of the fixture and has to be
         # regenerated: `python3 tools/evidence/record_structural.py
         # protocol-28`.
-        run: python3 tools/validate/validate.py --evidence protocol-28/evidence/records
+        run: python3 tools/validate/validate.py --evidence protocol-28/evidence/records --evidence protocol-30/evidence/records
 
       - name: Generated registries are deterministic and match their packs
         # Both outputs stay under the runner's temporary directory. The
@@ -71,6 +74,39 @@ jobs:
 
       - name: Repository tests
         run: python3 -u -m unittest discover tests -v
+
+  ml-dsa-vectors:
+    # Builds the Rust CAP-87 tool and checks the committed public corpus with
+    # the seed-free verifier (#693). It never runs the generator against the
+    # corpus, needs no secret and writes nothing to the checkout.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    # Bounded so a stuck step cannot hold a runner for the 360-minute default: a cold Rust build takes a few minutes.
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/ml-dsa-vectors
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.91.0
+        run: |
+          rustup toolchain install 1.91.0 --profile minimal --component rustfmt,clippy
+          rustup override set 1.91.0
+
+      - name: Format check
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Verifier and generator tests
+        run: cargo test
+
+      - name: Verify the committed CAP-87 corpus
+        run: cargo run --bin verify -- ../../tests/vectors/cap-0087
 
   validate-matrix:
     # Cross-platform and multi-Python matrix (issue #330). Validates that
@@ -118,7 +154,7 @@ jobs:
         # matches describes an earlier version of the fixture and has to be
         # regenerated: `python3 tools/evidence/record_structural.py
         # protocol-28`.
-        run: python3 tools/validate/validate.py --evidence protocol-28/evidence/records
+        run: python3 tools/validate/validate.py --evidence protocol-28/evidence/records --evidence protocol-30/evidence/records
 
       - name: Generated registries are deterministic and match their packs
         run: python3 tools/registry/check_all.py protocol-28 protocol-29 protocol-30
@@ -148,7 +184,12 @@ jobs:
           python-version: "3.11.16"
 
       - name: Install pinned coverage
-        run: python3 -m pip install --disable-pip-version-check coverage==7.16.2
+        # coverage==7.16.2 is pinned in requirements-coverage.txt with the
+        # SHA-256 hashes of its published artifacts; --require-hashes makes
+        # pip verify every download.
+        run: |
+          python3 -m pip install --disable-pip-version-check --require-hashes \
+            -r requirements-coverage.txt
 
       - name: Run tests under coverage
         # branch=True and source=tools come from .coveragerc, so this matches

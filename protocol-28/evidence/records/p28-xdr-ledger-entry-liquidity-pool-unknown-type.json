@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-ledger-entry-liquidity-pool-unknown-type",
+  "fixtureSha256": "84f9d4f0f3663137b2ef6a4b16f34cbc2b2fd8caa1f93bc909bd7d63ba7acefe",
+  "method": "structural",
+  "checkedAt": "2026-12-20T11:23:23Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "acd207678993"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

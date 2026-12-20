@@ -1,10 +1,12 @@
 # Live RPC response vectors
 
-These five JSON files are read-only JSON-RPC captures from the public Stellar
-Testnet endpoint `https://soroban-testnet.stellar.org`; each envelope records
-its own capture instant (`getNetwork`, `getLatestLedger` and `getVersionInfo`
-were captured on 2026-10-18 UTC, and the two remaining methods on 2026-10-30
-UTC).
+These seven JSON files are deterministic response vectors for read-only
+JSON-RPC methods. The public Stellar Testnet captures retain their capture
+instant (`getNetwork`, `getLatestLedger` and `getVersionInfo` were captured on
+2026-10-18 UTC, and the remaining existing methods on 2026-10-30 UTC). The
+`getLedgerEntries` and `getEvents` vectors use fixed, synthetic or
+repository-recorded values and are offline test inputs, not live-capture
+provenance claims.
 The request and response bodies are preserved exactly as returned; no values
 were invented or redacted. The paired `getNetwork` capture records the
 Testnet passphrase and protocol version 29 at the capture time.

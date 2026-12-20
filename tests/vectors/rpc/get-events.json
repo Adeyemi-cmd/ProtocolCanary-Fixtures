@@ -1,0 +1,36 @@
+{
+  "capturedAt": "2026-10-30T14:58:29Z",
+  "endpointHost": "soroban-testnet.stellar.org",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "method": "getEvents"
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "result": {
+      "events": [
+        {
+          "type": "contract",
+          "ledger": 5349248,
+          "ledgerClosedAt": "2026-10-23T15:37:07Z",
+          "contractId": "CADR3ZIARTBJDBDMNBXCKEVMSAETCPCJK3NPOHUQBOMF5LWPODMQU5RQ",
+          "id": "0022974845218234368-0000000000",
+          "operationIndex": 0,
+          "transactionIndex": 10,
+          "txHash": "f104ac201f1f87838aad796b6edbb063514bf98cfc2a97a6a836dac94b14a2ca",
+          "topic": [
+            "AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"
+          ],
+          "value": "AAAAEQAAAAEAAAAE"
+        }
+      ],
+      "cursor": "0022974845218234368-0000000000",
+      "latestLedger": 5349347,
+      "oldestLedger": 5228388,
+      "latestLedgerCloseTime": "1792770322",
+      "oldestLedgerCloseTime": "1792165527"
+    }
+  }
+}

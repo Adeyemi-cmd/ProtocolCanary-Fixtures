@@ -133,13 +133,8 @@ def check_version(version: str) -> None:
         )
 
 
-def collect_members(pack: Path) -> tuple[dict[str, bytes], str, int]:
-    """The files of the archive, ``{path: bytes}``, plus digest and protocol.
-
-    Membership is the CF-02 set; ``registry.json`` is generated from it. Any
-    problem the registry generator finds (a link, an unsafe path, a missing
-    payload, two protocols) stops the build.
-    """
+def _scan_and_validate(pack: Path) -> tuple[dict[str, bytes], dict]:
+    """Scan *pack*, build its registry, and validate it against the schema."""
     try:
         scanned = generate.scan_pack(pack)
         registry = generate.build_registry(scanned)
@@ -148,6 +143,23 @@ def collect_members(pack: Path) -> tuple[dict[str, bytes], str, int]:
         raise PackError(str(error)) from None
     except OSError as error:
         raise PackError(f"could not read the pack: {error}") from None
+    return scanned, registry
+
+
+def collect_members(
+    pack: Path,
+    *,
+    scanned: dict[str, bytes] | None = None,
+    registry: dict | None = None,
+) -> tuple[dict[str, bytes], str, int]:
+    """The files of the archive, ``{path: bytes}``, plus digest and protocol.
+
+    Membership is the CF-02 set; ``registry.json`` is generated from it. Any
+    problem the registry generator finds (a link, an unsafe path, a missing
+    payload, two protocols) stops the build.
+    """
+    if scanned is None or registry is None:
+        scanned, registry = _scan_and_validate(pack)
 
     members: dict[str, bytes] = {}
     for fixture in registry["fixtures"]:
@@ -190,11 +202,11 @@ def check_limits(members: dict[str, bytes], directories: list[str]) -> None:
         )
 
 
-def check_verified_evidence(pack: Path) -> None:
+def check_verified_evidence(pack: Path) -> tuple[dict[str, bytes], dict]:
     """Require current CF-04 evidence for every fixture in ``pack``.
 
     Protocol 29 releases require fresh evidence on both Testnet and Futurenet.
-    Protocol 30 releases require fresh Testnet-only RPC evidence.
+    Protocol 30 releases require fresh Testnet-only evidence for every RPC fixture.
     Stored records under ``history/`` cannot satisfy either release gate.
     """
     try:
@@ -252,6 +264,7 @@ def check_verified_evidence(pack: Path) -> None:
         _check_protocol29_live_evidence(pack, registry, fixture_hashes, records, now)
     elif registry["protocol"] == 30:
         _check_protocol30_live_evidence(pack, registry, fixture_hashes, records, now)
+    return scanned, registry
 
 
 _PROTOCOL29_NETWORKS = {
@@ -295,7 +308,7 @@ def _check_protocol29_live_evidence(
     for fixture in registry["fixtures"]:
         fixture_path = pack / fixture["path"]
         try:
-            parsed = tomllib.loads(fixture_path.read_text(encoding="utf-8"))
+            parsed = tomllib.loads(fixture_path.read_text(encoding="utf-8-sig"))
         except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
             raise PackError(f"could not read Protocol 29 fixture {fixture_path}: {error}") from None
         method = parsed.get("method")
@@ -423,6 +436,42 @@ _PROTOCOL30_TESTNET = {
 _PROTOCOL30_LIVE_FRESHNESS = datetime.timedelta(days=30)
 _PROTOCOL30_CAPTURE_WINDOW = datetime.timedelta(minutes=5)
 _PROTOCOL30_PAGED_METHODS = ("get-ledgers", "get-transactions")
+# Surfaces whose release evidence is a structural CF-04 record: offline XDR vectors, and Soroban
+# simulation fixtures, which tools/evidence/capture_live.py cannot capture. A Soroban fixture is a
+# dated live observation recorded in its own header and in docs/protocol-30-live-verification.md,
+# so the structural record states only that the file passed repository validation.
+_PROTOCOL30_STRUCTURAL_SURFACES = ("xdr", "soroban")
+
+
+def _types(expected: str, *fields: str) -> list[dict]:
+    return [{"kind": "field-type", "field": f, "expected_type": expected} for f in fields]
+
+
+# The only live RPC fixtures a Protocol 30 release accepts: fixture method ->
+# (JSON-RPC method, the exact assertions the fixture must carry).
+_PROTOCOL30_RPC = {
+    "get-version-info": (
+        "getVersionInfo",
+        [{"kind": "field-equals", "field": "protocolVersion", "value": 30}],
+    ),
+    "get-health": (
+        "getHealth",
+        [{"kind": "field-equals", "field": "status", "value": "healthy"}]
+        + _types("integer", "latestLedger", "oldestLedger", "ledgerRetentionWindow"),
+    ),
+    "get-fee-stats": (
+        "getFeeStats",
+        _types("object", "sorobanInclusionFee", "inclusionFee") + _types("integer", "latestLedger"),
+    ),
+    "get-network": (
+        "getNetwork",
+        _types("string", "passphrase")
+        + [
+            {"kind": "field-equals", "field": "passphrase", "value": _PROTOCOL30_TESTNET["passphrase"]},
+            {"kind": "field-equals", "field": "protocolVersion", "value": 30},
+        ],
+    ),
+}
 
 
 def _check_protocol30_live_evidence(
@@ -432,39 +481,37 @@ def _check_protocol30_live_evidence(
     records: list[tuple[Path, dict]],
     now: datetime.datetime,
 ) -> None:
-    """Require structural records for offline XDR and live evidence for P30 RPC.
+    """Require structural records for offline XDR and Soroban simulation fixtures and live
+    evidence for P30 RPC.
 
     This validates stored live-capture records; it is not cryptographic proof
-    of an RPC response or of compatibility beyond declared assertions. XDR
-    fixtures have structural CF-04 records, which do not satisfy the live
-    Testnet identity gate.
+    of an RPC response or of compatibility beyond declared assertions. XDR and
+    Soroban fixtures have structural CF-04 records, which do not satisfy the
+    live Testnet identity gate.
     """
     fixtures_by_id = {fixture["id"]: fixture for fixture in registry["fixtures"]}
     expected_live_ids: set[str] = set()
+    live_methods: dict[str, str] = {}
     paged_fixtures: dict[str, dict] = {}
     expected_structural_ids: set[str] = set()
     for fixture in registry["fixtures"]:
         fixture_path = pack / fixture["path"]
         try:
-            body = tomllib.loads(fixture_path.read_text(encoding="utf-8"))
+            body = tomllib.loads(fixture_path.read_text(encoding="utf-8-sig"))
         except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
             raise PackError(f"Protocol 30 fixture cannot be parsed: {fixture_path}: {exc}") from None
-        if fixture["surface"] == "xdr":
+        if fixture["surface"] in _PROTOCOL30_STRUCTURAL_SURFACES:
             expected_structural_ids.add(fixture["id"])
             continue
         if fixture["surface"] == "rpc" and body.get("method") in _PROTOCOL30_PAGED_METHODS:
             expected_live_ids.add(fixture["id"])
             paged_fixtures[fixture["id"]] = body
             continue
-        if (
-            fixture["surface"] != "rpc"
-            or body.get("method") != "get-version-info"
-            or body.get("assert") != [
-                {"kind": "field-equals", "field": "protocolVersion", "value": 30}
-            ]
-        ):
+        supported = _PROTOCOL30_RPC.get(body.get("method"))
+        if fixture["surface"] != "rpc" or supported is None or body.get("assert") != supported[1]:
             raise PackError(f"Protocol 30 release gate does not support this fixture: {fixture_path}")
         expected_live_ids.add(fixture["id"])
+        live_methods[fixture["id"]] = body["method"]
 
     observed_live_ids: set[str] = set()
     observed_structural_ids: set[str] = set()
@@ -474,9 +521,11 @@ def _check_protocol30_live_evidence(
         fixture = fixtures_by_id.get(fixture_id)
         if fixture is None:
             raise PackError(f"Protocol 30 unexpected evidence record: {record_path}")
-        if fixture["surface"] == "xdr":
+        if fixture["surface"] in _PROTOCOL30_STRUCTURAL_SURFACES:
             if record["method"] != "structural":
-                raise PackError(f"Protocol 30 XDR fixture requires structural evidence: {record_path}")
+                raise PackError(
+                    f"Protocol 30 {fixture['surface']} fixture requires structural evidence: {record_path}"
+                )
             if record_path.is_symlink() or record_path.relative_to(pack / "evidence").parts != (
                 "records", f"{fixture_id}.json"
             ):
@@ -486,7 +535,7 @@ def _check_protocol30_live_evidence(
             observed_structural_ids.add(fixture_id)
             continue
         if fixture["surface"] != "rpc" or record["method"] != "live-read-only":
-            raise PackError(f"Protocol 30 RPC identity fixture requires live-read-only evidence: {record_path}")
+            raise PackError(f"Protocol 30 RPC fixture requires live-read-only evidence: {record_path}")
         if fixture_id not in expected_live_ids or fixture_id in observed_live_ids:
             raise PackError(f"Protocol 30 unexpected or duplicate live record: {record_path}")
         observed_live_ids.add(fixture_id)
@@ -495,7 +544,7 @@ def _check_protocol30_live_evidence(
     missing_structural = expected_structural_ids - observed_structural_ids
     if missing_structural:
         raise PackError(
-            "Protocol 30 release requires structural records for offline XDR fixtures; missing "
+            "Protocol 30 release requires structural records for offline XDR and Soroban simulation fixtures; missing "
             + ", ".join(sorted(missing_structural))
         )
     if observed_structural_ids - expected_structural_ids:
@@ -531,8 +580,9 @@ def _check_protocol30_live_evidence(
 
         paged = paged_fixtures.get(fixture_id)
         if paged is None:
-            rpc_method = "getVersionInfo"
-            capture_name = "get-version-info"
+            method = live_methods[fixture_id]
+            rpc_method, asserts = _PROTOCOL30_RPC[method]
+            capture_name = method
         else:
             rpc_method = capture_live.FIXTURE_METHODS[paged["method"]]
             capture_name = capture_live.capture_name(rpc_method, fixture_id)
@@ -552,9 +602,7 @@ def _check_protocol30_live_evidence(
         fixture_capture = _read_json(fixture_capture_path, "Protocol 30 fixture capture")
         network_capture = _read_json(network_path, "Protocol 30 network capture")
 
-        def check_rpc_capture(
-            capture: dict, method: str, filename: Path, *, identity: bool = True
-        ) -> dict:
+        def check_rpc_capture(capture: dict, method: str, filename: Path) -> dict:
             request = capture.get("request")
             response = capture.get("response")
             result = response.get("result") if isinstance(response, dict) else None
@@ -571,15 +619,19 @@ def _check_protocol30_live_evidence(
                 or request.get("id") != response.get("id")
                 or request.get("method") != method
                 or "error" in response
-                or (identity and result.get("protocolVersion") != 30)
+                # Only these two answers carry a protocol version.
+                or (method in ("getNetwork", "getVersionInfo") and result.get("protocolVersion") != 30)
             ):
                 raise PackError(f"Protocol 30 capture has incorrect RPC identity: {filename}")
             return result
 
-        result = check_rpc_capture(
-            fixture_capture, rpc_method, fixture_capture_path, identity=paged is None
-        )
-        if paged is not None:
+        result = check_rpc_capture(fixture_capture, rpc_method, fixture_capture_path)
+        if paged is None:
+            if capture_live.evaluate_asserts(asserts, result):
+                raise PackError(
+                    f"Protocol 30 capture does not match its fixture assertion: {fixture_capture_path}"
+                )
+        else:
             # A page carries no protocol version: the getNetwork capture below
             # supplies the identity. The page itself must answer exactly the
             # fixture's bounded request and satisfy its assertions.
@@ -660,10 +712,19 @@ def render_archive(members: dict[str, bytes]) -> bytes:
     return raw.getvalue()
 
 
-def build_archive(pack: Path, output_dir: Path, version: str) -> ArchiveInfo:
+def build_archive(
+    pack: Path,
+    output_dir: Path,
+    version: str,
+    *,
+    scanned: dict[str, bytes] | None = None,
+    registry: dict | None = None,
+) -> ArchiveInfo:
     """Write ``protocolcanary-fixtures-<version>.tar.gz`` into ``output_dir``."""
     check_version(version)
-    members, digest, protocol = collect_members(pack)
+    members, digest, protocol = collect_members(
+        pack, scanned=scanned, registry=registry
+    )
     data = render_archive(members)
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -712,9 +773,17 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str]) -> int:
     args = build_parser().parse_args(argv)
     try:
+        scanned = None
+        registry = None
         if args.verified:
-            check_verified_evidence(args.pack)
-        info = build_archive(args.pack, args.output_dir, args.version)
+            scanned, registry = check_verified_evidence(args.pack)
+        info = build_archive(
+            args.pack,
+            args.output_dir,
+            args.version,
+            scanned=scanned,
+            registry=registry,
+        )
     except PackError as error:
         print(f"error: {error}", file=sys.stderr)
         print("FAILED: no archive written", file=sys.stderr)

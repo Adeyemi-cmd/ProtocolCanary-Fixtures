@@ -43,6 +43,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mock_rpc  # noqa: E402
 import rpc_vector_support as support  # noqa: E402
 
 capture_live = support.capture_live
@@ -611,7 +612,7 @@ class RateLimitAndJsonRpcErrorSchemaTests(unittest.TestCase):
 
     def test_every_rate_limited_response_conforms_and_carries_a_valid_retry_after(self) -> None:
         rate_limited = [v for v in VECTORS["vectors"] if v["ca01_row"] == "HTTP 429"]
-        self.assertEqual(len(rate_limited), 2)
+        self.assertGreaterEqual(len(rate_limited), 3)
         for vector in rate_limited:
             for index, step in enumerate(vector["responses"], start=1):
                 if step["http_status"] != 429:
@@ -729,6 +730,51 @@ class RateLimitAndJsonRpcErrorSchemaTests(unittest.TestCase):
         self.assertEqual(payload["error"]["code"], -32601)
         self.assertEqual(payload["error"]["message"], "method not found")
         self.assertEqual(payload["id"], 1)
+
+    def test_mock_rpc_http_429_is_deterministic_for_simulate_transaction(self) -> None:
+        with mock_rpc.MockRpcServer(
+            protocol=28,
+            behaviors={"simulateTransaction": mock_rpc.BEHAVIOR_HTTP_429},
+        ) as server:
+            payload = json.dumps(
+                {"jsonrpc": "2.0", "id": 1, "method": "simulateTransaction", "params": {}}
+            ).encode("utf-8")
+            request = urllib.request.Request(
+                server.url,
+                data=payload,
+                method="POST",
+                headers={"Content-Type": "application/json"},
+            )
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+            error = caught.exception
+            with error:
+                self.assertEqual(error.code, 429)
+                self.assertEqual(error.headers.get("Retry-After"), "1")
+                self.assertEqual(error.read(), b"Too Many Requests")
+
+    def test_mock_rpc_simulate_transaction_returns_invalid_params(self) -> None:
+        with mock_rpc.MockRpcServer(
+            protocol=28,
+            behaviors={"simulateTransaction": mock_rpc.BEHAVIOR_RPC_INVALID_PARAMS},
+        ) as server:
+            payload = json.dumps(
+                {"jsonrpc": "2.0", "id": 7, "method": "simulateTransaction", "params": {}}
+            ).encode("utf-8")
+            request = urllib.request.Request(
+                server.url,
+                data=payload,
+                method="POST",
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(request, timeout=2) as response:
+                document = json.loads(response.read().decode("utf-8"))
+
+        self.assertEqual(document["jsonrpc"], "2.0")
+        self.assertEqual(document["id"], 7)
+        self.assertEqual(document["error"]["code"], -32602)
+        self.assertEqual(document["error"]["message"], "invalid params")
+        self.assertEqual(server.requests, ["simulateTransaction"])
 
 
 if __name__ == "__main__":

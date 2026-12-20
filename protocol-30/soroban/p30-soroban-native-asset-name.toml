@@ -1,0 +1,53 @@
+# Protocol 30 Soroban simulation smoke fixture.
+#
+# What this tests. Builds and simulates a real, unsigned InvokeHostFunction transaction calling
+# `name()` on the Stellar Asset Contract for native XLM (CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC),
+# a reserved, network-wide, always-present contract address that this repository did not deploy.
+# `name` is part of the SEP-41 token interface and is a pure read with no authorization, so
+# simulation succeeds from an arbitrary (unfunded) source account.
+#
+# Why it matters. It is the baseline for the rest of protocol-30/soroban/: it proves the full
+# construction -> simulateTransaction -> result pipeline works against Protocol 30 infrastructure,
+# so the two simulation-error fixtures beside it are meaningful failures and not a broken request.
+#
+# Where the expectation comes from. Observed, not guessed. `result.error` was null and
+# results[0].xdr was AAAADgAAAAZuYXRpdmUAAA== (the ScVal string "native"). Only success is asserted; the
+# returned value is not pinned.
+#
+# How it was observed. On 2026-12-20 (UTC) a short standard-library script built an unsigned
+# InvokeHostFunction envelope for exactly this fixture (MuxedAccount::Ed25519 source, fee 100,
+# the fixture's sequence_number, Preconditions::None, Memo::None, one Operation with no operation
+# source and an InvokeContract host function, an empty auth vector, TransactionExt::V0, envelope
+# type ENVELOPE_TYPE_TX, no signatures) and posted it to simulateTransaction at
+# https://soroban-testnet.stellar.org. Nothing was signed or submitted. The same endpoint's
+# getVersionInfo reported protocolVersion 30 (version 30.0.1, stellar-core 30.0.0) at that time.
+# stellar-canary was not built on the authoring machine, so this was not run through the
+# Protocol-Canary check; the envelope construction follows canary-soroban as described in
+# ../../docs/protocol-30-live-verification.md, "Soroban simulation fixtures".
+#
+# Positive control. In the same run, the same script invoking `name()` on the native asset
+# contract returned `error: null` with results[0].xdr of AAAADgAAAAZuYXRpdmUAAA== (the ScVal
+# string "native"), and `decimals()` returned AAAAAwAAAAc= (the ScVal u32 7). Those are the values
+# protocol-28/soroban/p28-soroban-native-asset-name.toml records, so the envelope is evidence of
+# the invocation and not of a malformed request.
+#
+# Deterministic. No contract is deployed and no ledger state is read beyond the reserved contract.
+# This is a live-network observation, so it can only be reproduced while a Protocol 30 endpoint is
+# serving; it makes no claim about CAP-specific host behavior or about any other network.
+#
+# Reference: https://developers.stellar.org/docs/tokens/stellar-asset-contract
+
+id = "p30-soroban-native-asset-name"
+protocol = 30
+surface = "soroban"
+category = "smoke"
+description = "simulateTransaction succeeds for a real Protocol 30 Soroban invocation (native asset contract name())"
+source_reference = "https://developers.stellar.org/docs/tokens/stellar-asset-contract"
+
+source_account = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+contract_id = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+function = "name"
+sequence_number = 1
+
+[expect]
+kind = "simulation-success"

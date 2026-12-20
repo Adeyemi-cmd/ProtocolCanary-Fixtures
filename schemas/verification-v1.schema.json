@@ -25,7 +25,9 @@
     },
     "checkedAt": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]+)?Z$",
+      "description": "The instant the check ran, RFC 3339 UTC with a trailing Z. The pattern makes the rule enforceable without a format validator."
     },
     "verifier": {
       "type": "object",
@@ -61,9 +63,15 @@
   },
   "allOf": [
     {
-      "description": "Live methods require network evidence; offline methods leave network, endpointHost and evidenceRef optional or null (see their type declarations).",
+      "description": "Live methods require a non-null network object and endpointHost string; offline methods leave network, endpointHost and evidenceRef optional or null (see their type declarations).",
       "if": {"properties": {"method": {"enum": ["live-read-only", "live-simulation"]}}},
-      "then": {"required": ["network", "endpointHost"]}
+      "then": {
+        "required": ["network", "endpointHost"],
+        "properties": {
+          "network": {"type": "object"},
+          "endpointHost": {"type": "string"}
+        }
+      }
     }
   ]
 }

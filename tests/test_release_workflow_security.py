@@ -309,19 +309,29 @@ class LeastPrivilegeAndActionPinningTests(unittest.TestCase):
                 self.assertIn("name: release-candidate", step)
 
     def test_artifact_hashes_are_compared_across_two_clean_builds(self) -> None:
-        self.assertIn('cmp "/tmp/build1/$ARCHIVE" "/tmp/build2/$ARCHIVE"', self.workflow)
-        self.assertIn('HASH1=$(sha256sum "/tmp/build1/$ARCHIVE" | awk \'{print $1}\')', self.workflow)
-        self.assertIn('HASH2=$(sha256sum "/tmp/build2/$ARCHIVE" | awk \'{print $1}\')', self.workflow)
+        self.assertIn('cmp "$RUNNER_TEMP/build1/$ARCHIVE" "$RUNNER_TEMP/build2/$ARCHIVE"', self.workflow)
+        self.assertIn('HASH1=$(sha256sum "$RUNNER_TEMP/build1/$ARCHIVE" | awk \'{print $1}\')', self.workflow)
+        self.assertIn('HASH2=$(sha256sum "$RUNNER_TEMP/build2/$ARCHIVE" | awk \'{print $1}\')', self.workflow)
         self.assertIn("Release build is not reproducible", self.workflow)
         self.assertIn('if [ "$HASH1" != "$HASH2" ]', self.workflow)
         self.assertIn("--sha256-file", self.workflow)
-        self.assertIn('(cd /tmp/build1 && sha256sum -c', self.workflow)
+        self.assertIn('(cd "$RUNNER_TEMP/build1" && sha256sum -c', self.workflow)
+
+    def test_every_job_is_bounded_and_scratch_files_stay_under_runner_temp(self) -> None:
+        self.assertNotIn("/tmp", self.workflow)
+        for name in self.names:
+            with self.subTest(job=name):
+                self.assertRegex(self.jobs[name], r"(?m)^    timeout-minutes: [1-9][0-9]*$")
+        self.assertIn("$RUNNER_TEMP/build1", self.workflow)
+        self.assertIn("$RUNNER_TEMP/build2", self.workflow)
+        self.assertIn("$RUNNER_TEMP/release-changelog.md", self.workflow)
+        self.assertIn("${{ runner.temp }}/build1/", self.workflow)
 
     def test_the_published_artifact_is_reverified_before_upload(self) -> None:
         publish = self.jobs["publish"]
         self.assertIn('(cd dist && sha256sum -c', publish)
         self.assertIn('verify_archive.py "$ARCHIVE" --manifest "$MANIFEST"', publish)
-        self.assertIn("cmp /tmp/release-changelog.md", publish)
+        self.assertIn('cmp "$RUNNER_TEMP/release-changelog.md"', publish)
         self.assertIn("gh release upload", publish)
         for artifact in (".tar.gz", ".manifest.json", ".sha256", ".changelog.md"):
             with self.subTest(artifact=artifact):

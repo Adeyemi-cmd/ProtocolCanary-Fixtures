@@ -1,0 +1,63 @@
+# Protocol 28 / TransactionEnvelope: a Soroban transaction with a read-only footprint of an `ACCOUNT`, a `TRUSTLINE` and an `OFFER` key and a read-write footprint of a `DATA`, a `CLAIMABLE_BALANCE` and a `LIQUIDITY_POOL` key round-trips
+#
+# What this tests:
+# a v1 envelope whose single operation is INVOKE_HOST_FUNCTION and whose
+# Soroban data carries a read-only footprint of an `ACCOUNT`, a `TRUSTLINE` and an `OFFER` key and a read-write footprint of a `DATA`, a `CLAIMABLE_BALANCE` and a `LIQUIDITY_POOL` key.
+#
+# Why it matters:
+# A contract can also touch classic ledger entries, and each classic `LedgerKey` arm has a different body: an account id alone, an account id and an asset, an account id and an `int64`, an account id and a length-prefixed name, a union-wrapped hash, and a bare hash. A decoder that mixes any two of them shifts every key after it.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `union TransactionEnvelope` — Stellar-transaction.x lines 1002-1010; `struct TransactionV1Envelope` — lines 967-973;
+#     `struct Transaction` — lines 939-965; `struct InvokeHostFunctionOp` — lines 623-629;
+#   * `struct SorobanTransactionData` — lines 880-900; `struct SorobanResources` — lines 858-869;
+#     `struct LedgerFootprint` (two `LedgerKey` vectors, `readOnly` and `readWrite`) — lines 850-854;
+#   * `union LedgerKey` — Stellar-ledger-entries.x lines 588-651; `enum LedgerEntryType` — lines 92-104;
+#     `union TrustLineAsset` — lines 247-262; `typedef string string64<64>` — line 14;
+#   * `union ClaimableBalanceID` — Stellar-types.x lines 147-151; `typedef Hash PoolID` — line 140;
+#   * `enum ConfigSettingID` — Stellar-contract-config-setting.x lines 373-396.
+#
+# Expected result and where it comes from: kind = "roundtrip" means a
+# decoder must accept this envelope and re-encoding it must reproduce
+# value_base64 byte for byte, not merely an equal value. The payload was
+# produced by a program that builds the typed value with the official
+# `stellar-xdr 28.0.1` crate and serialises it with
+# to_xdr_base64(Limits::none()), never hand-assembled. Generation
+# expression, recorded verbatim:
+#
+#   TransactionEnvelope::Tx(TransactionV1Envelope { tx: Transaction { source_account: MuxedAccount::Ed25519(Uint256([0x77; 32])), fee: 200_000, seq_num: SequenceNumber(3_456_789), cond: Preconditions::None, memo: Memo::None, operations: vec![Operation { source_account: None, body: OperationBody::InvokeHostFunction(InvokeHostFunctionOp { host_function: HostFunction::InvokeContract(InvokeContractArgs { contract_address: ScAddress::Contract(ContractId(Hash([0xab; 32]))), function_name: ScSymbol::try_from("hello").unwrap(), args: VecM::default() }), auth: VecM::default() }) }].try_into().unwrap(), ext: TransactionExt::V1(SorobanTransactionData { ext: SorobanTransactionDataExt::V0, resources: SorobanResources { footprint: LedgerFootprint { read_only: vec![LedgerKey::Account(LedgerKeyAccount { account_id: AccountId(PublicKey::PublicKeyTypeEd25519(Uint256([0x11; 32]))) }), LedgerKey::Trustline(LedgerKeyTrustLine { account_id: AccountId(PublicKey::PublicKeyTypeEd25519(Uint256([0x33; 32]))), asset: TrustLineAsset::CreditAlphanum4(AlphaNum4 { asset_code: AssetCode4([b'U', b'S', b'D', 0]), issuer: AccountId(PublicKey::PublicKeyTypeEd25519(Uint256([0x44; 32]))) }) }), LedgerKey::Offer(LedgerKeyOffer { seller_id: AccountId(PublicKey::PublicKeyTypeEd25519(Uint256([0x11; 32]))), offer_id: 77 })].try_into().unwrap(), read_write: vec![LedgerKey::Data(LedgerKeyData { account_id: AccountId(PublicKey::PublicKeyTypeEd25519(Uint256([0x11; 32]))), data_name: String64::try_from(b"home".to_vec()).unwrap() }), LedgerKey::ClaimableBalance(LedgerKeyClaimableBalance { balance_id: ClaimableBalanceId::ClaimableBalanceIdTypeV0(Hash([0x55; 32])) }), LedgerKey::LiquidityPool(LedgerKeyLiquidityPool { liquidity_pool_id: PoolId(Hash([0x66; 32])) })].try_into().unwrap() }, instructions: 1_000, disk_read_bytes: 100, write_bytes: 100 }, resource_fee: 1_000 }) }, signatures: vec![DecoratedSignature { hint: SignatureHint([0x88; 4]), signature: Signature(BytesM::try_from(vec![0x88; 64]).unwrap()) }].try_into().unwrap() })
+
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694), rustc 1.99.0 (b940084d7 2026-09-28).
+# The same program asserted the crate's own round trip: from_xdr_base64
+# returned Ok and re-encoding the decoded value reproduced the encoding
+# exactly.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# network object: the 0x77-filled source account, the 0x11- and 0x33-filled
+# footprint accounts, the 0x44-filled issuer, the 0xab-filled contract id and
+# the 0x55-, 0x66-, 0x99- and 0xaa-filled hashes are not real accounts,
+# contracts or ledger entries, the 0x88-filled signature hint and signature are
+# not a signature made by any key (no secret key is used anywhere), and the
+# fee, sequence number, resource limits and resource fee are arbitrary fixed
+# numbers. The authorization list is empty. The signature does not sign
+# anything: it is not a submitted transaction and was never observed on a network.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x
+
+id = "p28-xdr-transaction-envelope-soroban-footprint-classic-keys"
+protocol = 28
+surface = "xdr"
+category = "transaction-envelope"
+description = "A Soroban `TransactionEnvelope` with a non-empty LedgerFootprint (classic keys) round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x"
+
+type = "TransactionEnvelope"
+kind = "roundtrip"
+value_base64 = "AAAAAgAAAAB3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dwADDUAAAAAAADS/FQAAAAAAAAAAAAAAAQAAAAAAAAAYAAAAAAAAAAGrq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqwAAAAVoZWxsbwAAAAAAAAAAAAAAAAAAAQAAAAAAAAADAAAAAAAAAAAREREREREREREREREREREREREREREREREREREREREREQAAAAEAAAAAMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMAAAABVVNEAAAAAABERERERERERERERERERERERERERERERERERERERERERAAAAAIAAAAAEREREREREREREREREREREREREREREREREREREREREREAAAAAAAAATQAAAAMAAAADAAAAABERERERERERERERERERERERERERERERERERERERERERAAAABGhvbWUAAAAEAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAAAABWZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmAAAD6AAAAGQAAABkAAAAAAAAA+gAAAABiIiIiAAAAECIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI"

@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-ledger-entry-contract-data-vec-key-map-value",
+  "fixtureSha256": "611cc11ca7fa3a2d8043295417dc7c4effe510bed869f82b70cdd48841b03005",
+  "method": "structural",
+  "checkedAt": "2026-12-19T22:55:34Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

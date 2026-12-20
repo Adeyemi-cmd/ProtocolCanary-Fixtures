@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-rpc-version-info",
+  "fixtureSha256": "8ff83e978c4841ccee925343690298959512b8bd3ae4a130969f33b787ec882f",
+  "method": "structural",
+  "checkedAt": "2026-12-20T08:26:40Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "2389e007bf5326fea92c7a5ff92c52e971e85394"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

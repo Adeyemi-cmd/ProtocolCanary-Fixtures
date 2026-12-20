@@ -25,6 +25,19 @@ network passphrase, and refuses mismatched results. A captured version
 number is evidence only for that endpoint and timestamp. It is not
 proof that Protocol 30's XDR and other features work.
 
+## Health and fee-stats response shapes
+
+The same run checks two response shapes:
+
+| Fixture | Fields proved |
+| --- | --- |
+| `p30-rpc-health-shape` | `status` equals `healthy`; `latestLedger`, `oldestLedger`, `ledgerRetentionWindow` are integers |
+| `p30-rpc-fee-stats-shape` | `sorobanInclusionFee` and `inclusionFee` are objects; `latestLedger` is an integer |
+
+No ledger number, fee value or timestamp is pinned, nothing inside the fee
+distributions is checked, and a matching shape is not Protocol 30
+compatibility.
+
 ## Paged response shapes
 
 The same run checks one bounded page of two more methods:
@@ -53,6 +66,38 @@ The capture tool does not depend on the engine.
 
 Do not change or rewrite Protocol 29 evidence. The upstream version
 matrix includes Protocol 30.
+
+## Soroban simulation fixtures
+
+`protocol-30/soroban/` holds three baseline `simulateTransaction` fixtures. They mirror the
+Protocol 28 simulation fixtures, so a Protocol 30 result can be compared with the Protocol 28 one.
+
+| Fixture | Invocation | Asserted |
+| --- | --- | --- |
+| `p30-soroban-native-asset-name` | `name()` on the native-asset Stellar Asset Contract | the simulation succeeds |
+| `p30-soroban-sim-error-unknown-function` | a function that contract does not export | `result.error` contains `Error(Value, InvalidInput)` |
+| `p30-soroban-sim-error-missing-contract` | `name()` on a well-formed contract id with no instance | `result.error` contains `Error(Storage, MissingValue)` |
+
+**How the observations were made.** On 2026-12-20 (UTC) a standard-library script built each
+unsigned `InvokeHostFunction` envelope and posted it to `simulateTransaction` at
+`https://soroban-testnet.stellar.org`, whose `getVersionInfo` reported `protocolVersion` 30. The
+envelope fields follow `canary-soroban`'s `build_invoke_transaction_envelope`: ed25519 source
+account, fee 100, the fixture's sequence number, no preconditions, no memo, one operation with no
+operation source, an empty `auth` vector, `TransactionExt::V0`, `ENVELOPE_TYPE_TX`, no signatures.
+Nothing was signed or submitted. A positive control ran first in the same session: `name()` on the
+native-asset contract returned `AAAADgAAAAZuYXRpdmUAAA==` (the `ScVal` string `native`) and `decimals()`
+returned `AAAAAwAAAAc=` (`u32` 7), the values the Protocol 28 smoke fixture records.
+
+**What this is and is not.** The Protocol-Canary `stellar-canary` binary was not built on the
+authoring machine, so these fixtures have not been run through its check; and
+`tools/evidence/capture_live.py` captures RPC fixtures only, so there is no live evidence record for
+them. Their CF-04 records are structural and say only that the files pass repository validation.
+The Protocol 30 release gate treats them like offline XDR vectors: a structural record is
+required and no live-evidence claim is made for them, while the RPC fixtures still need fresh live
+evidence. Each fixture is a live-network observation at one endpoint and time, not an offline vector. They
+do not verify CAP-specific host behavior, contract execution, resource estimation or any other
+network, and only the stable `Error(<type>, <code>)` form is asserted, never the diagnostic wording.
+Re-observe them with the same method when a release needs fresh evidence.
 
 ## Action weekly live workflow
 

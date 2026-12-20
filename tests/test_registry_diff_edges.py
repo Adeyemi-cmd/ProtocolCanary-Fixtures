@@ -271,6 +271,46 @@ class RegistryDiffEdgeTests(unittest.TestCase):
             self._run_cli(str(valid_path), str(valid_path), "--format", "yaml")
         self.assertEqual(caught.exception.code, 2)
 
+    def test_render_markdown_escapes_backticks_newlines_and_shows_changed_move(self) -> None:
+        diff_data = {
+            "added": [{"id": "add`id", "path": "xdr/a\nb.toml"}],
+            "removed": [],
+            "changed": [
+                {
+                    "id": "chg-1",
+                    "old_path": "xdr/old.toml",
+                    "new_path": "xdr/new.toml",
+                    "old_sha256": SHA_A,
+                    "new_sha256": SHA_B,
+                }
+            ],
+            "moved": [],
+            "unchanged": 0,
+        }
+        md = diff.render_markdown(
+            diff_data,
+            {"path": "old.json", "packDigest": "0" * 64},
+            {"path": "new.json", "packDigest": "1" * 64},
+        )
+        self.assertIn("``add`id``", md)
+        self.assertIn("`xdr/a\\nb.toml`", md)
+        self.assertIn("(`xdr/old.toml` -> `xdr/new.toml`)", md)
+
+    def test_main_writes_utf8_lf_bytes_to_stdout_buffer(self) -> None:
+        import io
+        from unittest import mock
+
+        old_path = _write_json(self.tmp / "old_lf.json", _registry([_fixture("a", "xdr/a.toml", SHA_A)]))
+        new_path = _write_json(self.tmp / "new_lf.json", _registry([_fixture("a", "xdr/a.toml", SHA_B)]))
+        buf = io.BytesIO()
+        fake_stdout = type("FakeStdout", (), {"buffer": buf})()
+        with mock.patch.object(sys, "stdout", fake_stdout):
+            code = diff.main([str(old_path), str(new_path), "--format", "markdown"])
+        self.assertEqual(code, 0)
+        raw = buf.getvalue()
+        self.assertNotIn(b"\r\n", raw)
+        self.assertIn(b"### Changed\n", raw)
+
 
 if __name__ == "__main__":
     unittest.main()

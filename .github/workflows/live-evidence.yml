@@ -13,7 +13,8 @@
 #   - `permissions` is read-only, no secrets are used, and the job makes only
 #     read-only JSON-RPC calls to the approved public endpoint;
 #   - it never writes to the repository: the captures and the records are
-#     uploaded as an artifact.
+#     uploaded as an artifact, even when a capture fails, so partial evidence
+#     and the command logs remain available for diagnosis.
 #
 # The schedule, the exact endpoints and the storage design are maintainer
 # decisions (issue #368 lists them as still open). Each one is in one place:
@@ -45,6 +46,10 @@ jobs:
     runs-on: ubuntu-latest
     # Bounded so a stuck step cannot hold a runner for the 360-minute default: a handful of read-only RPC calls; a hung endpoint must not hold the runner.
     timeout-minutes: 15
+    env:
+      # The only endpoint this workflow calls: https://soroban-testnet.stellar.org
+      ENDPOINT: soroban-testnet.stellar.org
+      LIVE_DIR: protocol-28/evidence/live
     steps:
       - name: Check out the fixture pack
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,6 +62,8 @@ jobs:
           python-version: "3.11.16"
 
       - name: Capture the live read-only evidence
+        id: capture
+        continue-on-error: true
         # The script calls only the approved read-only methods on the
         # approved endpoint, saves each capture and writes one record per
         # verified fixture. It exits non-zero when a capture fails, and
@@ -66,37 +73,64 @@ jobs:
         # matches the hand-taken corpus in protocol-29/evidence/testnet/.
         run: |
           set -uo pipefail
-          status=0
+          # Start from an empty output directory in the runner workspace so the
+          # artifact holds only this run's captures and records, never the
+          # evidence already committed in the checkout.
+          rm -rf "$LIVE_DIR"
+          mkdir -p "$LIVE_DIR/run"
+          set +e
+          python3 tools/evidence/capture_live.py protocol-28 \
+            --endpoint "$ENDPOINT" \
+            --output-dir "$LIVE_DIR" \
+            --capture-method getVersionInfo \
+            --timeout 30 > "$LIVE_DIR/run/capture.log" 2>&1
+          status=$?
+          printf '%s\n' "$status" > "$LIVE_DIR/run/exit-code.txt"
           {
             echo "## Live read-only capture"
             echo
             echo '```'
-            python3 tools/evidence/capture_live.py protocol-28 \
-              --capture-method getVersionInfo || status=$?
+            cat "$LIVE_DIR/run/capture.log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          cat "$LIVE_DIR/run/capture.log"
           exit "$status"
 
       - name: Validate the records
+        id: validate
+        if: steps.capture.outcome == 'success'
         # The records are checked with the same validator and the same rules
         # the CI uses, so a record that does not satisfy CF-04 fails the job
         # instead of being uploaded.
-        run: >
-          python3 tools/validate/validate.py protocol-28
-          --evidence protocol-28/evidence/live/records
+        run: |
+          set -o pipefail
+          python3 tools/validate/validate.py protocol-28 \
+            --evidence "$LIVE_DIR/records" 2>&1 | tee "$LIVE_DIR/run/validate.log"
 
       - name: Upload the captures and the records
+        if: always()
         # The storage design is a maintainer decision (issue #368). An
         # artifact needs no write permission, so `contents: read` is enough
         # and the job cannot modify the repository. A pull request opened by
         # the workflow or a commit by a bot would need more, and is not
-        # configured here.
+        # configured here. The upload still runs after a failed capture so
+        # partial captures and command logs remain available.
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: live-evidence-${{ github.run_number }}
           path: protocol-28/evidence/live
-          if-no-files-found: error
+          if-no-files-found: warn
           # The captures are public data from a public endpoint, and the
           # freshness window is 30 days, so the artifact is kept for the
           # same period (D-05).
           retention-days: 30
+
+      - name: Require executed, passing checks
+        if: always()
+        env:
+          CAPTURE_OUTCOME: ${{ steps.capture.outcome }}
+        run: |
+          if [[ "$CAPTURE_OUTCOME" != "success" ]]; then
+            echo "Protocol 28 Testnet capture did not execute and match every fixture check."
+            exit 1
+          fi

@@ -595,6 +595,39 @@ class CompressionFormatTests(Scratch):
             support.verify_archive.extract_safely(truncated, dest)
         self.assertIn("cannot read the archive", str(caught.exception))
 
+    def test_verified_main_scans_and_builds_registry_once(self) -> None:
+        from unittest import mock
+
+        out_dir = self.root / "dist_once"
+        with (
+            mock.patch.object(pack, "check_verified_evidence", return_value=({"a.toml": b"x"}, {"protocol": 28, "packDigest": "0" * 64, "fixtures": []})),
+            mock.patch.object(pack.generate, "scan_pack", wraps=pack.generate.scan_pack) as scan_spy,
+            mock.patch.object(pack.generate, "build_registry", wraps=pack.generate.build_registry) as reg_spy,
+        ):
+            code = pack.main([str(self.root / "dummy"), "--version", "1.0.0", "--output-dir", str(out_dir), "--verified"])
+        self.assertEqual(code, 0)
+        self.assertEqual(scan_spy.call_count, 0)
+        self.assertEqual(reg_spy.call_count, 0)
+
+    def test_bom_prefixed_fixture_in_protocol29_live_evidence(self) -> None:
+        import datetime
+
+        bom_pack = self.root / "p29_bom"
+        bom_pack.mkdir()
+        fixture = bom_pack / "xdr" / "sample.toml"
+        fixture.parent.mkdir()
+        fixture.write_bytes(b"\xef\xbb\xbfid = 'p29-sample'\nprotocol = 29\n")
+        # _check_protocol29_live_evidence should parse BOM-prefixed TOML without TOMLDecodeError
+        with self.assertRaises(pack.PackError) as caught:
+            pack._check_protocol29_live_evidence(
+                bom_pack,
+                {"fixtures": [{"id": "p29-sample", "path": "xdr/sample.toml"}]},
+                {"p29-sample": "0" * 64},
+                [],
+                datetime.datetime.now(datetime.UTC),
+            )
+        self.assertNotIn("could not read", str(caught.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,51 @@
+# Protocol 28 / StellarValue: a `Signature` one byte above its 64-byte bound is rejected.
+#
+# What this tests: a decoder must reject a `STELLAR_VALUE_SIGNED` value whose
+# `LedgerCloseValueSignature.signature` has length 65, one above `opaque Signature<64>`.
+# Complements p28-xdr-stellar-value-signed-roundtrip.toml (the valid 64-byte signature) and
+# p28-xdr-stellar-value-signed-decode-failure.toml (a truncated one). Neither covers a signature
+# that is longer than allowed.
+#
+# Why it matters: the bound is part of the type, not of the signature scheme. A decoder that read
+# any length it was given would accept a value the reference decoder refuses, and would let an
+# attacker-chosen length drive an allocation.
+#
+# Malformation rule (documented, deterministic): start from the crate-produced 152-byte encoding in
+# p28-xdr-stellar-value-signed-roundtrip.toml. The signature length word is at byte offset 84
+# (0x00000040 = 64) and is followed by 64 bytes of 0x33. Replace the length word with 0x00000041
+# (65), then follow it with 65 bytes of 0x33 and three zero pad bytes so the body stays 4-byte
+# aligned (156 bytes in all). The txSetHash, closeTime, empty upgrades vector, ext discriminant and
+# NodeID are unchanged. The only defect is the over-long signature.
+#
+# Definitions (stellar/stellar-xdr tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+# `struct LedgerCloseValueSignature` in Stellar-ledger.x holds a `NodeID nodeID` and a
+# `Signature signature`; Stellar-types.x declares `typedef opaque Signature<64>`.
+#
+# Expected result: kind = "decode-failure". Checked on 2026-12-20 (UTC):
+# StellarValue::from_xdr_base64(.., Limits::none()) returns Err ("xdr value max length exceeded"),
+# while the unmodified 152-byte source decodes and re-encodes to the same bytes with the same
+# crate. The independent codec in tests/xdr_codec.py also rejects it. The rejection is the length
+# bound, not truncation: all 65 bytes and the padding are present.
+#
+# Crate: official `stellar-xdr` 28.0.0 (features base64 and std); rustc 1.98.1 (48a229cea 2026-09-01); checked 2026-12-20 (UTC). Protocol-Canary's canary-xdr pins 28.0.1 for Protocol 28, which was not available offline when this was written, so the check ran against 28.0.0.
+#
+# Is it deterministic: Yes. A fixed value and a fixed length mutation.
+#
+# Structural XDR test only: the opaque upgrade bytes and the signature bytes are arbitrary
+# sentinels. They are not a real LedgerUpgrade or a real signature and say nothing about a
+# protocol-valid ledger. Every byte is a synthetic structural value and nothing here was observed
+# on a network.
+#
+# Definitions: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger.x
+#              https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-types.x
+
+id = "p28-xdr-stellar-value-signature-too-long"
+protocol = 28
+surface = "xdr"
+category = "stellar-value"
+description = "A STELLAR_VALUE_SIGNED StellarValue whose signature has 65 bytes, one above the Signature bound, is rejected"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger.x"
+
+type = "StellarValue"
+kind = "decode-failure"
+value_base64 = "EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAAAAAABAAAAACIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiAAAAQTMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzAAAA"

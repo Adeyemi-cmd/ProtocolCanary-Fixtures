@@ -1,0 +1,1 @@
+Harden CI workflows and align the Protocol 29 live-verification documentation with the manual workflow: bound release jobs with `RUNNER_TEMP` scratch space and timeouts, verify pinned CI tool installs with SHA-256 hashes, retain live-evidence diagnostics on failure, and document `protocol29-live-evidence.yml` as `workflow_dispatch`-only.

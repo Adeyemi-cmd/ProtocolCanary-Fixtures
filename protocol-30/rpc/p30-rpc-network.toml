@@ -1,0 +1,29 @@
+# Live Testnet getNetwork identity captured on 2026-12-19.
+# The capture is stored at evidence/live/testnet/captures/get-network.json.
+# This fixture asserts the protocol version and canonical Testnet passphrase;
+# it does not claim broader Protocol 30 compatibility.
+# Reference: https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getNetwork
+
+id = "p30-rpc-network"
+protocol = 30
+surface = "rpc"
+category = "network"
+description = "getNetwork reports Protocol 30 and the canonical Stellar Testnet passphrase."
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getNetwork"
+
+method = "get-network"
+
+[[assert]]
+kind = "field-type"
+field = "passphrase"
+expected_type = "string"
+
+[[assert]]
+kind = "field-equals"
+field = "passphrase"
+value = "Test SDF Network ; September 2015"
+
+[[assert]]
+kind = "field-equals"
+field = "protocolVersion"
+value = 30

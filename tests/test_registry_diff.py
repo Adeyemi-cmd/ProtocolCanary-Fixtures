@@ -654,6 +654,40 @@ class UnusableInputTests(unittest.TestCase):
         code, out, err = self.run_tool(str(path), str(self.valid_path))
         self.assert_refused(code, out, err, str(path), "not valid JSON")
 
+    def test_payload_change_classifies_fixture_as_changed(self) -> None:
+        from tools.registry import diff as registry_diff
+
+        old_reg = {
+            "protocol": 28,
+            "packDigest": "sha256:" + "0" * 64,
+            "fixtures": [
+                {
+                    "id": "p28-xdr-a",
+                    "path": "xdr/a.toml",
+                    "sha256": "a" * 64,
+                    "surface": "xdr",
+                    "payloads": [{"path": "xdr/a.bin", "sha256": "1" * 64}],
+                }
+            ],
+        }
+        new_reg = {
+            "protocol": 28,
+            "packDigest": "sha256:" + "f" * 64,
+            "fixtures": [
+                {
+                    "id": "p28-xdr-a",
+                    "path": "xdr/a.toml",
+                    "sha256": "a" * 64,
+                    "surface": "xdr",
+                    "payloads": [{"path": "xdr/a.bin", "sha256": "2" * 64}],
+                }
+            ],
+        }
+        diff = registry_diff.diff_registries(old_reg, new_reg)
+        self.assertEqual(len(diff["changed"]), 1)
+        self.assertEqual(diff["changed"][0]["id"], "p28-xdr-a")
+        self.assertEqual(diff["unchanged"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

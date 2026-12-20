@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-stellar-value-upgrade-nonzero-padding",
+  "fixtureSha256": "82aacb1d03bc9b21cadaf63d5b8339f68fd482d8486a09da2e2efd4f341ce1de",
+  "method": "structural",
+  "checkedAt": "2026-12-20T02:22:36Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

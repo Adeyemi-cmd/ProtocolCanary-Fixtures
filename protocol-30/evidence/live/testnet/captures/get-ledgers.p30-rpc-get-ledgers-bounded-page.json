@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-19T21:33:30Z",
+  "capturedAt": "2026-12-20T13:22:42Z",
   "endpointHost": "soroban-testnet.stellar.org",
   "request": {
     "jsonrpc": "2.0",
-    "id": 2,
+    "id": 3,
     "method": "getLedgers",
     "params": {
       "pagination": {
@@ -14,13 +14,13 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 2,
+    "id": 3,
     "result": {
       "ledgers": [],
-      "latestLedger": 6338471,
-      "latestLedgerCloseTime": 1797716011,
-      "oldestLedger": 6217512,
-      "oldestLedgerCloseTime": 1797111212,
+      "latestLedger": 6349861,
+      "latestLedgerCloseTime": 1797772961,
+      "oldestLedger": 6228902,
+      "oldestLedgerCloseTime": 1797168162,
       "cursor": "4294967294"
     }
   }

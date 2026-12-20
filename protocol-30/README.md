@@ -2,7 +2,8 @@
 
 This pack has two separate kinds of evidence: offline structural XDR vectors
 for selected CAP-84 and CAP-88 types, and live Testnet RPC checks of the
-protocol identity and of two paged response shapes.
+protocol identity, the `getHealth` and `getFeeStats` shapes and two paged
+response shapes.
 The offline vectors are synthetic, deterministic byte encodings. They do not
 come from a network capture and do not establish consensus validity or live
 protocol behavior. The live fixtures verify only the observed RPC protocol
@@ -18,11 +19,18 @@ unchanged.
 | Fixture | Surface | CAP | What it proves |
 | --- | --- | --- | --- |
 | [`p30-rpc-version-info-protocol-30`](rpc/p30-rpc-version-info-protocol-30.toml) | rpc | - | `getVersionInfo.protocolVersion` equals 30 |
+| [`p30-rpc-health-shape`](rpc/p30-rpc-health-shape.toml) | rpc | - | `getHealth.status` is `healthy`; `latestLedger`, `oldestLedger` and `ledgerRetentionWindow` are integers |
+| [`p30-rpc-fee-stats-shape`](rpc/p30-rpc-fee-stats-shape.toml) | rpc | - | `getFeeStats` has `sorobanInclusionFee` and `inclusionFee` objects and an integer `latestLedger` |
 | [`p30-rpc-get-ledgers-bounded-page`](rpc/p30-rpc-get-ledgers-bounded-page.toml) | rpc | - | `getLedgers` answers a caught-up cursor with an array, integer ledger bounds and the same cursor |
 | [`p30-rpc-get-transactions-bounded-page`](rpc/p30-rpc-get-transactions-bounded-page.toml) | rpc | - | `getTransactions` answers a caught-up cursor with an array, integer ledger bounds and the same cursor |
 | [`p30-xdr-cap0084-muxed-contract-address-roundtrip`](xdr/cap-0084/p30-xdr-cap0084-muxed-contract-address-roundtrip.toml) | xdr | cap-0084 | A `ScVal` containing `SC_ADDRESS_TYPE_MUXED_CONTRACT` round-trips with the CAP-84 `id` and `contractId` fields |
 | [`p30-xdr-cap0088-stellar-value-signed-ms-roundtrip`](xdr/cap-0088/p30-xdr-cap0088-stellar-value-signed-ms-roundtrip.toml) | xdr | cap-0088 | `STELLAR_VALUE_SIGNED_MS` decodes with `closeTimeMs` and the signature structure |
 | [`p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip`](xdr/cap-0088/p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip.toml) | xdr | cap-0088 | `STELLAR_VALUE_EMPTY_TX_SET_MS` decodes with `closeTimeMs`, proposed hashes and previous ledger version |
+| [`p30-xdr-cap0088-ledger-header-signed-ms`](xdr/cap-0088/p30-xdr-cap0088-ledger-header-signed-ms.toml) | xdr | cap-0088 | A `LedgerHeader` carries `STELLAR_VALUE_SIGNED_MS` in `scpValue` |
+| [`p30-xdr-cap0088-ledger-header-empty-tx-set-ms`](xdr/cap-0088/p30-xdr-cap0088-ledger-header-empty-tx-set-ms.toml) | xdr | cap-0088 | A `LedgerHeader` carries `STELLAR_VALUE_EMPTY_TX_SET_MS` in `scpValue` |
+| [`p30-xdr-cap0088-ledger-close-meta-v0`](xdr/cap-0088/p30-xdr-cap0088-ledger-close-meta-v0.toml) | xdr | cap-0088 | `LedgerCloseMeta` V0 nests a `SignedMs` header |
+| [`p30-xdr-cap0088-ledger-close-meta-v1`](xdr/cap-0088/p30-xdr-cap0088-ledger-close-meta-v1.toml) | xdr | cap-0088 | `LedgerCloseMeta` V1 (ext v1) nests an `EmptyTxSetMs` header |
+| [`p30-xdr-cap0088-ledger-close-meta-v2`](xdr/cap-0088/p30-xdr-cap0088-ledger-close-meta-v2.toml) | xdr | cap-0088 | `LedgerCloseMeta` V2 nests a `SignedMs` header |
 | [`p30-xdr-cap0088-stellar-value-invalid-ext-discriminant-decode-failure`](xdr/stellar-value/p30-xdr-cap0088-stellar-value-invalid-ext-discriminant-decode-failure.toml) | xdr | - | Discriminant 5, the first one CAP-88 does not assign, is rejected |
 | [`p30-xdr-cap0088-stellar-value-signed-ms-truncated-decode-failure`](xdr/stellar-value/p30-xdr-cap0088-stellar-value-signed-ms-truncated-decode-failure.toml) | xdr | - | A `STELLAR_VALUE_SIGNED_MS` payload cut inside `closeTimeMs` is rejected |
 | [`p30-xdr-cap0088-stellar-value-empty-tx-set-ms-truncated-decode-failure`](xdr/stellar-value/p30-xdr-cap0088-stellar-value-empty-tx-set-ms-truncated-decode-failure.toml) | xdr | - | A `STELLAR_VALUE_EMPTY_TX_SET_MS` payload cut before `previousLedgerVersion` is rejected |
@@ -41,7 +49,8 @@ Protocol definitions: [CAP-84](https://github.com/stellar/stellar-protocol/blob/
 The offline XDR vectors are checked by the repository's independent Python
 codecs and compared with fixed expected fields in the tests. Their sentinel
 hashes, node ID and signature are not cryptographically verified and are not
-claims about a real ledger object.
+claims about a real ledger object. The `LedgerHeader` and `LedgerCloseMeta`
+vectors use empty transaction and processing lists.
 
 The corresponding structural CF-04 records only state that the fixture files
 pass repository validation. They do not claim that an XDR payload was accepted

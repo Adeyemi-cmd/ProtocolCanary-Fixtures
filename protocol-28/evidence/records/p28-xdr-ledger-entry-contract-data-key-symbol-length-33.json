@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-ledger-entry-contract-data-key-symbol-length-33",
+  "fixtureSha256": "3a16e49e0645987b8117c380baffbfbe24e566ad9199c925a43bdd53e1890b9e",
+  "method": "structural",
+  "checkedAt": "2026-12-19T22:55:34Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

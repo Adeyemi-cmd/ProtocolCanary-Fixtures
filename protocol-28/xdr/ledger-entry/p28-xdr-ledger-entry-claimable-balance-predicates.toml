@@ -1,0 +1,66 @@
+# Protocol 28 / LedgerEntry: a `CLAIMABLE_BALANCE` entry with two claimants and a nested predicate round-trips
+#
+# What this tests:
+# a `CLAIMABLE_BALANCE` ledger entry holding 5_000_000 of a USD asset with two
+# claimants: account 0x11.. with an unconditional predicate, and account
+# 0x22.. with `AND(before absolute time 1_800_000_000, NOT(before relative
+# time 86_400))`, so the predicate union recurses through AND, NOT and both
+# time arms.
+#
+# Why it matters:
+# `CLAIMABLE_BALANCE` was one of the `LedgerEntryType` arms the pack had no evidence for, and its claimant predicates are a recursive union with a bounded array and an optional pointer. A decoder that treats NOT's pointer as a plain child, or AND's array as fixed, misreads every claimant after it.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `struct LedgerEntry` (data arm CLAIMABLE_BALANCE) — Stellar-ledger-entries.x lines 548-586;
+#   * `struct ClaimableBalanceEntry` — lines 432-455; `struct ClaimableBalanceEntryExtensionV1` — lines 420-430;
+#   * `union Claimant` — lines 401-409; `union ClaimPredicate` — lines 379-394; `enum ClaimPredicateType` — lines 369-377;
+#   * `union Asset` — lines 32-41;
+#   * `union ClaimableBalanceID` — Stellar-types.x lines 147-151; `enum ClaimableBalanceIDType` — Stellar-types.x lines 142-145.
+#
+# Expected result and where it comes from: kind = "roundtrip" means a
+# decoder must accept this value and re-encoding it must reproduce
+# value_base64 byte for byte, not merely an equal value. The payload was
+# produced by a program that builds the typed value with the official
+# `stellar-xdr 28.0.1` crate and serialises it with
+# to_xdr_base64(Limits::none()), never hand-assembled. Generation
+# expression, recorded verbatim:
+#
+#   cb(vec![claimant(0x11, ClaimPredicate::Unconditional), claimant(0x22, ClaimPredicate::And(vec![ClaimPredicate::BeforeAbsoluteTime(1_800_000_000), ClaimPredicate::Not(Some(Box::new(ClaimPredicate::BeforeRelativeTime(86_400))))]))], ClaimableBalanceEntryExt::V0)
+#
+#   (helpers: acct(b) = an AccountId filled with byte b; usd(b) = a USD alphanum4 asset issued by acct(b);
+#    claimant(b, p) = a V0 Claimant for acct(b) with predicate p; entry(data) = a LedgerEntry with
+#    last_modified_ledger_seq 1_234_567 and ext V0; cb(claimants, ext) = a CLAIMABLE_BALANCE entry with
+#    balance id 0x55.., asset usd(0x44) and amount 5_000_000; cs(v) = a CONFIG_SETTING entry)
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694).
+# The same program asserted the crate's own round trip: from_xdr_base64
+# returned Ok and re-encoding the decoded value reproduced the encoding
+# exactly. The encoding is 232 bytes.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger or network object: the 0x11, 0x22 and 0x44 filled accounts and
+# issuers, the 0x55 and 0x66 filled ids, the 0x77 source account, the 0x88
+# signature, the 0x99 and 0xaa signer keys, the 0xab and 0xcd contract ids,
+# the 0x42 salt, the symbols, and every number are fixed placeholders. No
+# secret key is used or represented anywhere and nothing here was observed on
+# a network. The numbers in the configuration-setting fixtures are arbitrary
+# and are not the network's real settings.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x
+
+id = "p28-xdr-ledger-entry-claimable-balance-predicates"
+protocol = 28
+surface = "xdr"
+category = "ledger-entry"
+description = "A `CLAIMABLE_BALANCE` `LedgerEntry` with two claimants and an AND/NOT/time predicate round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x"
+
+type = "LedgerEntry"
+kind = "roundtrip"
+value_base64 = "ABLWhwAAAAQAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUAAAACAAAAAAAAAAAREREREREREREREREREREREREREREREREREREREREREQAAAAAAAAAAAAAAACIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiAAAAAQAAAAIAAAAEAAAAAGtJ0gAAAAADAAAAAQAAAAUAAAAAAAFRgAAAAAFVU0QAAAAAAEREREREREREREREREREREREREREREREREREREREREREAAAAAABMS0AAAAAAAAAAAA=="

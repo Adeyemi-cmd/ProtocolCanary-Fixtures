@@ -274,7 +274,7 @@ class RegistryArgumentTests(ValidateRegistryTestCase):
             b'surface = "xdr"\n'
             b'category = "test-only"\n'
             b'description = "synthetic test fixture"\n'
-            b'source_reference = "test-only"\n'
+            b'source_reference = "CAP-0083"\n'
             b'type = "StellarValue"\n'
             b'kind = "roundtrip"\n'
             b'value_base64 = "AAAAAA=="\n'

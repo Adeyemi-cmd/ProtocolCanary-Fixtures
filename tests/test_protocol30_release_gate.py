@@ -34,6 +34,12 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
         for capture in self.version.parent.glob("*.json"):
             self.mutate(capture, lambda c: c.update(capturedAt=record_time))
         self.mutate(self.network, lambda c: c.update(capturedAt=network_time))
+        # The getNetwork fixture's raw capture is the identity capture itself, so
+        # its record carries the capture's own timestamp.
+        self.mutate(
+            records / "p30-rpc-network.live-read-only.json",
+            lambda r: r.update(checkedAt=network_time),
+        )
 
     def mutate(self, path, change):
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -46,6 +52,15 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
 
     def test_valid_testnet_evidence_passes(self):
         pack.check_verified_evidence(self.pack_dir)
+
+    def test_health_and_fee_stats_captures_are_checked(self):
+        for name, field in (("get-health", "status"), ("get-fee-stats", "inclusionFee")):
+            path = self.version.with_name(f"{name}.json")
+            original = path.read_bytes()
+            with self.subTest(name=name):
+                self.mutate(path, lambda c, key=field: c["response"]["result"].pop(key))
+                self.assert_rejected("does not match its fixture assertion")
+            path.write_bytes(original)
 
     def test_paged_captures_must_answer_the_fixture_request(self):
         changes = {
@@ -79,6 +94,26 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
         (records / "p30-xdr-cap0084-muxed-contract-address-roundtrip.json").unlink()
         with self.assertRaisesRegex(pack.PackError, "missing .*cap0084-muxed-contract-address"):
             pack.check_verified_evidence(self.pack_dir)
+
+    def test_soroban_simulation_fixtures_need_a_structural_record(self):
+        records = self.pack_dir / "evidence" / "records"
+        (records / "p30-soroban-native-asset-name.json").unlink()
+        with self.assertRaisesRegex(pack.PackError, "missing .*p30-soroban-native-asset-name"):
+            pack.check_verified_evidence(self.pack_dir)
+
+    def test_soroban_simulation_fixtures_cannot_claim_live_evidence(self):
+        record = self.pack_dir / "evidence" / "records" / "p30-soroban-sim-error-unknown-function.json"
+        self.mutate(record, lambda r: r.update(method="live-read-only"))
+        self.assert_rejected("invalid verification evidence|soroban fixture requires structural evidence")
+
+    def test_a_soroban_record_must_sit_under_evidence_records(self):
+        records = self.pack_dir / "evidence" / "records"
+        misplaced = self.pack_dir / "evidence" / "live" / "testnet" / "records"
+        shutil.move(
+            records / "p30-soroban-sim-error-missing-contract.json",
+            misplaced / "p30-soroban-sim-error-missing-contract.json",
+        )
+        self.assert_rejected("structural record must be under evidence/records")
 
     def test_stale_capture_fails(self):
         self.mutate(self.record, lambda r: r.update(checkedAt="2020-01-01T00:00:00Z"))
