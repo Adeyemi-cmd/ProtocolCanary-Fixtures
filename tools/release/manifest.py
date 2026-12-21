@@ -30,6 +30,7 @@ Usage:
 
 Requires Python 3.11+ and nothing outside the standard library.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -76,7 +77,9 @@ _READ_CAP = 128 * 1024 * 1024
 # size afterwards would let an arbitrarily large file exhaust memory.
 _MAX_ARCHIVE_BYTES = _READ_CAP
 
-_ARCHIVE_RE = re.compile(rf"{NAME}-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.tar\.gz")
+_ARCHIVE_RE = re.compile(
+    rf"{NAME}-((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.tar\.gz"
+)
 _REVISION_RE = re.compile(r"[0-9a-f]{40}")
 _ENGINE_RE = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 _DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
@@ -177,9 +180,7 @@ def build_manifest(
     elif not re.fullmatch(_ENGINE_RE.pattern, version):
         raise ManifestError(f"version {version!r} is not MAJOR.MINOR.PATCH")
     if not _REVISION_RE.fullmatch(revision):
-        raise ManifestError(
-            "revision must be a full 40-character lowercase git commit hash"
-        )
+        raise ManifestError("revision must be a full 40-character lowercase git commit hash")
     for engine in engines:
         if not _ENGINE_RE.fullmatch(engine):
             raise ManifestError(
@@ -208,9 +209,7 @@ def build_manifest(
         registry = load_json(registry_bytes.decode("utf-8"), REGISTRY_NAME)
     except (UnicodeDecodeError, JSONInputError) as error:
         if isinstance(error, JSONInputError) and error.json_error is not None:
-            raise ManifestError(
-                f"{REGISTRY_NAME} is not valid JSON: {error.json_error}"
-            ) from None
+            raise ManifestError(f"{REGISTRY_NAME} is not valid JSON: {error.json_error}") from None
         raise ManifestError(f"{REGISTRY_NAME} is not valid JSON: {error}") from None
     if not isinstance(registry, dict):
         raise ManifestError(f"{REGISTRY_NAME} must be a JSON object")
@@ -229,8 +228,7 @@ def build_manifest(
         raise ManifestError(f"{REGISTRY_NAME} has no integer protocol")
     if protocol < 0:
         raise ManifestError(
-            f"{REGISTRY_NAME} has protocol {protocol}; the protocol must be a "
-            "non-negative integer"
+            f"{REGISTRY_NAME} has protocol {protocol}; the protocol must be a non-negative integer"
         )
     if not isinstance(declared, str) or not _DIGEST_RE.fullmatch(declared):
         raise ManifestError(f"{REGISTRY_NAME} has no valid packDigest")

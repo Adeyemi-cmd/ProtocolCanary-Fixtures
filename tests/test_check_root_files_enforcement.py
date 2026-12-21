@@ -11,6 +11,7 @@ dotfiles and backup extensions.
 
 Run with: python3 -m unittest tests/test_check_root_files_enforcement.py
 """
+
 from __future__ import annotations
 
 import contextlib

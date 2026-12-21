@@ -1,4 +1,5 @@
 """Tests for isolated deterministic registry generation in tools/registry/check_all.py."""
+
 from __future__ import annotations
 
 import contextlib

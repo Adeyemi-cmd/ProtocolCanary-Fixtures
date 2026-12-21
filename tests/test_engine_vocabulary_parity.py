@@ -13,6 +13,7 @@ by name, so drift is a failing test with an obvious remedy.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -120,8 +121,7 @@ def load_vector(path: Path) -> dict:
     commit = raw.get("engineCommit")
     if not isinstance(commit, str) or not SHA_RE.match(commit):
         raise VectorError(
-            f"{path}: 'engineCommit' must be a 40-character lowercase SHA, "
-            f"got {commit!r}"
+            f"{path}: 'engineCommit' must be a 40-character lowercase SHA, got {commit!r}"
         )
     repository = raw.get("engineRepository")
     if not isinstance(repository, str) or not repository.strip():
@@ -142,28 +142,20 @@ def load_vector(path: Path) -> dict:
             )
         source_file = source.get("file")
         if not isinstance(source_file, str) or not source_file.endswith(".rs"):
-            raise VectorError(
-                f"{path}: '{key}Source.file' must name the engine's source file"
-            )
+            raise VectorError(f"{path}: '{key}Source.file' must name the engine's source file")
         symbol = source.get("symbol")
         if not isinstance(symbol, str) or not symbol.strip():
-            raise VectorError(
-                f"{path}: '{key}Source.symbol' must name where the list is parsed"
-            )
+            raise VectorError(f"{path}: '{key}Source.symbol' must name where the list is parsed")
 
     surfaces = raw.get(SURFACES_VECTOR_KEY)
     if not isinstance(surfaces, list) or not surfaces:
         raise VectorError(f"{path}: '{SURFACES_VECTOR_KEY}' must be a non-empty array")
     if not all(isinstance(name, str) and name for name in surfaces):
-        raise VectorError(
-            f"{path}: '{SURFACES_VECTOR_KEY}' must hold only non-empty strings"
-        )
+        raise VectorError(f"{path}: '{SURFACES_VECTOR_KEY}' must hold only non-empty strings")
     if len(set(surfaces)) != len(surfaces):
         raise VectorError(f"{path}: '{SURFACES_VECTOR_KEY}' repeats a name")
     surfaces_source = raw.get(f"{SURFACES_VECTOR_KEY}Source")
-    if not isinstance(surfaces_source, dict) or not isinstance(
-        surfaces_source.get("file"), str
-    ):
+    if not isinstance(surfaces_source, dict) or not isinstance(surfaces_source.get("file"), str):
         raise VectorError(
             f"{path}: '{SURFACES_VECTOR_KEY}Source' must name the engine source file"
         )
@@ -172,9 +164,7 @@ def load_vector(path: Path) -> dict:
     if not isinstance(contract_only, list) or not all(
         isinstance(name, str) and name for name in contract_only
     ):
-        raise VectorError(
-            f"{path}: 'contractOnlyNotImplemented' must be an array of names"
-        )
+        raise VectorError(f"{path}: 'contractOnlyNotImplemented' must be an array of names")
     accepted = accepted_names(raw)
     for name in contract_only:
         for vocabulary, names in accepted.items():
@@ -186,9 +176,7 @@ def load_vector(path: Path) -> dict:
 
     engine_only = raw.get("engineOnlyNotYetAccepted", {})
     if not isinstance(engine_only, dict):
-        raise VectorError(
-            f"{path}: 'engineOnlyNotYetAccepted' must be an object when present"
-        )
+        raise VectorError(f"{path}: 'engineOnlyNotYetAccepted' must be an object when present")
     for key, value in engine_only.items():
         if key in ("engineCommit", "note"):
             continue
@@ -400,12 +388,8 @@ class DriftIsDetectedTests(unittest.TestCase):
             validator_copy = scratch / "validate" / "validate.py"
             text = validator_copy.read_text(encoding="utf-8")
             self.assertIn('    "get-health",\n', text)
-            validator_copy.write_text(
-                text.replace('    "get-health",\n', ""), encoding="utf-8"
-            )
-            spec = importlib.util.spec_from_file_location(
-                "validate_scratch_copy", validator_copy
-            )
+            validator_copy.write_text(text.replace('    "get-health",\n', ""), encoding="utf-8")
+            spec = importlib.util.spec_from_file_location("validate_scratch_copy", validator_copy)
             assert spec is not None and spec.loader is not None
             scratch_validator = importlib.util.module_from_spec(spec)
             sys.modules["validate_scratch_copy"] = scratch_validator

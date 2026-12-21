@@ -43,9 +43,7 @@ REGISTRY_NAME = "registry-v1.json"
 
 def _temp_files(directory: str) -> list[str]:
     """The helper's temporary files that are still in ``directory``."""
-    return sorted(
-        name for name in os.listdir(directory) if name.startswith(".canary-tmp-")
-    )
+    return sorted(name for name in os.listdir(directory) if name.startswith(".canary-tmp-"))
 
 
 class BasicWriteTest(unittest.TestCase):
@@ -254,9 +252,7 @@ class TempFileLocationTest(unittest.TestCase):
             seen.append(str(source))
             real_replace(source, destination)
 
-        with mock.patch(
-            "tools.common.atomic_write.os.replace", side_effect=record
-        ):
+        with mock.patch("tools.common.atomic_write.os.replace", side_effect=record):
             write_bytes_atomic(path, b"content")
         self.assertEqual(len(seen), 1)
         self.assertEqual(os.path.dirname(seen[0]), self.dir)
@@ -284,9 +280,7 @@ class TempFileLocationTest(unittest.TestCase):
                 raise OSError("directories cannot be opened")
             return real_open(target, flags, *args, **kwargs)
 
-        with mock.patch(
-            "tools.common.atomic_write.os.open", side_effect=open_without_directories
-        ):
+        with mock.patch("tools.common.atomic_write.os.open", side_effect=open_without_directories):
             write_bytes_atomic(path, b"content")
 
         self.assertEqual(path.read_bytes(), b"content")
@@ -352,9 +346,7 @@ class WindowsReplaceRetryTest(unittest.TestCase):
             real_replace(source, destination)
 
         with (
-            mock.patch(
-                "tools.common.atomic_write.os.replace", side_effect=flaky_replace
-            ),
+            mock.patch("tools.common.atomic_write.os.replace", side_effect=flaky_replace),
             mock.patch("tools.common.atomic_write.time.sleep") as sleep,
         ):
             write_bytes_atomic(path, b"content")
@@ -376,9 +368,7 @@ class WindowsReplaceRetryTest(unittest.TestCase):
             raise _windows_error(5)
 
         with (
-            mock.patch(
-                "tools.common.atomic_write.os.replace", side_effect=denied_replace
-            ),
+            mock.patch("tools.common.atomic_write.os.replace", side_effect=denied_replace),
             mock.patch("tools.common.atomic_write.time.sleep") as sleep,
         ):
             with self.assertRaises(PermissionError):
@@ -403,8 +393,15 @@ class ToolOutputConsistencyTest(unittest.TestCase):
         dist_dir = os.path.join(self._tmpdir.name, "dist")
         os.makedirs(dist_dir, exist_ok=True)
         result = subprocess.run(
-            [sys.executable, "tools/pack/pack.py", "protocol-28", "--version", "1.0.0",
-             "--output-dir", dist_dir],
+            [
+                sys.executable,
+                "tools/pack/pack.py",
+                "protocol-28",
+                "--version",
+                "1.0.0",
+                "--output-dir",
+                dist_dir,
+            ],
             cwd=self.repo_root,
             capture_output=True,
             text=True,
@@ -421,8 +418,15 @@ class ToolOutputConsistencyTest(unittest.TestCase):
         os.makedirs(dist_dir, exist_ok=True)
 
         subprocess.run(
-            [sys.executable, "tools/pack/pack.py", "protocol-28", "--version", "1.0.0",
-             "--output-dir", dist_dir],
+            [
+                sys.executable,
+                "tools/pack/pack.py",
+                "protocol-28",
+                "--version",
+                "1.0.0",
+                "--output-dir",
+                dist_dir,
+            ],
             cwd=self.repo_root,
             capture_output=True,
             text=True,
@@ -433,9 +437,17 @@ class ToolOutputConsistencyTest(unittest.TestCase):
         archive = os.path.join(dist_dir, "protocolcanary-fixtures-1.0.0.tar.gz")
         manifest_path = os.path.join(dist_dir, "protocolcanary-fixtures-1.0.0.manifest.json")
         result = subprocess.run(
-            [sys.executable, "tools/release/manifest.py", str(archive),
-             "--revision", REVISION, "--engine", "0.2.0",
-             "--output", manifest_path],
+            [
+                sys.executable,
+                "tools/release/manifest.py",
+                str(archive),
+                "--revision",
+                REVISION,
+                "--engine",
+                "0.2.0",
+                "--output",
+                manifest_path,
+            ],
             cwd=self.repo_root,
             capture_output=True,
             text=True,
@@ -451,8 +463,13 @@ class ToolOutputConsistencyTest(unittest.TestCase):
         os.makedirs(dist_dir, exist_ok=True)
 
         result = subprocess.run(
-            [sys.executable, "tools/registry/generate.py", "protocol-28",
-             "--output", os.path.join(dist_dir, "registry-v1.json")],
+            [
+                sys.executable,
+                "tools/registry/generate.py",
+                "protocol-28",
+                "--output",
+                os.path.join(dist_dir, "registry-v1.json"),
+            ],
             cwd=self.repo_root,
             capture_output=True,
             text=True,
@@ -540,12 +557,9 @@ class BaselineHashTest(unittest.TestCase):
     # them too (the archive-baseline workflow enforces the tar-stream digest
     # across the whole matrix).
     BASELINE = {
-        "tar-stream":
-            "20072a1c9748433d41b61c6532aff76350608f713bc4be7878d3f81e54359b07",
-        "registry-v1.json":
-            "8126fbd3482f9db75d86139887b0f2b5a56c46325db48ac1d6223eb1a858510b",
-        "pack-digest":
-            "sha256:2d41cabaa6fbd62695c90c7075275e5f7270186c0a55d55f5a37289c5cd64db3",
+        "tar-stream": "20072a1c9748433d41b61c6532aff76350608f713bc4be7878d3f81e54359b07",
+        "registry-v1.json": "8126fbd3482f9db75d86139887b0f2b5a56c46325db48ac1d6223eb1a858510b",
+        "pack-digest": "sha256:2d41cabaa6fbd62695c90c7075275e5f7270186c0a55d55f5a37289c5cd64db3",
     }
 
     def setUp(self) -> None:
@@ -567,19 +581,31 @@ class BaselineHashTest(unittest.TestCase):
     def build_artifacts(self) -> None:
         """Produce the four release artifacts in a temporary directory."""
         self.run_tool(
-            "tools/pack/pack.py", "protocol-28",
-            "--version", "1.0.0", "--output-dir", str(self.dist),
+            "tools/pack/pack.py",
+            "protocol-28",
+            "--version",
+            "1.0.0",
+            "--output-dir",
+            str(self.dist),
         )
         archive = self.dist / "protocolcanary-fixtures-1.0.0.tar.gz"
         self.run_tool(
-            "tools/release/manifest.py", str(archive),
-            "--revision", REVISION, "--engine", "0.2.0",
-            "--output", str(self.dist / "protocolcanary-fixtures-1.0.0.manifest.json"),
-            "--sha256-file", str(self.dist / "protocolcanary-fixtures-1.0.0.tar.gz.sha256"),
+            "tools/release/manifest.py",
+            str(archive),
+            "--revision",
+            REVISION,
+            "--engine",
+            "0.2.0",
+            "--output",
+            str(self.dist / "protocolcanary-fixtures-1.0.0.manifest.json"),
+            "--sha256-file",
+            str(self.dist / "protocolcanary-fixtures-1.0.0.tar.gz.sha256"),
         )
         self.run_tool(
-            "tools/registry/generate.py", "protocol-28",
-            "--output", str(self.dist / "registry-v1.json"),
+            "tools/registry/generate.py",
+            "protocol-28",
+            "--output",
+            str(self.dist / "registry-v1.json"),
         )
 
     def archive_bytes(self) -> bytes:
@@ -600,13 +626,15 @@ class BaselineHashTest(unittest.TestCase):
         for name, content in produced:
             with self.subTest(artifact=name):
                 self.assertEqual(
-                    hashlib.sha256(content).hexdigest(), self.BASELINE[name],
+                    hashlib.sha256(content).hexdigest(),
+                    self.BASELINE[name],
                     f"{name} changed: the atomic write must not alter any byte",
                 )
 
         manifest = json.loads((self.dist / MANIFEST_NAME).read_text(encoding="utf-8"))
         self.assertEqual(
-            manifest["packDigest"], self.BASELINE["pack-digest"],
+            manifest["packDigest"],
+            self.BASELINE["pack-digest"],
             "the pack digest changed: a fixture or the atomic write altered a byte",
         )
         self.assertEqual(_temp_files(str(self.dist)), [])
@@ -625,9 +653,7 @@ class BaselineHashTest(unittest.TestCase):
         manifest = json.loads((self.dist / MANIFEST_NAME).read_text(encoding="utf-8"))
 
         self.assertEqual(manifest["archive"]["file"], ARCHIVE_NAME)
-        self.assertEqual(
-            manifest["archive"]["sha256"], hashlib.sha256(archive).hexdigest()
-        )
+        self.assertEqual(manifest["archive"]["sha256"], hashlib.sha256(archive).hexdigest())
         self.assertEqual(manifest["archive"]["bytes"], len(archive))
         with tarfile.open(fileobj=io.BytesIO(gzip.decompress(archive))) as tar:
             members = tar.getmembers()

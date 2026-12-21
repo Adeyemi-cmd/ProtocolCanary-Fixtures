@@ -1,4 +1,5 @@
 """Focused test for SorobanTransactionDataExt V1 archivedSorobanEntries (issue #518)."""
+
 from __future__ import annotations
 
 import base64
@@ -15,8 +16,13 @@ from tests import xdr_codec  # noqa: E402
 
 FIXTURE_ID = "p28-xdr-transaction-envelope-soroban-archived-entries"
 FIXTURE = REPO_ROOT / "protocol-28" / "xdr" / "transaction-envelope" / f"{FIXTURE_ID}.toml"
-BASELINE = (REPO_ROOT / "protocol-28" / "xdr" / "transaction-envelope"
-            / "p28-xdr-transaction-envelope-soroban-invoke-roundtrip.toml")
+BASELINE = (
+    REPO_ROOT
+    / "protocol-28"
+    / "xdr"
+    / "transaction-envelope"
+    / "p28-xdr-transaction-envelope-soroban-invoke-roundtrip.toml"
+)
 RECORD = REPO_ROOT / "protocol-28" / "evidence" / "records" / f"{FIXTURE_ID}.json"
 
 
@@ -53,8 +59,12 @@ class SorobanExtV1Tests(unittest.TestCase):
         self.assertEqual(base.v1.tx.ext.soroban_data.ext.ext_type, 0)
         self.assertEqual(new.v1.signatures, base.v1.signatures)
         self.assertEqual(new.v1.tx.operations, base.v1.tx.operations)
-        self.assertEqual(new.v1.tx.ext.soroban_data.resources, base.v1.tx.ext.soroban_data.resources)
-        self.assertEqual(new.v1.tx.ext.soroban_data.resource_fee, base.v1.tx.ext.soroban_data.resource_fee)
+        self.assertEqual(
+            new.v1.tx.ext.soroban_data.resources, base.v1.tx.ext.soroban_data.resources
+        )
+        self.assertEqual(
+            new.v1.tx.ext.soroban_data.resource_fee, base.v1.tx.ext.soroban_data.resource_fee
+        )
 
     def test_structural_record_exists(self) -> None:
         self.assertTrue(RECORD.is_file())

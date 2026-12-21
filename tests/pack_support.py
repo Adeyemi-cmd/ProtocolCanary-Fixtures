@@ -3,6 +3,7 @@
 Stdlib only. Not a test module itself: ``unittest discover`` ignores it because
 its name does not start with ``test``.
 """
+
 from __future__ import annotations
 
 import gzip
@@ -41,6 +42,7 @@ def __getattr__(name: str):
         globals()[name] = module
         return module
     raise AttributeError(name)
+
 
 # Exact bytes of the golden pack (the same one the registry tests use).
 A_TOML = (

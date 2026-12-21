@@ -17,6 +17,7 @@ network:
     python3 tools/evidence/capture_live.py protocol-28 \\
         --local-endpoint http://127.0.0.1:8099 --output-dir /tmp/live-evidence
 """
+
 from __future__ import annotations
 
 import argparse
@@ -356,9 +357,7 @@ class MockRpcServer:
             return
         if behavior == BEHAVIOR_RESULT_NOT_OBJECT:
             # A well-formed JSON-RPC object whose result is not an object.
-            self._send_json(
-                handler, {"jsonrpc": "2.0", "id": request_id, "result": [1, 2, 3]}
-            )
+            self._send_json(handler, {"jsonrpc": "2.0", "id": request_id, "result": [1, 2, 3]})
             return
         if behavior in (BEHAVIOR_NO_PASSPHRASE, BEHAVIOR_NO_PROTOCOL):
             result = self.result(method) if isinstance(method, str) else {}
@@ -367,9 +366,7 @@ class MockRpcServer:
                 result.pop("passphrase", None)
             else:
                 result.pop("protocolVersion", None)
-            self._send_json(
-                handler, {"jsonrpc": "2.0", "id": request_id, "result": result}
-            )
+            self._send_json(handler, {"jsonrpc": "2.0", "id": request_id, "result": result})
             return
         if method in ("getLedgers", "getTransactions"):
             try:
@@ -498,7 +495,9 @@ def main(argv: list[str] | None = None) -> int:
     for method in args.wrong_id_method:
         behaviors[method] = BEHAVIOR_WRONG_ID
 
-    with MockRpcServer(protocol=args.protocol, behaviors=behaviors, host=args.host, port=args.port) as server:
+    with MockRpcServer(
+        protocol=args.protocol, behaviors=behaviors, host=args.host, port=args.port
+    ) as server:
         print(f"mock read-only endpoint on {server.url} (protocol {args.protocol})")
         try:
             while True:

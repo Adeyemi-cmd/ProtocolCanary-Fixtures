@@ -4,6 +4,7 @@ The independent codec used to refuse any Soroban transaction whose footprint
 held a key. It now decodes and encodes every ``LedgerKey`` arm. The payloads
 were produced and round-tripped by the official ``stellar-xdr`` 28.0.1 crate.
 """
+
 from __future__ import annotations
 
 import base64
@@ -33,16 +34,51 @@ ROUNDTRIP = (
 )
 # slug, derived-from slug, anchor, byte offset from the anchor, new word, old word, error text
 NEGATIVE = (
-    ("soroban-footprint-key-unknown-discriminant", "soroban-footprint-contract-keys",
-     b"\x99" * 32, -4, 10, 7, "unknown LedgerKey discriminant: 10"),
-    ("soroban-footprint-claimable-balance-id-type-1", "soroban-footprint-classic-keys",
-     b"\x55" * 32, -4, 1, 0, "unknown ClaimableBalanceID discriminant: 1"),
-    ("soroban-footprint-config-setting-id-21", "soroban-footprint-ttl-config-keys",
-     b"\xaa" * 32, 36, 21, 1, "unknown ConfigSettingID discriminant: 21"),
-    ("soroban-footprint-contract-data-durability-2", "soroban-footprint-contract-keys",
-     b"counter\x00", 8, 2, 1, "unknown ContractDataDurability discriminant: 2"),
-    ("soroban-footprint-length-prefix-exceeds-remaining", "soroban-footprint-contract-keys",
-     b"\x99" * 32, -8, 0xFFFFFFFF, 2, "cannot fit in the"),
+    (
+        "soroban-footprint-key-unknown-discriminant",
+        "soroban-footprint-contract-keys",
+        b"\x99" * 32,
+        -4,
+        10,
+        7,
+        "unknown LedgerKey discriminant: 10",
+    ),
+    (
+        "soroban-footprint-claimable-balance-id-type-1",
+        "soroban-footprint-classic-keys",
+        b"\x55" * 32,
+        -4,
+        1,
+        0,
+        "unknown ClaimableBalanceID discriminant: 1",
+    ),
+    (
+        "soroban-footprint-config-setting-id-21",
+        "soroban-footprint-ttl-config-keys",
+        b"\xaa" * 32,
+        36,
+        21,
+        1,
+        "unknown ConfigSettingID discriminant: 21",
+    ),
+    (
+        "soroban-footprint-contract-data-durability-2",
+        "soroban-footprint-contract-keys",
+        b"counter\x00",
+        8,
+        2,
+        1,
+        "unknown ContractDataDurability discriminant: 2",
+    ),
+    (
+        "soroban-footprint-length-prefix-exceeds-remaining",
+        "soroban-footprint-contract-keys",
+        b"\x99" * 32,
+        -8,
+        0xFFFFFFFF,
+        2,
+        "cannot fit in the",
+    ),
 )
 
 
@@ -80,7 +116,9 @@ class SorobanFootprintLedgerKeyTests(unittest.TestCase):
                 self.assertEqual(data["protocol"], 28)
                 self.assertEqual(data["surface"], "xdr")
                 self.assertEqual(data["type"], "TransactionEnvelope")
-                self.assertEqual(data["kind"], "roundtrip" if slug in ROUNDTRIP else "decode-failure")
+                self.assertEqual(
+                    data["kind"], "roundtrip" if slug in ROUNDTRIP else "decode-failure"
+                )
                 self.assertIn("/Stellar-transaction.x", data["source_reference"])
                 self.assertIn("`stellar-xdr 28.0.1`", text)
                 self.assertIn("synthetic", text)
@@ -94,7 +132,10 @@ class SorobanFootprintLedgerKeyTests(unittest.TestCase):
 
     def test_contract_keys_footprint(self) -> None:
         footprint = _footprint("soroban-footprint-contract-keys")
-        self.assertEqual([k.key_type for k in footprint.read_only], [x.LEDGER_ENTRY_TYPE_CONTRACT_CODE, x.LEDGER_ENTRY_TYPE_CONTRACT_DATA])
+        self.assertEqual(
+            [k.key_type for k in footprint.read_only],
+            [x.LEDGER_ENTRY_TYPE_CONTRACT_CODE, x.LEDGER_ENTRY_TYPE_CONTRACT_DATA],
+        )
         self.assertEqual(footprint.read_only[0].hash, _hash(0x99))
         self.assertEqual(footprint.read_only[1].key, ("symbol", "counter"))
         self.assertEqual(footprint.read_only[1].durability, x.CONTRACT_DATA_PERSISTENT)
@@ -116,8 +157,12 @@ class SorobanFootprintLedgerKeyTests(unittest.TestCase):
         self.assertEqual(
             [k.key_type for k in footprint.read_only + footprint.read_write],
             [
-                x.LEDGER_ENTRY_TYPE_ACCOUNT, x.LEDGER_ENTRY_TYPE_TRUSTLINE, x.LEDGER_ENTRY_TYPE_OFFER,
-                x.LEDGER_ENTRY_TYPE_DATA, x.LEDGER_ENTRY_TYPE_CLAIMABLE_BALANCE, x.LEDGER_ENTRY_TYPE_LIQUIDITY_POOL,
+                x.LEDGER_ENTRY_TYPE_ACCOUNT,
+                x.LEDGER_ENTRY_TYPE_TRUSTLINE,
+                x.LEDGER_ENTRY_TYPE_OFFER,
+                x.LEDGER_ENTRY_TYPE_DATA,
+                x.LEDGER_ENTRY_TYPE_CLAIMABLE_BALANCE,
+                x.LEDGER_ENTRY_TYPE_LIQUIDITY_POOL,
             ],
         )
 
@@ -125,7 +170,9 @@ class SorobanFootprintLedgerKeyTests(unittest.TestCase):
         footprint = _footprint("soroban-footprint-ttl-config-keys")
         ttl, config = footprint.read_only
         self.assertEqual((ttl.key_type, ttl.hash), (x.LEDGER_ENTRY_TYPE_TTL, _hash(0xAA)))
-        self.assertEqual((config.key_type, config.config_setting_id), (x.LEDGER_ENTRY_TYPE_CONFIG_SETTING, 1))
+        self.assertEqual(
+            (config.key_type, config.config_setting_id), (x.LEDGER_ENTRY_TYPE_CONFIG_SETTING, 1)
+        )
         self.assertEqual(footprint.read_write[0].key, ("symbol", "counter"))
 
     def test_the_empty_footprint_envelope_is_unchanged(self) -> None:
@@ -140,7 +187,9 @@ class SorobanFootprintLedgerKeyTests(unittest.TestCase):
             with self.subTest(slug=slug):
                 _, _, base_raw, _ = _load(base)
                 _, _, raw, _ = _load(slug)
-                self.assertEqual(raw, _patched(base_raw, _offset(base_raw, anchor, delta), value, old))
+                self.assertEqual(
+                    raw, _patched(base_raw, _offset(base_raw, anchor, delta), value, old)
+                )
 
     def test_negative_fixtures_are_rejected_for_the_stated_reason(self) -> None:
         for slug, _, _, _, _, _, expected in NEGATIVE:
@@ -167,7 +216,11 @@ class SorobanFootprintLedgerKeyTests(unittest.TestCase):
             x.LedgerKey(key_type=x.LEDGER_ENTRY_TYPE_ACCOUNT),
             x.LedgerKey(key_type=x.LEDGER_ENTRY_TYPE_TTL, hash=b"short"),
             x.LedgerKey(key_type=x.LEDGER_ENTRY_TYPE_CONFIG_SETTING, config_setting_id=21),
-            x.LedgerKey(key_type=x.LEDGER_ENTRY_TYPE_DATA, account_id=x.PublicKey(0, _hash(1)), data_name=b"x" * 65),
+            x.LedgerKey(
+                key_type=x.LEDGER_ENTRY_TYPE_DATA,
+                account_id=x.PublicKey(0, _hash(1)),
+                data_name=b"x" * 65,
+            ),
             x.LedgerKey(key_type=10),
         )
         for key in cases:
@@ -177,7 +230,11 @@ class SorobanFootprintLedgerKeyTests(unittest.TestCase):
 
     def test_the_largest_data_name_and_the_last_config_setting_round_trip(self) -> None:
         for key in (
-            x.LedgerKey(key_type=x.LEDGER_ENTRY_TYPE_DATA, account_id=x.PublicKey(0, _hash(1)), data_name=b"n" * 64),
+            x.LedgerKey(
+                key_type=x.LEDGER_ENTRY_TYPE_DATA,
+                account_id=x.PublicKey(0, _hash(1)),
+                data_name=b"n" * 64,
+            ),
             x.LedgerKey(key_type=x.LEDGER_ENTRY_TYPE_CONFIG_SETTING, config_setting_id=20),
             x.LedgerKey(key_type=x.LEDGER_ENTRY_TYPE_CONFIG_SETTING, config_setting_id=0),
         ):
@@ -193,7 +250,9 @@ class SorobanFootprintLedgerKeyTests(unittest.TestCase):
                 record = json.loads((RECORDS / f"{PREFIX}{slug}.json").read_text(encoding="utf-8"))
                 self.assertEqual(record["fixtureId"], PREFIX + slug)
                 self.assertEqual(record["method"], "structural")
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest()
+                )
 
 
 if __name__ == "__main__":

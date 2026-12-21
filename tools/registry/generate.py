@@ -41,6 +41,7 @@ outside the pack, so a generated registry cannot accidentally become a shared
 fixture contribution edit. Requires Python 3.11+ (``tomllib``) and nothing
 outside the standard library.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -232,9 +233,7 @@ def scan_pack(root: Path) -> dict[str, bytes]:
                     )
                 total += len(data)
                 if total > MAX_TOTAL_BYTES:
-                    raise PackError(
-                        f"the pack is over {MAX_TOTAL_BYTES} bytes in total"
-                    )
+                    raise PackError(f"the pack is over {MAX_TOTAL_BYTES} bytes in total")
                 files[rel] = data
             else:
                 raise PackError(f"{rel} is not a regular file")
@@ -372,8 +371,7 @@ def build_registry(
                 isinstance(c, str) and c for c in capabilities
             ):
                 raise PackError(
-                    f"{path}: field 'required_capabilities' must be an array of "
-                    "non-empty strings"
+                    f"{path}: field 'required_capabilities' must be an array of non-empty strings"
                 )
             if len(set(capabilities)) != len(capabilities):
                 raise PackError(
@@ -392,9 +390,7 @@ def build_registry(
         )
     (pack_protocol,) = protocols
     if protocol is not None and protocol != pack_protocol:
-        raise PackError(
-            f"--protocol {protocol} conflicts with fixture protocol {pack_protocol}"
-        )
+        raise PackError(f"--protocol {protocol} conflicts with fixture protocol {pack_protocol}")
 
     entries.sort(key=lambda e: _utf8_key(e["id"]))
     return {

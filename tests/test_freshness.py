@@ -1,4 +1,5 @@
 """Tests for tools/evidence/freshness.py (F-007, issue #271)."""
+
 from __future__ import annotations
 
 import json
@@ -114,11 +115,13 @@ class TestVerificationFreshness(unittest.TestCase):
             tmppath = Path(tmpdir)
             stale_record = tmppath / "stale.json"
             stale_record.write_text(
-                json.dumps({
-                    "verificationVersion": 1,
-                    "fixtureId": "test-stale",
-                    "checkedAt": "2025-01-01T00:00:00Z",  # Over 90 days ago
-                }),
+                json.dumps(
+                    {
+                        "verificationVersion": 1,
+                        "fixtureId": "test-stale",
+                        "checkedAt": "2025-01-01T00:00:00Z",  # Over 90 days ago
+                    }
+                ),
                 encoding="utf-8",
             )
 
@@ -135,11 +138,13 @@ class TestVerificationFreshness(unittest.TestCase):
             tmppath = Path(tmpdir)
             fresh_record = tmppath / "fresh.json"
             fresh_record.write_text(
-                json.dumps({
-                    "verificationVersion": 1,
-                    "fixtureId": "test-fresh",
-                    "checkedAt": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                }),
+                json.dumps(
+                    {
+                        "verificationVersion": 1,
+                        "fixtureId": "test-fresh",
+                        "checkedAt": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    }
+                ),
                 encoding="utf-8",
             )
             code = freshness.main([str(tmppath), "--strict"])
@@ -150,11 +155,13 @@ class TestVerificationFreshness(unittest.TestCase):
             tmppath = Path(tmpdir)
             future_record = tmppath / "future.json"
             future_record.write_text(
-                json.dumps({
-                    "verificationVersion": 1,
-                    "fixtureId": "test-future",
-                    "checkedAt": "2099-01-01T00:00:00Z",
-                }),
+                json.dumps(
+                    {
+                        "verificationVersion": 1,
+                        "fixtureId": "test-future",
+                        "checkedAt": "2099-01-01T00:00:00Z",
+                    }
+                ),
                 encoding="utf-8",
             )
             results, errors = freshness.scan_freshness([tmppath], now=self.now)

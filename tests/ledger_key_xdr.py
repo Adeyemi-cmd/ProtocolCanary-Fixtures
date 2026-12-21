@@ -179,7 +179,9 @@ def encode_ledger_key(
             CONTRACT_DATA_DURABILITY_TEMPORARY,
             CONTRACT_DATA_DURABILITY_PERSISTENT,
         ):
-            raise LedgerKeyCodecError(f"unknown ContractDataDurability discriminant: {key.durability}")
+            raise LedgerKeyCodecError(
+                f"unknown ContractDataDurability discriminant: {key.durability}"
+            )
         writer.write_int32(key.durability)
     elif kind == LEDGER_KEY_CONTRACT_CODE:
         writer.write_fixed_opaque(_hash32(key.hash, "hash"))

@@ -11,6 +11,7 @@ the single place that says what the rule is.
 Run with: python3 -m unittest tests.test_portable_names
       or: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -26,9 +27,7 @@ from tools.registry import generate
 
 PORTABLE_NAMES_PATH = REPO_ROOT / "tools" / "validate" / "portable_names.py"
 
-_spec = importlib.util.spec_from_file_location(
-    "portable_names_under_test", PORTABLE_NAMES_PATH
-)
+_spec = importlib.util.spec_from_file_location("portable_names_under_test", PORTABLE_NAMES_PATH)
 portable_names = importlib.util.module_from_spec(_spec)
 assert _spec.loader is not None
 sys.modules["portable_names_under_test"] = portable_names
@@ -83,12 +82,10 @@ def _reserved_spellings(stem: str) -> tuple[str, ...]:
 
 
 RESERVED_NAME_CASES = tuple(
-    spelling
-    for stem in _RESERVED_STEMS
-    for spelling in _reserved_spellings(stem)
+    spelling for stem in _RESERVED_STEMS for spelling in _reserved_spellings(stem)
 )
 
-FORBIDDEN_CHARACTERS = ('<', '>', ':', '"', '|', '?', '*')
+FORBIDDEN_CHARACTERS = ("<", ">", ":", '"', "|", "?", "*")
 
 
 class PortableNameTestCase(unittest.TestCase):
@@ -143,9 +140,7 @@ class ReservedNameTests(PortableNameTestCase):
 
     def test_the_module_table_matches_the_names_above(self) -> None:
         self.assertEqual(len(portable_names.WINDOWS_RESERVED_NAMES), 4 + 9 + 9)
-        self.assertEqual(
-            set(portable_names.WINDOWS_RESERVED_NAMES), set(_RESERVED_STEMS)
-        )
+        self.assertEqual(set(portable_names.WINDOWS_RESERVED_NAMES), set(_RESERVED_STEMS))
 
     def test_every_reserved_name_is_rejected(self) -> None:
         for name in RESERVED_NAME_CASES:

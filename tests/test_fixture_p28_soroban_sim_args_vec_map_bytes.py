@@ -7,6 +7,7 @@ are offline: they validate the fixture structure, verify every argument is
 non-empty and well formed, and independently encode the three arguments with the
 repository's SCVal codec to pin the expected wire encodings.
 """
+
 from __future__ import annotations
 
 import base64
@@ -87,9 +88,7 @@ class Protocol28SorobanArgsFixtureTests(unittest.TestCase):
         self.assertEqual(
             [entry["key"]["kind"] for entry in args[1]["value"]], ["symbol", "symbol"]
         )
-        self.assertEqual(
-            [entry["value"]["kind"] for entry in args[1]["value"]], ["u32", "bytes"]
-        )
+        self.assertEqual([entry["value"]["kind"] for entry in args[1]["value"]], ["u32", "bytes"])
         self.assertEqual(base64.b64decode(args[2]["value"], validate=True), b"\x01\x02\x03\x04")
 
     def test_arguments_encode_to_expected_scval_bytes(self) -> None:

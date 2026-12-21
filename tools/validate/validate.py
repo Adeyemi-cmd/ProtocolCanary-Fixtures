@@ -237,6 +237,7 @@ CAPABILITIES = {
 }
 VAGUE_CATEGORIES = {"misc", "other", "test", "general"}
 
+
 # F-049: the Windows-portable-name rule lives in one helper shared with the
 # registry generator and the archive verifier, so the three tools cannot
 # drift. Loaded by path because these tools are run as scripts and are not a
@@ -264,8 +265,7 @@ portable_names = _load_portable_names()
 # BOM is allowed only as the first character of a file.
 ALLOWED_CONTROL_CHARACTERS = ("\t", "\n", "\r")
 BIDI_CONTROL_CHARACTERS = tuple(
-    chr(codepoint)
-    for codepoint in tuple(range(0x202A, 0x202F)) + tuple(range(0x2066, 0x206A))
+    chr(codepoint) for codepoint in tuple(range(0x202A, 0x202F)) + tuple(range(0x2066, 0x206A))
 )
 BYTE_ORDER_MARK = "\ufeff"
 
@@ -383,6 +383,7 @@ class Diagnostic:
     honest ``null``. See ``_field_line`` and ``_toml_error_line`` for the two
     places a line is genuinely known.
     """
+
     path: Path
     message: str
     fixture_id: str | None = None
@@ -522,9 +523,7 @@ def find_unsafe_characters(text: str) -> list[UnsafeCharacter]:
             column += 1
             continue
         if _unsafe_character_problem(character) is not None:
-            findings.append(
-                UnsafeCharacter(codepoint=ord(character), line=line, column=column)
-            )
+            findings.append(UnsafeCharacter(codepoint=ord(character), line=line, column=column))
         column += 1
     return findings
 
@@ -623,7 +622,7 @@ def check_source_reference(value: str) -> str | None:
     if not _SOURCE_REFERENCE_RE.fullmatch(value):
         if value.startswith("http://"):
             return "must use https://, not http://"
-        if value.startswith("https://") and "@" in value[len("https://"):].split("/")[0]:
+        if value.startswith("https://") and "@" in value[len("https://") :].split("/")[0]:
             return "must not embed credentials (user@host) in the URL"
         return (
             "must be a CAP identifier such as 'CAP-0083' or an absolute https:// "
@@ -677,10 +676,7 @@ def check_source_reference(value: str) -> str | None:
         kind = segments[2]
         if kind in _GITHUB_REF_KINDS:
             if len(segments) < 4:
-                return (
-                    f"has no ref after '/{kind}/'; link to a specific file at a "
-                    "commit or tag"
-                )
+                return f"has no ref after '/{kind}/'; link to a specific file at a commit or tag"
             ref = segments[3]
             if not _is_pinned_ref(ref):
                 return (
@@ -991,8 +987,7 @@ def _require(data: dict, key: str, expected_type: type, path: Path, report: Repo
     if (expected_type is int and isinstance(val, bool)) or not isinstance(val, expected_type):
         report.error(
             path,
-            f"field {key!r} must be of type {expected_type.__name__}, "
-            f"got {type(val).__name__}",
+            f"field {key!r} must be of type {expected_type.__name__}, got {type(val).__name__}",
             line=_field_line(path, key),
         )
         return False
@@ -1046,12 +1041,13 @@ def validate_common_fields(fx: Fixture, report: Report) -> None:
 
     ok_category = _require(data, "category", str, path, report)
     if ok_category and not data["category"]:
-        report.error(path, "field 'category' must not be empty", line=_field_line(path, "category"))
+        report.error(
+            path, "field 'category' must not be empty", line=_field_line(path, "category")
+        )
     if ok_category and data["category"].lower() in VAGUE_CATEGORIES:
         report.error(
             path,
-            f"field 'category' is too vague ({data['category']!r}); "
-            "use a specific CAP/topic slug",
+            f"field 'category' is too vague ({data['category']!r}); use a specific CAP/topic slug",
             line=_field_line(path, "category"),
         )
 
@@ -1188,9 +1184,7 @@ def validate_top_level_keys(fx: Fixture, report: Report) -> None:
     if not isinstance(surface, str) or surface not in SURFACE_FIELDS:
         return
     allowed = (
-        set(COMMON_REQUIRED_FIELDS)
-        | set(COMMON_OPTIONAL_FIELDS)
-        | set(SURFACE_FIELDS[surface])
+        set(COMMON_REQUIRED_FIELDS) | set(COMMON_OPTIONAL_FIELDS) | set(SURFACE_FIELDS[surface])
     )
     for key in sorted(set(fx.data) - allowed):
         report.error(
@@ -1281,8 +1275,7 @@ def validate_xdr_body(fx: Fixture, report: Report) -> None:
         # issue #398).
         report.error(
             path,
-            f"field 'expected_base64' is only allowed for kind 'encode-equals', "
-            f"not {kind!r}",
+            f"field 'expected_base64' is only allowed for kind 'encode-equals', not {kind!r}",
             line=_field_line(path, "expected_base64"),
         )
 
@@ -1638,8 +1631,7 @@ def validate_rpc_body(fx: Fixture, report: Report) -> None:
         elif not isinstance(field_value, str):
             report.error(
                 path,
-                f"assert[{i}].field must be a non-empty string, "
-                f"got {type(field_value).__name__}",
+                f"assert[{i}].field must be a non-empty string, got {type(field_value).__name__}",
             )
         if kind == "field-equals" and "value" not in a:
             report.error(path, f"assert[{i}] with kind=field-equals requires 'value'")
@@ -1755,10 +1747,7 @@ def _wide_integer_problem(kind: str, value: object) -> str | None:
         text = text[2:]
     digits = _HEX_RE.fullmatch(text) if radix == 16 else re.fullmatch(r"[0-9]+", text)
     if not text or digits is None:
-        return (
-            f"kind {kind!r} requires a decimal or 0x-prefixed hex string, "
-            f"got {value!r}"
-        )
+        return f"kind {kind!r} requires a decimal or 0x-prefixed hex string, got {value!r}"
     magnitude = int(text, radix)
     if kind.startswith("u") and negative:
         return f"kind {kind!r} must not be negative, got {value!r}"
@@ -1788,10 +1777,7 @@ def _bytes_problem(value: str) -> str | None:
         return None
 
     if len(value) % 4:
-        return (
-            "base64 string length must be a multiple of 4 (use '=' padding), "
-            f"got {value!r}"
-        )
+        return f"base64 string length must be a multiple of 4 (use '=' padding), got {value!r}"
     padding = len(value) - len(value.rstrip("="))
     if padding > 2:
         return f"base64 string has too much padding ({value!r})"
@@ -1803,10 +1789,7 @@ def _bytes_problem(value: str) -> str | None:
     except (binascii.Error, ValueError) as exc:
         return f"is not valid base64: {exc}"
     if base64.b64encode(decoded).decode("ascii") != value:
-        return (
-            "is not canonical base64: unused trailing bits must be zero "
-            f"({value!r})"
-        )
+        return f"is not canonical base64: unused trailing bits must be zero ({value!r})"
     return None
 
 
@@ -1838,8 +1821,7 @@ def _validate_soroban_arg(
     if not isinstance(entry, dict):
         report.error(
             path,
-            f"{label} must be a table with 'kind' and 'value' keys, "
-            f"got {type(entry).__name__}",
+            f"{label} must be a table with 'kind' and 'value' keys, got {type(entry).__name__}",
         )
         return
 
@@ -1897,8 +1879,7 @@ def _validate_soroban_arg_value(
         if not _is_int(value):
             report.error(
                 path,
-                f"{label} for kind {kind!r} must be an integer, "
-                f"got {type(value).__name__}",
+                f"{label} for kind {kind!r} must be an integer, got {type(value).__name__}",
             )
         elif not bounds[0] <= value <= bounds[1]:
             report.error(
@@ -1924,8 +1905,7 @@ def _validate_soroban_arg_value(
         elif not 0 <= value <= 2**64 - 1:
             report.error(
                 path,
-                f"{label} for kind {kind!r} must be a non-negative 64-bit "
-                f"integer, got {value}",
+                f"{label} for kind {kind!r} must be a non-negative 64-bit integer, got {value}",
             )
         return
 
@@ -2029,9 +2009,7 @@ def _validate_soroban_arg_value(
             if "key" not in item:
                 report.error(path, f"{entry_label} map entry is missing its 'key'")
             else:
-                _validate_soroban_arg(
-                    item["key"], path, report, f"{entry_label}.key", depth + 1
-                )
+                _validate_soroban_arg(item["key"], path, report, f"{entry_label}.key", depth + 1)
             if "value" not in item:
                 report.error(path, f"{entry_label} map entry is missing its 'value'")
             else:
@@ -2118,7 +2096,9 @@ def validate_soroban_body(fx: Fixture, report: Report) -> None:
     if _require(data, "source_account", str, path, report):
         if not data["source_account"]:
             report.error(
-                path, "field 'source_account' must not be empty", line=_field_line(path, "source_account")
+                path,
+                "field 'source_account' must not be empty",
+                line=_field_line(path, "source_account"),
             )
         else:
             payload, reason = decode_strkey(data["source_account"], expected_version=6 << 3)
@@ -2132,7 +2112,9 @@ def validate_soroban_body(fx: Fixture, report: Report) -> None:
     if _require(data, "contract_id", str, path, report):
         if not data["contract_id"]:
             report.error(
-                path, "field 'contract_id' must not be empty", line=_field_line(path, "contract_id")
+                path,
+                "field 'contract_id' must not be empty",
+                line=_field_line(path, "contract_id"),
             )
         else:
             payload, reason = decode_strkey(data["contract_id"], expected_version=2 << 3)
@@ -2168,8 +2150,7 @@ def validate_soroban_body(fx: Fixture, report: Report) -> None:
         if not isinstance(args, list):
             report.error(
                 path,
-                f"field 'args', if present, must be an array, "
-                f"got {type(args).__name__}",
+                f"field 'args', if present, must be an array, got {type(args).__name__}",
             )
         else:
             for i, entry in enumerate(args):
@@ -2473,6 +2454,8 @@ def _is_local_mock_dry_run(record: dict, host: str) -> bool:
         and network.get("name") == _LOCAL_MOCK_NETWORK
         and host.lower() in _LOCAL_MOCK_HOSTS
     )
+
+
 _EVIDENCE_INSTANT_RE = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z"
 )
@@ -2517,9 +2500,7 @@ def _parse_instant(value: str) -> datetime:
     head, _, fraction = text.partition(".")
     if fraction:
         micros = int(fraction[:6].ljust(6, "0"))
-        parsed = datetime.strptime(head, "%Y-%m-%dT%H:%M:%S").replace(
-            microsecond=micros
-        )
+        parsed = datetime.strptime(head, "%Y-%m-%dT%H:%M:%S").replace(microsecond=micros)
     else:
         parsed = datetime.strptime(head, "%Y-%m-%dT%H:%M:%S")
     return parsed.replace(tzinfo=UTC)
@@ -2592,8 +2573,7 @@ def validate_evidence(record: object, now: datetime | None = None) -> list[str]:
             problems.append(f"missing required field {name!r}")
     for name in sorted(set(record) - allowed):
         problems.append(
-            f"unknown field {name!r}; allowed fields are "
-            + ", ".join(sorted(allowed))
+            f"unknown field {name!r}; allowed fields are " + ", ".join(sorted(allowed))
         )
 
     version = record.get("verificationVersion")
@@ -2648,7 +2628,10 @@ def validate_evidence(record: object, now: datetime | None = None) -> list[str]:
                 problems.append("network.name must be a non-empty string")
             if not _non_empty_str(network.get("passphrase")):
                 problems.append("network.passphrase must be a non-empty string")
-            elif network.get("name") in KNOWN_NETWORK_PASSPHRASES and network["passphrase"] != KNOWN_NETWORK_PASSPHRASES[network["name"]]:
+            elif (
+                network.get("name") in KNOWN_NETWORK_PASSPHRASES
+                and network["passphrase"] != KNOWN_NETWORK_PASSPHRASES[network["name"]]
+            ):
                 problems.append("network.passphrase does not match network.name")
             observed = network.get("observedProtocol")
             if not _is_int(observed) or observed < 0:
@@ -2679,7 +2662,9 @@ def validate_evidence(record: object, now: datetime | None = None) -> list[str]:
 
     if method in EVIDENCE_LIVE_METHODS:
         if not isinstance(network, dict):
-            problems.append(f"method {method!r} requires a network object (name, passphrase, observedProtocol)")
+            problems.append(
+                f"method {method!r} requires a network object (name, passphrase, observedProtocol)"
+            )
         if host is None:
             problems.append(f"method {method!r} requires endpointHost")
         if reference is None:
@@ -2690,9 +2675,7 @@ def validate_evidence(record: object, now: datetime | None = None) -> list[str]:
     return problems
 
 
-def validate_evidence_file(
-    path: Path, report: Report, now: datetime | None = None
-) -> dict | None:
+def validate_evidence_file(path: Path, report: Report, now: datetime | None = None) -> dict | None:
     """Parse one evidence file and report its problems. Returns the record.
 
     ``now`` is the instant the record's ``checkedAt`` is judged against; see

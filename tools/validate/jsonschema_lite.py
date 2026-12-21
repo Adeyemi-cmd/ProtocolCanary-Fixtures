@@ -15,9 +15,21 @@ document pass. To use a new keyword, implement it here and add a test.
 Supported: ``type``, ``enum``, ``const``, ``required``, ``properties``,
 ``patternProperties``, ``additionalProperties``, ``items``, ``minItems``,
 ``maxItems``, ``uniqueItems``, ``minLength``, ``maxLength``, ``pattern``,
-``minimum``, ``maximum``, ``minProperties``, ``allOf`` and local ``$ref`` pointers.
+``minimum``, ``maximum``, ``minProperties``, ``allOf``, ``anyOf``, ``if`` /
+``then`` / ``else``, ``format`` and local ``$ref`` pointers.
 Annotation keywords (``$schema``, ``$id``, ``$comment``, ``title``,
 ``description``, ``examples``, ``default``) are ignored.
+
+``if`` / ``then`` / ``else`` follow Draft 2020-12: the ``if`` schema is only
+a test, so its own failures are never reported; ``then`` applies when the
+value passes it and ``else`` when it does not. ``then`` and ``else`` without
+an ``if`` have no effect.
+
+``format`` is asserted, not treated as an annotation: a string that is not a
+valid instance of the format is an error. Only ``date-time`` (RFC 3339
+section 5.6) is implemented; any other format raises :class:`SchemaError`,
+like any other keyword this module does not know. Values that are not strings
+are not checked, as the specification says.
 
 ``pattern`` and ``patternProperties`` keep ECMA-262 semantics: ``$`` matches
 only at the end of the input, not before a trailing newline as Python's
@@ -28,8 +40,10 @@ Usage:
     from jsonschema_lite import validate
     errors = validate(document, schema)   # [] when the document conforms
 """
+
 from __future__ import annotations
 
+import calendar
 import re
 from functools import lru_cache
 from typing import Any
@@ -69,9 +83,15 @@ SUPPORTED_KEYWORDS = frozenset(
         "maximum",
         "minProperties",
         "allOf",
+        "anyOf",
+        "if",
+        "then",
+        "else",
+        "format",
         "$ref",
     }
 )
+SUPPORTED_FORMATS = frozenset({"date-time"})
 _JSON_TYPES = ("string", "integer", "number", "boolean", "object", "array", "null")
 
 
@@ -137,6 +157,45 @@ def _compile_pattern(pattern: str, path: str):
         ) from None
 
 
+# RFC 3339 section 5.6 ``date-time``: full-date "T" partial-time time-offset.
+# The "T" and "Z" may be lowercase (RFC 3339 section 5.6, NOTE). The ranges of
+# the month, hour, minute and offset are in the pattern; the day of the month
+# and the leap second are checked in :func:`_is_date_time`.
+_DATE_TIME = re.compile(
+    r"(?P<year>[0-9]{4})-(?P<month>0[1-9]|1[0-2])-(?P<day>[0-9]{2})"
+    r"[Tt]"
+    r"(?P<hour>[01][0-9]|2[0-3]):(?P<minute>[0-5][0-9]):(?P<second>[0-5][0-9]|60)"
+    r"(?:\.[0-9]+)?"
+    r"(?:[Zz]|(?P<sign>[+-])(?P<off_hour>[01][0-9]|2[0-3]):(?P<off_minute>[0-5][0-9]))",
+    re.ASCII,
+)
+
+
+def _is_date_time(value: str) -> bool:
+    """True when ``value`` is an RFC 3339 ``date-time``.
+
+    The day must exist in its month, leap years included. A leap second
+    (second 60) is only valid at 23:59:60 UTC, so its local time is first
+    moved to UTC with the offset.
+    """
+    match = _DATE_TIME.fullmatch(value)
+    if match is None:
+        return False
+    year, month, day = (int(match[name]) for name in ("year", "month", "day"))
+    if not 1 <= day <= calendar.monthrange(year, month)[1]:
+        return False
+    if match["second"] != "60":
+        return True
+    minutes = int(match["hour"]) * 60 + int(match["minute"])
+    if match["sign"] is not None:
+        offset = int(match["off_hour"]) * 60 + int(match["off_minute"])
+        minutes += -offset if match["sign"] == "+" else offset
+    return minutes % (24 * 60) == 23 * 60 + 59
+
+
+_FORMAT_CHECKS = {"date-time": _is_date_time}
+
+
 def _is_type(value: Any, name: str) -> bool:
     if name == "string":
         return isinstance(value, str)
@@ -200,6 +259,13 @@ def _check(
 
     if "pattern" in schema:
         _compile_pattern(schema["pattern"], path)
+    if "format" in schema and (
+        not isinstance(schema["format"], str) or schema["format"] not in SUPPORTED_FORMATS
+    ):
+        raise SchemaError(
+            f"unsupported format {schema['format']!r} at {_where(schema_path)}; "
+            f"jsonschema_lite implements {sorted(SUPPORTED_FORMATS)}"
+        )
     for pattern in schema.get("patternProperties", {}):
         _compile_pattern(pattern, path)
 
@@ -236,6 +302,8 @@ def _check(
             errors.append(
                 f"{_where(path)}: {value!r} does not match pattern {schema['pattern']!r}"
             )
+        if "format" in schema and not _FORMAT_CHECKS[schema["format"]](value):
+            errors.append(f"{_where(path)}: {value!r} is not a valid {schema['format']}")
 
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         if "minimum" in schema and value < schema["minimum"]:
@@ -261,8 +329,9 @@ def _check(
                 seen.append(item)
         if "items" in schema:
             for index, item in enumerate(value):
-                _check(item, schema["items"], root, f"{path}[{index}]", errors,
-                       f"{schema_path}.items")
+                _check(
+                    item, schema["items"], root, f"{path}[{index}]", errors, f"{schema_path}.items"
+                )
 
     if isinstance(value, dict):
         if "minProperties" in schema and len(value) < schema["minProperties"]:
@@ -280,20 +349,33 @@ def _check(
             matched = False
             if name in properties:
                 matched = True
-                _check(member, properties[name], root, child, errors,
-                       f"{schema_path}.properties.{name}")
+                _check(
+                    member,
+                    properties[name],
+                    root,
+                    child,
+                    errors,
+                    f"{schema_path}.properties.{name}",
+                )
             for pattern, sub in patterns.items():
                 if _compile_pattern(pattern, path).search(name):
                     matched = True
-                    _check(member, sub, root, child, errors,
-                           f"{schema_path}.patternProperties.{pattern}")
+                    _check(
+                        member,
+                        sub,
+                        root,
+                        child,
+                        errors,
+                        f"{schema_path}.patternProperties.{pattern}",
+                    )
             if not matched and "additionalProperties" in schema:
                 extra = schema["additionalProperties"]
                 if extra is False:
                     errors.append(f"{_where(path)}: unexpected property {name!r}")
                 elif extra is not True:
-                    _check(member, extra, root, child, errors,
-                           f"{schema_path}.additionalProperties")
+                    _check(
+                        member, extra, root, child, errors, f"{schema_path}.additionalProperties"
+                    )
 
     if "allOf" in schema:
         subschemas = schema["allOf"]
@@ -308,6 +390,57 @@ def _check(
                     f"{_where(sub_path)}, got {subschema!r}"
                 )
             _check(value, subschema, root, path, errors, sub_path)
+
+    if "anyOf" in schema:
+        alternatives = _subschema_list(schema["anyOf"], f"{schema_path}.anyOf", "anyOf")
+        failures: list[str] = []
+        for index, alternative in enumerate(alternatives):
+            branch: list[str] = []
+            _check(value, alternative, root, path, branch, f"{schema_path}.anyOf[{index}]")
+            if not branch:
+                break
+            failures.append(branch[0])
+        else:
+            errors.append(
+                f"{_where(path)}: does not match any of the {len(alternatives)} anyOf "
+                f"alternative(s); the first fails with: {failures[0]}"
+            )
+
+    if "if" in schema:
+        condition = _subschema(schema["if"], f"{schema_path}.if")
+        # The if schema is only a test: its errors go to a scratch list and
+        # are never reported themselves.
+        probe: list[str] = []
+        _check(value, condition, root, path, probe, f"{schema_path}.if")
+        branch_name = "then" if not probe else "else"
+        if branch_name in schema:
+            branch_path = f"{schema_path}.{branch_name}"
+            _check(
+                value,
+                _subschema(schema[branch_name], branch_path),
+                root,
+                path,
+                errors,
+                branch_path,
+            )
+
+
+def _subschema(candidate: Any, schema_path: str) -> Any:
+    """``candidate`` when it is a schema (an object or a boolean)."""
+    if not isinstance(candidate, (dict, bool)):
+        raise SchemaError(
+            f"a schema must be an object or a boolean at {_where(schema_path)}, got {candidate!r}"
+        )
+    return candidate
+
+
+def _subschema_list(candidates: Any, schema_path: str, keyword: str) -> list[Any]:
+    """``candidates`` when it is a non-empty list of schemas."""
+    if not isinstance(candidates, list) or not candidates:
+        raise SchemaError(f"{keyword} must be a non-empty list at {_where(schema_path)}")
+    for index, candidate in enumerate(candidates):
+        _subschema(candidate, f"{schema_path}[{index}]")
+    return candidates
 
 
 def validate(document: Any, schema: dict) -> list[str]:

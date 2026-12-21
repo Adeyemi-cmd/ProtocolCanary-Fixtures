@@ -16,6 +16,7 @@ uses for CF-04 records, so evidence cannot drift from the record rules.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -141,7 +142,16 @@ class Protocol29EvidenceTests(unittest.TestCase):
     def test_capture_files_carry_no_credentials(self) -> None:
         # CF-04 section 7: request and response data only — no tokens, no
         # credential-bearing URLs, no secret headers.
-        forbidden = ("authorization", "bearer", "api_key", "apikey", "secret", "password", "seed", "@")
+        forbidden = (
+            "authorization",
+            "bearer",
+            "api_key",
+            "apikey",
+            "secret",
+            "password",
+            "seed",
+            "@",
+        )
         for path in self.paths:
             raw = path.read_text(encoding="utf-8").lower()
             with self.subTest(capture=path.name):
@@ -159,9 +169,7 @@ class Protocol29EvidenceTests(unittest.TestCase):
             with self.subTest(capturedAt=bad):
                 problems = capture_problems(dict(good, capturedAt=bad))
                 self.assertTrue(problems, "a malformed capturedAt was accepted")
-                self.assertTrue(
-                    any("capturedAt" in p for p in problems), problems
-                )
+                self.assertTrue(any("capturedAt" in p for p in problems), problems)
 
     def test_disallowed_hosts_are_rejected(self) -> None:
         good = self.captures["get-network.json"]

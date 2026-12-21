@@ -2,6 +2,7 @@
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -114,13 +115,12 @@ class BadgeTests(unittest.TestCase):
 
 
 class BadgeMainTests(unittest.TestCase):
-    def run_main(
-        self, root: Path, argv: list[str]
-    ) -> tuple[int, str, str]:
+    def run_main(self, root: Path, argv: list[str]) -> tuple[int, str, str]:
         readme_path = root / "README.md"
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(badge, "README_PATH", readme_path), mock.patch.object(
-            badge, "REPO_ROOT", root
+        with (
+            mock.patch.object(badge, "README_PATH", readme_path),
+            mock.patch.object(badge, "REPO_ROOT", root),
         ):
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = badge.main(argv)
@@ -155,9 +155,7 @@ class BadgeMainTests(unittest.TestCase):
             write(root, "protocol-28/xdr/cap-0083/fixture.toml", FIXTURE)
             code, out, err = self.run_main(root, ["--check"])
             self.assertEqual(code, 1)
-            self.assertEqual(
-                readme_file.read_text(encoding="utf-8"), marked_readme(99)
-            )
+            self.assertEqual(readme_file.read_text(encoding="utf-8"), marked_readme(99))
 
     def test_main_updates_stale_readme_when_not_check(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -8,6 +8,7 @@ Asserts:
 - Structural rejections (truncation, trailing bytes, invalid discriminant)
   are rejected by the independent codec.
 """
+
 from __future__ import annotations
 
 import base64
@@ -24,11 +25,7 @@ if str(REPO_ROOT) not in sys.path:
 from tests import operation_xdr, xdr_codec
 
 FIXTURE_PATH = (
-    REPO_ROOT
-    / "protocol-28"
-    / "xdr"
-    / "campaign"
-    / "p28-xdr-operation-account_merge.toml"
+    REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-operation-account_merge.toml"
 )
 
 
@@ -63,9 +60,7 @@ class OperationAccountMergeTests(unittest.TestCase):
         op = v1.tx.operations[0]
         # Absent operation sourceAccount override
         self.assertIsNone(op.source_account)
-        self.assertEqual(
-            op.body.op_type, operation_xdr.OPERATION_TYPE_ACCOUNT_MERGE
-        )
+        self.assertEqual(op.body.op_type, operation_xdr.OPERATION_TYPE_ACCOUNT_MERGE)
         self.assertEqual(op.body.op_type, 8)
 
         # AccountMergeOp payload assertions

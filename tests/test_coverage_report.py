@@ -7,6 +7,7 @@ every expected output -- the report dict, the text table, the JSON
 document -- is written out in this file, not read back from the tool.
 Nothing here edits a pack or any repository file.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -80,9 +81,7 @@ def xdr_fixture(
     ]
     if capabilities:
         lines.append(
-            "required_capabilities = ["
-            + ", ".join(_toml_value(c) for c in capabilities)
-            + "]"
+            "required_capabilities = [" + ", ".join(_toml_value(c) for c in capabilities) + "]"
         )
     lines += [
         f'type = "{type_}"',
@@ -143,9 +142,7 @@ def soroban_fixture(
     ]
     if capabilities:
         lines.append(
-            "required_capabilities = ["
-            + ", ".join(_toml_value(c) for c in capabilities)
-            + "]"
+            "required_capabilities = [" + ", ".join(_toml_value(c) for c in capabilities) + "]"
         )
     if args_toml:
         lines.append("")
@@ -552,7 +549,9 @@ class EmptyPackTests(unittest.TestCase):
             )
 
         self.assertEqual(report["totals"], {"files": 0, "valid": 0, "invalid": 0})
-        self.assertEqual(report["packs"], [{"name": "protocol-99", "files": 0, "valid": 0, "invalid": 0}])
+        self.assertEqual(
+            report["packs"], [{"name": "protocol-99", "files": 0, "valid": 0, "invalid": 0}]
+        )
         self.assertEqual(report["caps"], {})
         self.assertEqual(report["invalid"], {"count": 0, "files": []})
         for name, values in report["capabilities"].items():
@@ -579,7 +578,9 @@ class ZeroFixtureCoverageTests(unittest.TestCase):
             text = coverage_report.render_text(report)
 
         self.assertEqual(report["totals"], {"files": 0, "valid": 0, "invalid": 0})
-        self.assertEqual(report["packs"], [{"name": "protocol-99", "files": 0, "valid": 0, "invalid": 0}])
+        self.assertEqual(
+            report["packs"], [{"name": "protocol-99", "files": 0, "valid": 0, "invalid": 0}]
+        )
         # Every capability value is zero: 0.0% coverage everywhere.
         for name, values in report["capabilities"].items():
             self.assertTrue(values, name)
@@ -661,7 +662,9 @@ class InvalidFixtureTests(unittest.TestCase):
             write(
                 pack,
                 "xdr/a.toml",
-                xdr_fixture("p28-xdr-a", type_="StellarValue", kind="roundtrip", category="stellar-value"),
+                xdr_fixture(
+                    "p28-xdr-a", type_="StellarValue", kind="roundtrip", category="stellar-value"
+                ),
             )
             write(
                 pack,
@@ -828,7 +831,7 @@ class ValidatorConstantTests(unittest.TestCase):
         """A copy of validate.py with one more method and one more constant."""
         source = VALIDATE_PATH.read_text(encoding="utf-8")
         original = (
-            'RPC_METHODS = {\n'
+            "RPC_METHODS = {\n"
             '    "get-events",\n'
             '    "get-fee-stats",\n'
             '    "get-health",\n'
@@ -839,7 +842,7 @@ class ValidatorConstantTests(unittest.TestCase):
             '    "get-transaction",\n'
             '    "get-transactions",\n'
             '    "get-version-info",\n'
-            '}'
+            "}"
         )
         assert original in source, "validator's RPC_METHODS line moved"
         patched = source.replace(
@@ -886,9 +889,7 @@ class ValidatorConstantTests(unittest.TestCase):
             tmp_path = Path(tmp)
             pack = build_example_pack(tmp_path)
             scratch = self.scratch_validator(tmp_path)
-            code, out, err = run_main(
-                ["--format", "json", "--validator", str(scratch), str(pack)]
-            )
+            code, out, err = run_main(["--format", "json", "--validator", str(scratch), str(pack)])
         self.assertEqual(code, 0, err)
         document = json.loads(out)
         self.assertEqual(document["capabilities"]["RPC_METHODS"]["get-epoch"], 0)
@@ -906,17 +907,13 @@ class ValidatorConstantTests(unittest.TestCase):
             if not name.isupper() or name.startswith("_"):
                 continue
             value = getattr(validate, name)
-            if isinstance(value, (set, frozenset)) and all(
-                isinstance(v, str) for v in value
-            ):
+            if isinstance(value, (set, frozenset)) and all(isinstance(v, str) for v in value):
                 found.add(name)
                 if name in coverage_report.IGNORED_CONSTANTS:
                     continue
                 self.assertIn(name, sections, f"capability constant {name} is not reported")
                 self.assertEqual(set(sections[name]), set(value), name)
-                self.assertEqual(
-                    list(sections[name]), sorted(value), f"{name} is not sorted"
-                )
+                self.assertEqual(list(sections[name]), sorted(value), f"{name} is not sorted")
         # The vocabulary this issue names must be among those found, so a
         # future refactor of the scan cannot silently find nothing.
         self.assertLessEqual(
@@ -941,6 +938,7 @@ class RealProtocolPackTests(unittest.TestCase):
     @staticmethod
     def independent_counts(pack: Path) -> dict[str, dict[str, int]]:
         """Counts straight from glob + tomllib, no validator, no report tool."""
+
         def bucket() -> dict[str, int]:
             return {}
 
@@ -1168,7 +1166,7 @@ class SorobanArgumentCountTests(unittest.TestCase):
             soroban_fixture(
                 "p88-soroban-args-bad-kind",
                 expect_kind="simulation-success",
-                args_toml='[[args]]\nkind = 3\nvalue = 1\n',
+                args_toml="[[args]]\nkind = 3\nvalue = 1\n",
             ),
         )
         return pack
@@ -1176,9 +1174,7 @@ class SorobanArgumentCountTests(unittest.TestCase):
     def test_nested_arguments_are_counted_per_kind_as_hand_counted(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             report = coverage_report.build_report([self.build_args_pack(Path(tmp))])
-        self.assertEqual(
-            report["capabilities"]["SOROBAN_ARG_KINDS"], EXPECTED_ARG_KIND_COUNTS
-        )
+        self.assertEqual(report["capabilities"]["SOROBAN_ARG_KINDS"], EXPECTED_ARG_KIND_COUNTS)
         self.assertEqual(report["totals"], {"files": 5, "valid": 2, "invalid": 3})
 
     def test_malformed_arguments_are_invalid_and_change_no_count(self) -> None:
@@ -1189,17 +1185,20 @@ class SorobanArgumentCountTests(unittest.TestCase):
         # alone produce EXPECTED_ARG_KIND_COUNTS.
         with tempfile.TemporaryDirectory() as tmp:
             report = coverage_report.build_report([self.build_args_pack(Path(tmp))])
-        self.assertEqual(report["invalid"], {
-            "count": 3,
-            "files": sorted(
-                "protocol-88/soroban/" + name
-                for name in (
-                    "p88-soroban-args-bad-kind.toml",
-                    "p88-soroban-args-bad-map-item.toml",
-                    "p88-soroban-args-bad-vec-entry.toml",
-                )
-            ),
-        })
+        self.assertEqual(
+            report["invalid"],
+            {
+                "count": 3,
+                "files": sorted(
+                    "protocol-88/soroban/" + name
+                    for name in (
+                        "p88-soroban-args-bad-kind.toml",
+                        "p88-soroban-args-bad-map-item.toml",
+                        "p88-soroban-args-bad-vec-entry.toml",
+                    )
+                ),
+            },
+        )
         counts = report["capabilities"]["SOROBAN_ARG_KINDS"]
         self.assertEqual(counts, EXPECTED_ARG_KIND_COUNTS)
         # ... and no value outside the validator's own vocabulary snuck in.
@@ -1251,9 +1250,7 @@ class PackLabelTests(unittest.TestCase):
             build_example_pack(tmp_path / "staging")
             with contextlib.chdir(tmp_path):
                 report = coverage_report.build_report([Path("staging/protocol-99")])
-        self.assertEqual(
-            [p["name"] for p in report["packs"]], ["staging/protocol-99"]
-        )
+        self.assertEqual([p["name"] for p in report["packs"]], ["staging/protocol-99"])
 
 
 class MissingValidatorSectionTests(unittest.TestCase):
@@ -1266,34 +1263,36 @@ class MissingValidatorSectionTests(unittest.TestCase):
     # passed to build_report the way a caller-supplied copy would be, and
     # the counting loop's "the validator copy no longer declares it" guard
     # is what must keep the run alive.
-    STANDIN = '\n'.join([
-        '"""A validator copy without RPC_ASSERT_TYPES (issue #412)."""',
-        "import importlib.util as _importlib",
-        "import sys as _sys",
-        "from pathlib import Path as _Path",
-        "",
-        "_spec = _importlib.spec_from_file_location(",
-        '    "_standin_real_validate", _Path(__VALIDATE_PATH__))',
-        "assert _spec is not None and _spec.loader is not None",
-        "_real = _importlib.module_from_spec(_spec)",
-        '_sys.modules["_standin_real_validate"] = _real',
-        "_spec.loader.exec_module(_real)",
-        "",
-        "Report = _real.Report",
-        "find_fixture_files = _real.find_fixture_files",
-        "load_fixture = _real.load_fixture",
-        "validate_directory = _real.validate_directory",
-        "",
-        "CAPABILITIES = _real.CAPABILITIES",
-        "RPC_ASSERT_KINDS = _real.RPC_ASSERT_KINDS",
-        "RPC_METHODS = _real.RPC_METHODS",
-        "SOROBAN_ARG_KINDS = _real.SOROBAN_ARG_KINDS",
-        "SOROBAN_EXPECT_KINDS = _real.SOROBAN_EXPECT_KINDS",
-        "SURFACES = _real.SURFACES",
-        "XDR_KINDS = _real.XDR_KINDS",
-        "XDR_TYPES = _real.XDR_TYPES",
-        "# RPC_ASSERT_TYPES is deliberately not re-exported.",
-    ])
+    STANDIN = "\n".join(
+        [
+            '"""A validator copy without RPC_ASSERT_TYPES (issue #412)."""',
+            "import importlib.util as _importlib",
+            "import sys as _sys",
+            "from pathlib import Path as _Path",
+            "",
+            "_spec = _importlib.spec_from_file_location(",
+            '    "_standin_real_validate", _Path(__VALIDATE_PATH__))',
+            "assert _spec is not None and _spec.loader is not None",
+            "_real = _importlib.module_from_spec(_spec)",
+            '_sys.modules["_standin_real_validate"] = _real',
+            "_spec.loader.exec_module(_real)",
+            "",
+            "Report = _real.Report",
+            "find_fixture_files = _real.find_fixture_files",
+            "load_fixture = _real.load_fixture",
+            "validate_directory = _real.validate_directory",
+            "",
+            "CAPABILITIES = _real.CAPABILITIES",
+            "RPC_ASSERT_KINDS = _real.RPC_ASSERT_KINDS",
+            "RPC_METHODS = _real.RPC_METHODS",
+            "SOROBAN_ARG_KINDS = _real.SOROBAN_ARG_KINDS",
+            "SOROBAN_EXPECT_KINDS = _real.SOROBAN_EXPECT_KINDS",
+            "SURFACES = _real.SURFACES",
+            "XDR_KINDS = _real.XDR_KINDS",
+            "XDR_TYPES = _real.XDR_TYPES",
+            "# RPC_ASSERT_TYPES is deliberately not re-exported.",
+        ]
+    )
 
     def test_a_copy_without_one_counted_constant_still_reports(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1303,9 +1302,7 @@ class MissingValidatorSectionTests(unittest.TestCase):
                 self.STANDIN.replace("__VALIDATE_PATH__", repr(str(VALIDATE_PATH))),
                 encoding="utf-8",
             )
-            module = ValidatorConstantTests.load(
-                standin, "validate_minus_rpc_assert_types"
-            )
+            module = ValidatorConstantTests.load(standin, "validate_minus_rpc_assert_types")
             pack = tmp_path / "protocol-77"
             write(
                 pack,
@@ -1358,9 +1355,7 @@ class ZeroPacksTests(unittest.TestCase):
         self.assertTrue(text.endswith("Invalid fixtures\n  none\n"), text)
         self.assertNotIn("Unmapped capability constants", text)
         # Every capability value is still listed, each marked "no fixture".
-        vocabulary = sum(
-            len(values) for values in report["capabilities"].values()
-        )
+        vocabulary = sum(len(values) for values in report["capabilities"].values())
         self.assertEqual(text.count("  no fixture"), vocabulary + 2)  # + Packs, CAPs
 
 
@@ -1375,9 +1370,7 @@ class UnmappedCapabilitiesTextTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             scratch = ValidatorConstantTests.scratch_validator(tmp_path)
-            module = ValidatorConstantTests.load(
-                scratch, "validate_scratch_for_unmapped_text"
-            )
+            module = ValidatorConstantTests.load(scratch, "validate_scratch_for_unmapped_text")
             pack = build_example_pack(tmp_path)
             text = coverage_report.render_text(
                 coverage_report.build_report([pack], validator=module)

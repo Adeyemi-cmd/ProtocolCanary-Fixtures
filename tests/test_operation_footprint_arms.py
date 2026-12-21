@@ -10,6 +10,7 @@ Asserts:
 - Maximum uint32 extendTo for the extend arm.
 - Byte-identical re-encoding for both fixtures.
 """
+
 from __future__ import annotations
 
 import base64
@@ -87,12 +88,13 @@ class OperationExtendFootprintTTLTests(unittest.TestCase):
 
     def test_evidence_record_references_fixture(self) -> None:
         _, raw = load(EXTEND_ID)
-        record = json.loads(
-            (RECORD_DIR / f"{EXTEND_ID}.json").read_text(encoding="utf-8")
-        )
+        record = json.loads((RECORD_DIR / f"{EXTEND_ID}.json").read_text(encoding="utf-8"))
         self.assertEqual(record["fixtureId"], EXTEND_ID)
         self.assertEqual(record["outcome"], "matched")
-        self.assertEqual(record["fixtureSha256"], hashlib.sha256((CAMPAIGN_DIR / f"{EXTEND_ID}.toml").read_bytes()).hexdigest())
+        self.assertEqual(
+            record["fixtureSha256"],
+            hashlib.sha256((CAMPAIGN_DIR / f"{EXTEND_ID}.toml").read_bytes()).hexdigest(),
+        )
 
 
 class OperationRestoreFootprintTests(unittest.TestCase):
@@ -142,12 +144,13 @@ class OperationRestoreFootprintTests(unittest.TestCase):
 
     def test_evidence_record_references_fixture(self) -> None:
         _, raw = load(RESTORE_ID)
-        record = json.loads(
-            (RECORD_DIR / f"{RESTORE_ID}.json").read_text(encoding="utf-8")
-        )
+        record = json.loads((RECORD_DIR / f"{RESTORE_ID}.json").read_text(encoding="utf-8"))
         self.assertEqual(record["fixtureId"], RESTORE_ID)
         self.assertEqual(record["outcome"], "matched")
-        self.assertEqual(record["fixtureSha256"], hashlib.sha256((CAMPAIGN_DIR / f"{RESTORE_ID}.toml").read_bytes()).hexdigest())
+        self.assertEqual(
+            record["fixtureSha256"],
+            hashlib.sha256((CAMPAIGN_DIR / f"{RESTORE_ID}.toml").read_bytes()).hexdigest(),
+        )
 
     def test_restore_is_shorter_than_extend(self) -> None:
         _, raw_extend = load(EXTEND_ID)

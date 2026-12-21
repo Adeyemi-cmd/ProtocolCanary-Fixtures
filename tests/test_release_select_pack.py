@@ -1,4 +1,5 @@
 """Release events must select one explicit protocol pack and version."""
+
 from __future__ import annotations
 
 import io
@@ -23,9 +24,7 @@ class PackSelectionTests(unittest.TestCase):
         for protocol in ("28", "29", "30"):
             with self.subTest(protocol=protocol):
                 self.assertEqual(
-                    selector.select(
-                        event="push", tag=f"fixtures-p{protocol}-v1.2.3"
-                    ),
+                    selector.select(event="push", tag=f"fixtures-p{protocol}-v1.2.3"),
                     {
                         "pack": f"protocol-{protocol}",
                         "protocol": protocol,
@@ -35,9 +34,7 @@ class PackSelectionTests(unittest.TestCase):
                 )
 
     def test_manual_dispatch_requires_an_explicit_supported_protocol(self) -> None:
-        selected = selector.select(
-            event="workflow_dispatch", protocol="29", version="2.0.1"
-        )
+        selected = selector.select(event="workflow_dispatch", protocol="29", version="2.0.1")
         self.assertEqual(selected["pack"], "protocol-29")
         self.assertEqual(selected["version"], "2.0.1")
         self.assertEqual(selected["verified"], "true")
@@ -55,15 +52,18 @@ class PackSelectionTests(unittest.TestCase):
     def test_malformed_versions_and_ambiguous_inputs_are_rejected(self) -> None:
         for version in ("1.2", "01.2.3", "1.2.3-rc.1", "1.2.3\n"):
             with self.subTest(version=version), self.assertRaises(selector.SelectionError):
-                selector.select(
-                    event="workflow_dispatch", protocol="29", version=version
-                )
+                selector.select(event="workflow_dispatch", protocol="29", version=version)
         with self.assertRaises(selector.SelectionError):
             selector.select(event="push", tag="fixtures-p28-v1.2.3", protocol="28")
         with self.assertRaises(selector.SelectionError):
             selector.select(event="workflow_dispatch", protocol="31", version="1.2.3")
         with self.assertRaises(selector.SelectionError):
-            selector.select(event="workflow_dispatch", tag="fixtures-p29-v1.2.3", protocol="29", version="1.2.3")
+            selector.select(
+                event="workflow_dispatch",
+                tag="fixtures-p29-v1.2.3",
+                protocol="29",
+                version="1.2.3",
+            )
         with self.assertRaises(selector.SelectionError):
             selector.select(event="unsupported")
 
@@ -146,8 +146,18 @@ class ReleaseRefValidationTests(unittest.TestCase):
             self.assertIn("require release-ref validation", missing_ref[2])
 
             extra_protocol = call_main(
-                ["--event", "push", "--tag", tag, "--ref", ref, "--sha", self.main_sha,
-                 "--protocol", "29"]
+                [
+                    "--event",
+                    "push",
+                    "--tag",
+                    tag,
+                    "--ref",
+                    ref,
+                    "--sha",
+                    self.main_sha,
+                    "--protocol",
+                    "29",
+                ]
             )
             self.assertEqual(extra_protocol[0], 2)
             self.assertIn("select both protocol and version", extra_protocol[2])
@@ -159,8 +169,16 @@ class ReleaseRefValidationTests(unittest.TestCase):
             self.assertIn("pack=protocol-29", valid_tag[1])
 
             manual_with_ref = call_main(
-                ["--event", "workflow_dispatch", "--protocol", "29", "--version", "1.2.3",
-                 "--ref", ref]
+                [
+                    "--event",
+                    "workflow_dispatch",
+                    "--protocol",
+                    "29",
+                    "--version",
+                    "1.2.3",
+                    "--ref",
+                    ref,
+                ]
             )
             self.assertEqual(manual_with_ref[0], 2)
             self.assertIn("does not accept a release ref", manual_with_ref[2])
@@ -176,11 +194,16 @@ class ReleaseRefValidationTests(unittest.TestCase):
         self.git("tag", tag)
         argv = [
             str(SELECTOR_SCRIPT),
-            "--event", "push",
-            "--tag", tag,
-            "--ref", f"refs/tags/{tag}",
-            "--sha", self.main_sha,
-            "--main-ref", "refs/remotes/origin/main",
+            "--event",
+            "push",
+            "--tag",
+            tag,
+            "--ref",
+            f"refs/tags/{tag}",
+            "--sha",
+            self.main_sha,
+            "--main-ref",
+            "refs/remotes/origin/main",
         ]
         stdout = io.StringIO()
         with chdir(self.repo), mock.patch.object(sys, "argv", argv), redirect_stdout(stdout):
@@ -212,8 +235,11 @@ class ReleaseRefValidationTests(unittest.TestCase):
         self.git("tag", tag)
         for event in ("push", "release"):
             selected = selector.validate_release_ref(
-                event=event, tag=tag, ref=f"refs/tags/{tag}",
-                sha=self.main_sha, repo=self.repo,
+                event=event,
+                tag=tag,
+                ref=f"refs/tags/{tag}",
+                sha=self.main_sha,
+                repo=self.repo,
             )
             self.assertEqual(selected["pack"], "protocol-30")
             self.assertEqual(selected["verified"], "true")
@@ -271,7 +297,9 @@ class ReleaseRefValidationTests(unittest.TestCase):
                 selector.validate_release_ref(**args)
 
         resolved = subprocess.CompletedProcess([], 0, stdout=f"{self.main_sha}\n")
-        with mock.patch.object(selector.subprocess, "run", side_effect=[resolved, OSError("git missing")]):
+        with mock.patch.object(
+            selector.subprocess, "run", side_effect=[resolved, OSError("git missing")]
+        ):
             with self.assertRaisesRegex(selector.SelectionError, "verify release commit ancestry"):
                 selector.validate_release_ref(**args)
 

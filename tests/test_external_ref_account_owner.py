@@ -1,4 +1,5 @@
 """Focused offline checks for an account owner in CAP-0085 ExternalRef (issue #537)."""
+
 from __future__ import annotations
 
 import base64

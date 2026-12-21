@@ -48,6 +48,7 @@ argument.
 Requires Python 3.11+ (the validator it reuses uses the stdlib
 ``tomllib``); no third-party dependencies.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -170,9 +171,7 @@ def load_validator(path: Path) -> object:
         ) from exc
 
     missing = [name for name in REQUIRED_VALIDATOR_ATTRS if not hasattr(module, name)]
-    missing += [
-        name for name in REQUIRED_CAPABILITY_CONSTANTS if not hasattr(module, name)
-    ]
+    missing += [name for name in REQUIRED_CAPABILITY_CONSTANTS if not hasattr(module, name)]
     if missing:
         del sys.modules["validate_scratch"]
         raise ValidatorLoadError(
@@ -322,8 +321,7 @@ def build_report(pack_dirs: list[Path], *, validator: object | None = None) -> d
     invalid_files: list[str] = []
     # Accumulated counts across all packs, keyed exactly like the constants.
     counts: dict[str, dict[str, int]] = {
-        name: {value: 0 for value in values}
-        for name, values in capability_constants(v).items()
+        name: {value: 0 for value in values} for name, values in capability_constants(v).items()
     }
     cap_counts: dict[str, int] = {}
     total_files = total_valid = total_invalid = 0

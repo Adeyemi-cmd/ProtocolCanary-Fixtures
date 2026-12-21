@@ -7,6 +7,7 @@ action an artifact step uses is pinned to a full commit SHA. The artifact
 hashes themselves are checked too, so the build, upload, download, re-verify
 and publish path cannot lose a digest check unnoticed.
 """
+
 from __future__ import annotations
 
 import re
@@ -104,7 +105,9 @@ class ReleaseWorkflowSecurityTests(unittest.TestCase):
         self.assertRegex(publish, r"(?m)^      contents: write$")
         self.assertNotIn("id-token: write", publish)
         self.assertNotIn("attestations: write", publish)
-        self.assertIn("github.event_name == 'release' && github.event.action == 'published'", publish)
+        self.assertIn(
+            "github.event_name == 'release' && github.event.action == 'published'", publish
+        )
 
     def test_every_checkout_disables_credential_persistence(self) -> None:
         steps = re.findall(r"(?ms)^      - .*?(?=^      - |\Z)", self.workflow)
@@ -114,11 +117,9 @@ class ReleaseWorkflowSecurityTests(unittest.TestCase):
             self.assertIn("persist-credentials: false", step)
 
     def test_tag_and_release_jobs_validate_exact_ref_and_main_ancestry(self) -> None:
-        self.assertGreaterEqual(self.workflow.count("--ref \"$EVENT_REF\""), 1)
-        self.assertGreaterEqual(self.workflow.count("--sha \"$EVENT_SHA\""), 1)
-        self.assertGreaterEqual(
-            self.workflow.count("--main-ref refs/remotes/origin/main"), 2
-        )
+        self.assertGreaterEqual(self.workflow.count('--ref "$EVENT_REF"'), 1)
+        self.assertGreaterEqual(self.workflow.count('--sha "$EVENT_SHA"'), 1)
+        self.assertGreaterEqual(self.workflow.count("--main-ref refs/remotes/origin/main"), 2)
         self.assertIn("github.event.release.tag_name", self.workflow)
         selector = (ROOT / "tools/release/select_pack.py").read_text(encoding="utf-8")
         self.assertIn('"merge-base"', selector)
@@ -252,12 +253,12 @@ class LeastPrivilegeAndActionPinningTests(unittest.TestCase):
         permissions = permissions_of(self.jobs["build"]) or {}
         self.assertNotIn("id-token", permissions)
         self.assertNotIn("attestations", permissions)
-        self.assertEqual({scope for scope, level in permissions.items() if level == "write"}, set())
+        self.assertEqual(
+            {scope for scope, level in permissions.items() if level == "write"}, set()
+        )
 
     def test_the_repository_token_is_only_available_to_publish(self) -> None:
-        users = [
-            name for name in self.names if "secrets.GITHUB_TOKEN" in self.jobs[name]
-        ]
+        users = [name for name in self.names if "secrets.GITHUB_TOKEN" in self.jobs[name]]
         self.assertEqual(users, ["publish"])
 
     def test_every_action_is_pinned_to_a_full_commit_sha(self) -> None:
@@ -309,9 +310,15 @@ class LeastPrivilegeAndActionPinningTests(unittest.TestCase):
                 self.assertIn("name: release-candidate", step)
 
     def test_artifact_hashes_are_compared_across_two_clean_builds(self) -> None:
-        self.assertIn('cmp "$RUNNER_TEMP/build1/$ARCHIVE" "$RUNNER_TEMP/build2/$ARCHIVE"', self.workflow)
-        self.assertIn('HASH1=$(sha256sum "$RUNNER_TEMP/build1/$ARCHIVE" | awk \'{print $1}\')', self.workflow)
-        self.assertIn('HASH2=$(sha256sum "$RUNNER_TEMP/build2/$ARCHIVE" | awk \'{print $1}\')', self.workflow)
+        self.assertIn(
+            'cmp "$RUNNER_TEMP/build1/$ARCHIVE" "$RUNNER_TEMP/build2/$ARCHIVE"', self.workflow
+        )
+        self.assertIn(
+            "HASH1=$(sha256sum \"$RUNNER_TEMP/build1/$ARCHIVE\" | awk '{print $1}')", self.workflow
+        )
+        self.assertIn(
+            "HASH2=$(sha256sum \"$RUNNER_TEMP/build2/$ARCHIVE\" | awk '{print $1}')", self.workflow
+        )
         self.assertIn("Release build is not reproducible", self.workflow)
         self.assertIn('if [ "$HASH1" != "$HASH2" ]', self.workflow)
         self.assertIn("--sha256-file", self.workflow)
@@ -329,7 +336,7 @@ class LeastPrivilegeAndActionPinningTests(unittest.TestCase):
 
     def test_the_published_artifact_is_reverified_before_upload(self) -> None:
         publish = self.jobs["publish"]
-        self.assertIn('(cd dist && sha256sum -c', publish)
+        self.assertIn("(cd dist && sha256sum -c", publish)
         self.assertIn('verify_archive.py "$ARCHIVE" --manifest "$MANIFEST"', publish)
         self.assertIn('cmp "$RUNNER_TEMP/release-changelog.md"', publish)
         self.assertIn("gh release upload", publish)
@@ -341,7 +348,7 @@ class LeastPrivilegeAndActionPinningTests(unittest.TestCase):
         build = self.jobs["build"]
         self.assertIn("REVISION: ${{ github.sha }}", build)
         self.assertIn('--revision "$REVISION"', build)
-        self.assertIn("--output \"$MANIFEST\"", build)
+        self.assertIn('--output "$MANIFEST"', build)
 
 
 WORKFLOWS = ROOT / ".github" / "workflows"

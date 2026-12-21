@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Render deterministic protocol release notes from immutable changelog fragments."""
+
 from __future__ import annotations
 
 import argparse
@@ -13,9 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TAG_RE = re.compile(r"^fixtures-p(?P<protocol>[0-9]+)-v(?P<version>.+)$")
 VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
-FRAGMENT_RE = re.compile(
-    r"^changelog\.d/(?:common|protocol-[0-9]+)/[a-z0-9][a-z0-9._-]*\.md$"
-)
+FRAGMENT_RE = re.compile(r"^changelog\.d/(?:common|protocol-[0-9]+)/[a-z0-9][a-z0-9._-]*\.md$")
 
 
 class ChangelogError(Exception):
@@ -72,11 +71,13 @@ def fragment_paths(root: Path, protocol: int, version: str) -> list[str]:
     prior = previous_tag(root, protocol, version)
     if prior is None:
         candidates = []
-        for directory in (root / "changelog.d" / "common", root / "changelog.d" / f"protocol-{protocol}"):
+        for directory in (
+            root / "changelog.d" / "common",
+            root / "changelog.d" / f"protocol-{protocol}",
+        ):
             if directory.is_dir():
                 candidates.extend(
-                    path.relative_to(root).as_posix()
-                    for path in directory.rglob("*.md")
+                    path.relative_to(root).as_posix() for path in directory.rglob("*.md")
                 )
     else:
         diff = run_git(

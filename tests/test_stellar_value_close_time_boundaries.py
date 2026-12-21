@@ -6,6 +6,7 @@ Asserts:
 - Both fixtures identify the pinned XDR source and official typed oracle output.
 - Each fixture produces a byte-identical re-encoding.
 """
+
 from __future__ import annotations
 
 import base64
@@ -78,21 +79,23 @@ class StellarValueCloseTimeBoundaryTests(unittest.TestCase):
 
     def test_close_time_zero_evidence_record(self) -> None:
         _, raw = load(ZERO_ID)
-        record = json.loads(
-            (RECORD_DIR / f"{ZERO_ID}.json").read_text(encoding="utf-8")
-        )
+        record = json.loads((RECORD_DIR / f"{ZERO_ID}.json").read_text(encoding="utf-8"))
         self.assertEqual(record["fixtureId"], ZERO_ID)
         self.assertEqual(record["outcome"], "matched")
-        self.assertEqual(record["fixtureSha256"], hashlib.sha256((FIXTURE_DIR / f"{ZERO_ID}.toml").read_bytes()).hexdigest())
+        self.assertEqual(
+            record["fixtureSha256"],
+            hashlib.sha256((FIXTURE_DIR / f"{ZERO_ID}.toml").read_bytes()).hexdigest(),
+        )
 
     def test_close_time_u64_max_evidence_record(self) -> None:
         _, raw = load(MAX_ID)
-        record = json.loads(
-            (RECORD_DIR / f"{MAX_ID}.json").read_text(encoding="utf-8")
-        )
+        record = json.loads((RECORD_DIR / f"{MAX_ID}.json").read_text(encoding="utf-8"))
         self.assertEqual(record["fixtureId"], MAX_ID)
         self.assertEqual(record["outcome"], "matched")
-        self.assertEqual(record["fixtureSha256"], hashlib.sha256((FIXTURE_DIR / f"{MAX_ID}.toml").read_bytes()).hexdigest())
+        self.assertEqual(
+            record["fixtureSha256"],
+            hashlib.sha256((FIXTURE_DIR / f"{MAX_ID}.toml").read_bytes()).hexdigest(),
+        )
 
     def test_endpoints_differ_only_in_close_time_bytes(self) -> None:
         """The two fixtures are identical except for the 8 closeTime bytes."""

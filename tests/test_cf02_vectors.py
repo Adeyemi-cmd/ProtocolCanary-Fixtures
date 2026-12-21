@@ -31,6 +31,7 @@ Three jobs, beyond re-deriving the digests:
 
 Run with: python3 -m unittest tests/test_cf02_vectors.py
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -106,11 +107,7 @@ def byte_key(text: str) -> bytes:
 
 def files_on_disk(pack: Path) -> list[str]:
     """Every regular file under ``pack``, pack member or not."""
-    return sorted(
-        path.relative_to(pack).as_posix()
-        for path in pack.rglob("*")
-        if path.is_file()
-    )
+    return sorted(path.relative_to(pack).as_posix() for path in pack.rglob("*") if path.is_file())
 
 
 def walk_pack(pack: Path) -> dict[str, bytes]:
@@ -268,9 +265,7 @@ class VectorSetTests(unittest.TestCase):
             with self.subTest(vector=name):
                 self.assertEqual(depths[name], load_record(name)["maxDepth"])
                 self.assertEqual(depths[name], EXPECTED_MAX_DEPTH[name])
-        self.assertEqual(
-            sorted(depths.values()), [depths[n] for n in VECTOR_NAMES], depths
-        )
+        self.assertEqual(sorted(depths.values()), [depths[n] for n in VECTOR_NAMES], depths)
         self.assertEqual(len(set(depths.values())), 3, depths)
 
     def test_each_vector_says_what_it_exercises(self) -> None:
@@ -381,9 +376,7 @@ class ReferenceImplementationTests(unittest.TestCase):
     def test_the_generator_digest_matches_the_recorded_digest(self) -> None:
         for name in VECTOR_NAMES:
             record = load_record(name)
-            registry = generate.build_registry(
-                generate.scan_pack(VECTORS_DIR / name / "pack")
-            )
+            registry = generate.build_registry(generate.scan_pack(VECTORS_DIR / name / "pack"))
             with self.subTest(vector=name):
                 self.assertEqual(registry["packDigest"], record["packDigest"])
 
@@ -483,9 +476,7 @@ class GoldenManifestTests(unittest.TestCase):
                     self.assertEqual(entry["surface"], fixture["surface"])
                     self.assertEqual(entry["category"], fixture["category"])
                     self.assertEqual(entry["description"], fixture["description"])
-                    self.assertEqual(
-                        entry["sourceReference"], fixture["source_reference"]
-                    )
+                    self.assertEqual(entry["sourceReference"], fixture["source_reference"])
                     # An absent list is absent, an explicit empty one is `[]`.
                     if "required_capabilities" in fixture:
                         self.assertEqual(
@@ -616,9 +607,7 @@ class NegativeTests(unittest.TestCase):
             fresh,
             f"the generator disagrees with this file's own walk: {why}",
         )
-        self.assertNotEqual(
-            generate.generate(pack).encode("utf-8"), manifest_bytes(name), why
-        )
+        self.assertNotEqual(generate.generate(pack).encode("utf-8"), manifest_bytes(name), why)
 
     def test_altered_whitespace_changes_the_digest(self) -> None:
         # The digest is over raw bytes: an edit a TOML parser cannot even see
@@ -662,9 +651,7 @@ class NegativeTests(unittest.TestCase):
                     tomllib.loads(reordered.decode("utf-8")),
                     tomllib.loads(original.decode("utf-8")),
                 )
-                self.assert_rejects_edit(
-                    name, mutated, "a reordered key must change the digest"
-                )
+                self.assert_rejects_edit(name, mutated, "a reordered key must change the digest")
 
     def test_a_single_flipped_byte_in_a_payload_changes_the_digest(self) -> None:
         name = "complex"
@@ -711,9 +698,7 @@ class NegativeTests(unittest.TestCase):
         mutated[".git/ignored.toml"] = b"not = [valid toml\n"
         pack = write_pack(self.tmp / "guarded", mutated)
         self.assertEqual(digest_of_pack(pack), load_record(name)["packDigest"])
-        self.assertEqual(
-            generate.generate(pack).encode("utf-8"), manifest_bytes(name)
-        )
+        self.assertEqual(generate.generate(pack).encode("utf-8"), manifest_bytes(name))
 
     def test_the_digest_is_independent_of_creation_order_and_location(self) -> None:
         # Section 5's guarantees: no dependence on file system order, root
@@ -747,9 +732,7 @@ class NegativeTests(unittest.TestCase):
         ):
             with self.subTest(reordering=why):
                 self.assertEqual(json.loads(json.dumps(candidate)), candidate)
-                self.assertNotEqual(
-                    canonical_manifest(candidate), golden
-                )
+                self.assertNotEqual(canonical_manifest(candidate), golden)
                 self.assertEqual(json.loads(canonical_manifest(candidate)), manifest)
 
     def test_reordering_the_fixtures_array_is_not_the_canonical_encoding(self) -> None:

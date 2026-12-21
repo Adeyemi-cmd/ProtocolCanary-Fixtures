@@ -55,6 +55,7 @@ with the RFC's ideal. Two places matter and are pinned by tests:
   that ``false`` has 2**32 - 1 valid encodings and only the canonical one
   round-trips byte-for-byte; the vectors are all canonical.
 """
+
 from __future__ import annotations
 
 import base64
@@ -186,9 +187,7 @@ class _Reader:
 
     def take(self, n: int) -> bytes:
         if n < 0 or n > self.remaining:
-            raise XdrDecodeError(
-                f"truncated: needed {n} byte(s) but only {self.remaining} remain"
-            )
+            raise XdrDecodeError(f"truncated: needed {n} byte(s) but only {self.remaining} remain")
         chunk = self.data[self.pos : self.pos + n]
         self.pos += n
         return chunk
@@ -238,9 +237,7 @@ class _Reader:
         if pad:
             padding = self.take(pad)
             if padding != b"\x00" * pad:
-                raise XdrDecodeError(
-                    f"non-zero padding {padding!r} after a {length}-byte value"
-                )
+                raise XdrDecodeError(f"non-zero padding {padding!r} after a {length}-byte value")
         return payload
 
 
@@ -592,9 +589,7 @@ def encode(scval: tuple[str, Any]) -> bytes:
         _write_nonce_key(w, value)
     elif kind == "executable-tag":
         if not isinstance(value, str):
-            raise XdrEncodeError(
-                f"executable-tag value must be a str, got {type(value).__name__}"
-            )
+            raise XdrEncodeError(f"executable-tag value must be a str, got {type(value).__name__}")
         w.opaque_var(value.encode("utf-8"))
     else:  # pragma: no cover - guarded by KIND_TO_CODE above
         raise XdrEncodeError(f"unsupported ScVal kind {kind!r}")
@@ -751,9 +746,7 @@ def _decode_contract_instance(r: _Reader) -> dict:
         storage = None
     else:
         count = r.collection_count("SCContractInstance.storage")
-        storage = [
-            (_decode_scval(r), _decode_scval(r)) for _ in range(count)
-        ]
+        storage = [(_decode_scval(r), _decode_scval(r)) for _ in range(count)]
     return {"executable": executable, "storage": storage}
 
 
@@ -774,11 +767,7 @@ def _decode_scval(
             f"unsupported ScVal discriminant {code}; this codec implements "
             f"{sorted(KIND_TO_CODE.values())}"
         )
-    if (
-        max_container_depth is not None
-        and kind in {"vec", "map"}
-        and depth >= max_container_depth
-    ):
+    if max_container_depth is not None and kind in {"vec", "map"} and depth >= max_container_depth:
         raise XdrDecodeError(
             f"ScVal {kind} nesting depth {depth + 1} exceeds the configured "
             f"container-depth limit of {max_container_depth}"
@@ -838,9 +827,7 @@ def _decode_scval(
         if not _read_present_flag(r, "SCVec"):
             return kind, None
         count = r.collection_count("SCVec")
-        return kind, [
-            _decode_scval(r, depth + 1, max_container_depth) for _ in range(count)
-        ]
+        return kind, [_decode_scval(r, depth + 1, max_container_depth) for _ in range(count)]
     if kind == "map":
         if not _read_present_flag(r, "SCMap"):
             return kind, None
@@ -905,9 +892,7 @@ def decode_prefix(
     return scval, r.pos
 
 
-def decode_base64(
-    text: str, max_container_depth: int | None = None
-) -> tuple[str, Any]:
+def decode_base64(text: str, max_container_depth: int | None = None) -> tuple[str, Any]:
     try:
         raw = base64.b64decode(text, validate=True)
     except (binascii.Error, ValueError) as exc:

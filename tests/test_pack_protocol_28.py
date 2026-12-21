@@ -133,6 +133,7 @@ def check_fee_percentiles_monotonic(distribution: dict) -> list[str]:
         previous_value = current_value
     return errors
 
+
 EXPECTED_IDS_BY_SURFACE = {
     "xdr": {
         "p28-xdr-cap83-empty-tx-set",
@@ -315,7 +316,8 @@ class Protocol28PackTests(unittest.TestCase):
         self.assertEqual(validate.find_fixture_files(p27), [])
         readme = p27 / "README.md"
         self.assertTrue(
-            readme.is_file() and "intentionally empty" in readme.read_text(encoding="utf-8").lower(),
+            readme.is_file()
+            and "intentionally empty" in readme.read_text(encoding="utf-8").lower(),
             "protocol-27/README.md must state the pack is intentionally empty",
         )
 
@@ -332,7 +334,6 @@ class Protocol28PackTests(unittest.TestCase):
         )
         non_empty_dirs = [p for p in p27.rglob("*") if p.is_dir() and any(p.iterdir())]
         self.assertEqual(non_empty_dirs, [])
-
 
     def test_no_fixture_files_outside_allowed_subdirectories(self) -> None:
         allowed_dirs = {"xdr", "rpc", "soroban"}
@@ -425,4 +426,3 @@ class Protocol28FeeStatsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

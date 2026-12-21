@@ -4,6 +4,7 @@ Issue #506 adds 2^64 for u128/u256 and -1 for i128/i256. The unsigned values
 place a non-zero word in a specific high limb with all lower limbs zero; the
 signed -1 values require all-ones sign extension across every limb.
 """
+
 from __future__ import annotations
 
 import base64

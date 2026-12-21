@@ -51,9 +51,13 @@ jobs:
             -r requirements-ruff.txt
 
       - name: Ruff lint check
-        # Lint only. `ruff format --check` is not enforced: it would reformat
-        # most of the repository, which belongs in a PR of its own.
         run: ruff check .
+
+      - name: Ruff format check
+        # The whole repository was formatted with the pinned Ruff in one
+        # commit (#712), so a file that is not formatted now fails here. Run
+        # `ruff format .` (or `make format-check` to only check) before pushing.
+        run: ruff format --check .
 
       - name: Check root files
         # Guard against stray files committed to the repository root (issue #328).
@@ -70,6 +74,40 @@ jobs:
         # regenerated: `python3 tools/evidence/record_structural.py
         # protocol-28`.
         run: python3 tools/validate/validate.py --evidence protocol-28/evidence/records --evidence protocol-30/evidence/records
+
+      - name: Protocol 30 live evidence freshness
+        # Report only; it never fails the job (#711). tools/pack/pack.py
+        # accepts Protocol 30 live evidence for 30 days, and once the
+        # committed records are older, unrelated pull requests fail
+        # tests/test_fixture_contribution_isolation.py until the evidence is
+        # re-captured (#689). This step puts every record's age in the job
+        # summary and raises a warning annotation from 7 days before that,
+        # so the refresh in protocol-30/README.md can be done in time.
+        continue-on-error: true
+        env:
+          RECORDS: protocol-30/evidence/live/testnet/records
+          WINDOW_DAYS: "30"
+          WARN_DAYS: "7"
+        run: |
+          failed=0
+          python3 tools/evidence/freshness.py "$RECORDS" > "$RUNNER_TEMP/freshness.txt" || failed=1
+          oldest=$(python3 -c 'import sys; sys.path.insert(0, "tools/evidence"); from pathlib import Path; from freshness import scan_freshness; records, _ = scan_freshness([Path(sys.argv[1])]); print(max((r.age_days for r in records), default=0))' "$RECORDS")
+          left=$((WINDOW_DAYS - oldest))
+          {
+            echo "## Protocol 30 live evidence freshness"
+            echo
+            echo "The oldest record in \`$RECORDS\` is $oldest day(s) old. \`tools/pack/pack.py\` accepts Protocol 30 live evidence for $WINDOW_DAYS days, so about $left day(s) are left to re-capture it (see \`protocol-30/README.md\`)."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/freshness.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$failed" -ne 0 ]; then
+            echo "::warning title=Protocol 30 live evidence::tools/evidence/freshness.py could not read every record in $RECORDS; see the job summary"
+          fi
+          if [ "$left" -le "$WARN_DAYS" ]; then
+            echo "::warning title=Protocol 30 live evidence::the oldest record is $oldest day(s) old and tools/pack/pack.py rejects it after $WINDOW_DAYS days; re-capture it as protocol-30/README.md describes"
+          fi
 
       - name: Generated registries are deterministic and match their packs
         # Both outputs stay under the runner's temporary directory. The
@@ -117,7 +155,8 @@ jobs:
   validate-matrix:
     # Cross-platform and multi-Python matrix (issue #330). Validates that
     # the fixture pack, tooling, and test suite remain fully compatible across
-    # Windows, macOS, and newer Python versions (3.12, 3.13).
+    # Windows, macOS, and newer Python versions (3.12, 3.13, 3.14; 3.14 since
+    # #710).
     #
     # While the primary `validate` job pins Python 3.11.16 on ubuntu-latest,
     # CPython 3.11.10+ is in source-only security-fix status; actions/python-versions
@@ -140,6 +179,8 @@ jobs:
             python-version: "3.12"
           - os: ubuntu-latest
             python-version: "3.13"
+          - os: ubuntu-latest
+            python-version: "3.14"
     defaults:
       run:
         shell: bash

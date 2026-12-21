@@ -4,6 +4,7 @@ Ensures tools/registry/generate.py and tools/release/manifest.py refuse
 output targets that would overwrite input fixtures, payloads, pack directories,
 or release archives, including through aliases (symlinks, hard links, .., normcase).
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -368,9 +369,7 @@ class TestParentTraversalOutputPaths(unittest.TestCase):
         # resolves to <root>/sibling, not to something that keeps the ``..``.
         (self.root / "a" / "b" / "c").mkdir(parents=True)
         path = self.root / "a" / "b" / "c" / ".." / ".." / ".." / "other.txt"
-        expected = os.path.normcase(
-            os.path.realpath(str(self.root / "other.txt"))
-        )
+        expected = os.path.normcase(os.path.realpath(str(self.root / "other.txt")))
         self.assertEqual(paths.canonical_path(path), expected)
         self.assertNotIn("..", paths.canonical_path(path))
 
@@ -406,9 +405,7 @@ class TestParentTraversalOutputPaths(unittest.TestCase):
         (self.root / "sub" / "deep").mkdir(parents=True)
         f = self.root / "sub" / "fixture.toml"
         f.write_text("content", encoding="utf-8")
-        traversal = (
-            self.root / "sub" / "deep" / ".." / ".." / "sub" / "fixture.toml"
-        )
+        traversal = self.root / "sub" / "deep" / ".." / ".." / "sub" / "fixture.toml"
         with self.assertRaises(ValueError) as caught:
             paths.check_target_safety(traversal, [(f, "a pack fixture")])
         self.assertIn("refusing to write", str(caught.exception))
@@ -418,9 +415,7 @@ class TestParentTraversalOutputPaths(unittest.TestCase):
         (self.root / "sub" / "a" / "b").mkdir(parents=True)
         protected = self.root / "important.toml"
         protected.write_text("important", encoding="utf-8")
-        traversal = (
-            self.root / "sub" / "a" / "b" / ".." / ".." / ".." / "important.toml"
-        )
+        traversal = self.root / "sub" / "a" / "b" / ".." / ".." / ".." / "important.toml"
         with self.assertRaises(ValueError):
             paths.check_target_safety(traversal, [(protected, "a release archive")])
 
@@ -442,9 +437,7 @@ class TestParentTraversalOutputPaths(unittest.TestCase):
         archive.parent.mkdir()
         archive.write_bytes(b"fake archive data")
         # Navigate from inside pack/ up two levels and into releases/.
-        traversal = (
-            self.root / "pack" / "rpc" / ".." / ".." / "releases" / "out.tar.gz"
-        )
+        traversal = self.root / "pack" / "rpc" / ".." / ".." / "releases" / "out.tar.gz"
         with self.assertRaises(ValueError) as caught:
             paths.check_target_safety(traversal, [(archive, "the release archive")])
         self.assertIn("refusing to write", str(caught.exception))

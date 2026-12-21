@@ -1,4 +1,5 @@
 """Focused test for Transaction operation vector length limits (issue #532)."""
+
 from __future__ import annotations
 
 import base64

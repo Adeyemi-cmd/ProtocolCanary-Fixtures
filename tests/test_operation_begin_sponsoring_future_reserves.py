@@ -6,6 +6,7 @@ Asserts:
 - Decoded Ed25519 AccountID sponsored_id.
 - Exact byte-for-byte roundtrip through independent Python TransactionEnvelope codec.
 """
+
 from __future__ import annotations
 
 import base64

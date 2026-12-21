@@ -9,6 +9,7 @@ requires a root README edit.
 
 Run with: python3 -m unittest tests.test_root_readme_registry_guidance
 """
+
 from __future__ import annotations
 
 import re

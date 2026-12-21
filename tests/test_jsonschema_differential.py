@@ -39,15 +39,18 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import itertools
 import json
 import random
 import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -69,11 +72,11 @@ MUTANTS_PER_INSTANCE = 220
 REVISION = "0123456789abcdef0123456789abcdef01234567"
 
 # The schemas the comparison runs on. Every keyword they use is implemented
-# by jsonschema_lite; the other schemas in schemas/ use keywords the lite
-# validator deliberately refuses (if/then/else in fixture-v1 and
-# verification-v1, format in verification-v1) and are out of scope.
+# by jsonschema_lite.
 IN_SCOPE_SCHEMAS = {
     "registry-v1": REPO_ROOT / "schemas" / "registry-v1.schema.json",
+    "fixture-v1": REPO_ROOT / "schemas" / "fixture-v1.schema.json",
+    "verification-v1": REPO_ROOT / "schemas" / "verification-v1.schema.json",
     "release-manifest-v1": REPO_ROOT / "schemas" / "release-manifest-v1.schema.json",
     "upstream-matrix": REPO_ROOT / "schemas" / "upstream-matrix.json",
     "simulation-resource-estimate": (
@@ -270,6 +273,34 @@ def governing_subschema(schema: dict, pointer: str) -> dict:
     return node if isinstance(node, dict) else {}
 
 
+def _branches(node: Any, root: dict) -> list[dict]:
+    """``node`` and every subschema that can apply to the same instance."""
+    if not isinstance(node, dict):
+        return []
+    found = [node]
+    reference = node.get("$ref")
+    if isinstance(reference, str) and reference.startswith("#/"):
+        target: Any = root
+        for part in reference[2:].split("/"):
+            target = target[part.replace("~1", "/").replace("~0", "~")]
+        found.extend(_branches(target, root))
+    for key in ("allOf", "anyOf"):
+        for sub in node.get(key, []):
+            found.extend(_branches(sub, root))
+    for key in ("then", "else"):
+        if key in node:
+            found.extend(_branches(node[key], root))
+    return found
+
+
+def governing_subschemas(schema: dict, pointer: str) -> list[dict]:
+    """Every subschema that may govern the instance node at ``pointer``."""
+    nodes = _branches(schema, schema)
+    for segment in _pointer_segments(pointer):
+        nodes = [branch for node in nodes for branch in _branches(_descend(node, segment), schema)]
+    return nodes
+
+
 def node_at(document: Any, pointer: str) -> Any:
     """The instance node at ``pointer``."""
     node = document
@@ -290,7 +321,7 @@ def node_at(document: Any, pointer: str) -> Any:
 # reference implementation. Every other keyword lite implements behaves the
 # same way in both, so a difference that cannot be traced to one of these is a
 # bug rather than a documented difference.
-DIVERGENT_KEYWORDS = frozenset({"type", "const", "enum", "uniqueItems"})
+DIVERGENT_KEYWORDS = frozenset({"type", "const", "enum", "uniqueItems", "format"})
 
 
 @dataclass(frozen=True)
@@ -356,7 +387,31 @@ def _explains_unique_items_boolean(node: Any, subschema: dict) -> bool:
     return any(flag == number for flag in booleans for number in numbers)
 
 
+def _explains_date_time_format(node: Any, subschema: dict) -> bool:
+    """The reference treats format as an annotation; jsonschema_lite asserts it."""
+    if subschema.get("format") != "date-time" or not isinstance(node, str):
+        return False
+    try:
+        datetime.fromisoformat(node.replace("z", "Z").replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    # fromisoformat also accepts forms RFC 3339 does not, such as no offset.
+    return "T" not in node.upper() or not re.search(r"(Z|[+-]\d\d:\d\d)$", node.upper())
+
+
 KNOWN_DIFFERENCES = (
+    KnownDifference(
+        identifier="date-time-format-is-asserted",
+        keywords=frozenset({"format"}),
+        lite_valid=False,
+        reference_valid=True,
+        why=(
+            "The reference treats 'format' as an annotation unless a format checker "
+            "is supplied. jsonschema_lite asserts 'date-time', so it is the stricter "
+            "of the two."
+        ),
+        explains=_explains_date_time_format,
+    ),
     KnownDifference(
         identifier="integer-is-a-number",
         keywords=frozenset({"type"}),
@@ -448,10 +503,11 @@ class Mismatch:
 
 def known_difference_for(mismatch: Mismatch) -> KnownDifference | None:
     """The reviewed difference that explains ``mismatch``, if there is one."""
-    subschema = governing_subschema(mismatch.schema, mismatch.pointer)
-    divergent = {key for key in DIVERGENT_KEYWORDS if key in subschema}
     node = mismatch.node
-    for known in KNOWN_DIFFERENCES:
+    for subschema, known in itertools.product(
+        governing_subschemas(mismatch.schema, mismatch.pointer), KNOWN_DIFFERENCES
+    ):
+        divergent = {key for key in DIVERGENT_KEYWORDS if key in subschema}
         if known.lite_valid != mismatch.lite.valid:
             continue
         if known.reference_valid != mismatch.reference.valid:
@@ -569,6 +625,22 @@ def repository_instances() -> list[Instance]:
                 "tools/release/manifest.py over the protocol-28 archive",
             )
         )
+
+    for name in (
+        "protocol-28/rpc/p28-rpc-network.toml",
+        "protocol-28/soroban/p28-soroban-native-asset-name.toml",
+        "protocol-28/xdr/boundaries/p28-xdr-scval-unknown-discriminant.toml",
+        "protocol-30/xdr/cap-0084/p30-xdr-cap0084-muxed-contract-address-roundtrip.toml",
+    ):
+        with (REPO_ROOT / name).open("rb") as handle:
+            instances.append(Instance("fixture-v1", tomllib.load(handle), name))
+
+    for name in (
+        "protocol-28/evidence/records/p28-rpc-network.json",
+        "protocol-30/evidence/live/testnet/records/p30-rpc-network.live-read-only.json",
+    ):
+        record = json.loads((REPO_ROOT / name).read_text(encoding="utf-8"))
+        instances.append(Instance("verification-v1", record, name))
 
     matrix = REPO_ROOT / "upstream-matrix.json"
     instances.append(
@@ -776,9 +848,7 @@ EDGE_CASES: tuple[EdgeCase, ...] = (
                     "surface": "xdr",
                     "category": "cap-0083",
                     "description": "a fixture",
-                    "payloads": [
-                        {"path": "xdr/a.bin", "sha256": "0" * 64, "extra": 1}
-                    ],
+                    "payloads": [{"path": "xdr/a.bin", "sha256": "0" * 64, "extra": 1}],
                 }
             ],
             "packDigest": "sha256:" + "0" * 64,
@@ -1008,9 +1078,7 @@ class InScopeSchemaTests(unittest.TestCase):
             with self.subTest(schema=name):
                 schema = json.loads(path.read_text(encoding="utf-8"))
                 used = schema_keywords(schema)
-                unsupported = used - set(LITE.SUPPORTED_KEYWORDS) - set(
-                    LITE.ANNOTATION_KEYWORDS
-                )
+                unsupported = used - set(LITE.SUPPORTED_KEYWORDS) - set(LITE.ANNOTATION_KEYWORDS)
                 self.assertEqual(
                     unsupported,
                     set(),
@@ -1025,9 +1093,7 @@ class InScopeSchemaTests(unittest.TestCase):
             with self.subTest(schema=path.name):
                 schema = json.loads(path.read_text(encoding="utf-8"))
                 used = schema_keywords(schema)
-                unsupported = used - set(LITE.SUPPORTED_KEYWORDS) - set(
-                    LITE.ANNOTATION_KEYWORDS
-                )
+                unsupported = used - set(LITE.SUPPORTED_KEYWORDS) - set(LITE.ANNOTATION_KEYWORDS)
                 if unsupported:
                     self.assertNotIn(
                         path.name,
@@ -1041,15 +1107,6 @@ class InScopeSchemaTests(unittest.TestCase):
                         f"{path.name} uses only supported keywords and must be added "
                         "to IN_SCOPE_SCHEMAS so the comparison covers it",
                     )
-
-    def test_out_of_scope_schemas_are_out_of_scope(self) -> None:
-        """The schemas the lite validator refuses stay refused, on purpose."""
-        for name in ("fixture-v1.schema.json", "verification-v1.schema.json"):
-            with self.subTest(schema=name):
-                path = REPO_ROOT / "schemas" / name
-                schema = json.loads(path.read_text(encoding="utf-8"))
-                with self.assertRaises(LITE.SchemaError):
-                    LITE.validate({}, schema)
 
 
 class RepositoryInstanceTests(DifferentialTestCase):
@@ -1091,9 +1148,7 @@ class RepositoryInstanceTests(DifferentialTestCase):
             schema = self.schemas[instance.schema_name]
             for origin, mutant in mutants(instance.document, SEED, MUTANTS_PER_INSTANCE):
                 compared += 1
-                for mismatch in compare(
-                    LITE, instance.schema_name, schema, mutant, origin
-                ):
+                for mismatch in compare(LITE, instance.schema_name, schema, mutant, origin):
                     if known_difference_for(mismatch) is None:
                         unexplained.append(mismatch)
                     else:
@@ -1191,6 +1246,8 @@ class KnownDifferenceTests(DifferentialTestCase):
 
 def _reproduce(known: KnownDifference) -> tuple[dict, Any, str]:
     """A tiny instance that shows ``known`` happening."""
+    if known.identifier == "date-time-format-is-asserted":
+        return {"type": "string", "format": "date-time"}, "2026-02-30T00:00:00Z", "/"
     if known.identifier == "integer-is-a-number":
         return {"type": "integer"}, 1.0, "/"
     if known.identifier == "const-is-compared-by-value":
@@ -1315,9 +1372,7 @@ class AdditionalPropertiesTests(unittest.TestCase):
 
     @staticmethod
     def schema() -> dict:
-        return json.loads(
-            IN_SCOPE_SCHEMAS["registry-v1"].read_text(encoding="utf-8")
-        )
+        return json.loads(IN_SCOPE_SCHEMAS["registry-v1"].read_text(encoding="utf-8"))
 
     @staticmethod
     def registry(fixture_extra: dict | None = None, payload_extra: dict | None = None) -> dict:
@@ -1381,9 +1436,7 @@ class AdditionalPropertiesDifferentialTests(DifferentialTestCase):
 
     def test_both_validators_reject_an_unexpected_fixture_property(self) -> None:
         schema = json.loads(IN_SCOPE_SCHEMAS["registry-v1"].read_text(encoding="utf-8"))
-        document = AdditionalPropertiesTests.registry(
-            {"unexpectedFixtureField": "unknown"}
-        )
+        document = AdditionalPropertiesTests.registry({"unexpectedFixtureField": "unknown"})
         lite_result = lite_verdict(LITE, document, schema)
         reference_result = reference_verdict(document, schema)
         self.assertFalse(lite_result.valid)

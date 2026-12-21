@@ -4,6 +4,7 @@ Each fixture is synthetic structural data. The valid fixtures must decode
 and re-encode byte-for-byte; the too-long text memo must be rejected at the
 declared 28-byte limit. None of these values is a submitted transaction.
 """
+
 from __future__ import annotations
 
 import base64
@@ -107,8 +108,12 @@ class MemoVariantEnvelopeTests(unittest.TestCase):
         # Envelope type (4) + source account (4 + 32) + fee (4) + sequence
         # number (8) + preconditions (4) + memo type (4) = 60.
         memo_length_offset = 60
-        self.assertEqual(valid[memo_length_offset : memo_length_offset + 4], (28).to_bytes(4, "big"))
-        self.assertEqual(invalid[memo_length_offset : memo_length_offset + 4], (29).to_bytes(4, "big"))
+        self.assertEqual(
+            valid[memo_length_offset : memo_length_offset + 4], (28).to_bytes(4, "big")
+        )
+        self.assertEqual(
+            invalid[memo_length_offset : memo_length_offset + 4], (29).to_bytes(4, "big")
+        )
 
         text_offset = memo_length_offset + 4
         self.assertEqual(valid[text_offset : text_offset + 28], b"ABCDEFGHIJKLMNOPQRSTUVWXYZ12")

@@ -36,6 +36,7 @@ fails the run.
 
 Requires Python 3.11+ and nothing outside the standard library.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -213,9 +214,7 @@ def compare_streams(reference: bytes, other: bytes) -> str:
         return "the tar streams are identical"
     detail = f"first difference at byte {offset}: {member_at_offset(reference, offset)}"
     if len(reference) != len(other):
-        detail += (
-            f"; lengths differ ({len(reference)} vs {len(other)} bytes)"
-        )
+        detail += f"; lengths differ ({len(reference)} vs {len(other)} bytes)"
     return detail
 
 
@@ -304,8 +303,7 @@ def run_compare(
                     f"{result['uncompressedSha256']} != {reference['uncompressedSha256']}"
                 )
         failures.append(
-            "the uncompressed tar-stream digest differs between cells: "
-            + "; ".join(details)
+            "the uncompressed tar-stream digest differs between cells: " + "; ".join(details)
         )
     elif results:
         report.append(
@@ -368,7 +366,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     build = subcommands.add_parser("build", help="build the archive and print both digests")
     build.add_argument("--pack", type=Path, default=Path("protocol-28"), help="pack directory")
-    build.add_argument("--version", default="0.0.0", help="release version used to name the archive")
+    build.add_argument(
+        "--version", default="0.0.0", help="release version used to name the archive"
+    )
     build.add_argument(
         "--output",
         type=Path,

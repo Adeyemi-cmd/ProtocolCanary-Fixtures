@@ -8,6 +8,7 @@ They are kept out of the protocol packs on purpose (see the header comment of
 any vector); these helpers run them through the same validator CI runs and
 build mutated copies of them, so a rule is proven by a fixture that breaks it.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -27,7 +28,9 @@ RPC_VECTORS = REPO_ROOT / "tests" / "fixtures" / "rpc"
 ERROR_VECTORS = REPO_ROOT / "tests" / "fixtures" / "rpc-errors" / "error-simulation-vectors.json"
 
 validate = support.load_tool("canary_validate_rpc_vectors", "tools/validate/validate.py")
-capture_live = support.load_tool("canary_capture_live_rpc_vectors", "tools/evidence/capture_live.py")
+capture_live = support.load_tool(
+    "canary_capture_live_rpc_vectors", "tools/evidence/capture_live.py"
+)
 
 
 def read_text(relative: str) -> str:

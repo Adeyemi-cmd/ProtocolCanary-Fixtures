@@ -6,6 +6,7 @@ gzip header metadata, and SHA-256 digest & checksum verification across builds.
 Stdlib only: the CI ``validate`` job runs ``unittest discover`` on a bare
 interpreter.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -215,9 +216,7 @@ class PackArchiveDeterminismTests(unittest.TestCase):
 
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
-            code = pack.main(
-                [str(pack_dir), "--version", "2.3.4", "--output-dir", str(dist_dir)]
-            )
+            code = pack.main([str(pack_dir), "--version", "2.3.4", "--output-dir", str(dist_dir)])
         self.assertEqual(code, 0)
 
         archive_path = dist_dir / "protocolcanary-fixtures-2.3.4.tar.gz"

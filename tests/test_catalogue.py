@@ -1,4 +1,5 @@
 """Tests for tools/catalogue/generate_html.py (F-005, issue #274)."""
+
 from __future__ import annotations
 
 import json
@@ -64,7 +65,9 @@ class TestCatalogueGenerator(unittest.TestCase):
         self.assertIn("## RPC Surface", md)
         self.assertIn("## XDR Surface", md)
         self.assertIn("## SOROBAN Surface", md)
-        self.assertIn("| `p28-rpc-sample` | ledger | Sample RPC fixture for tests | [rpc/sample.toml]", md)
+        self.assertIn(
+            "| `p28-rpc-sample` | ledger | Sample RPC fixture for tests | [rpc/sample.toml]", md
+        )
 
     def test_empty_registry_handling(self) -> None:
         """Negative test: empty registries generate appropriate placeholder text without crash."""
@@ -172,8 +175,7 @@ class TestCatalogueGenerator(unittest.TestCase):
         """All populated protocol packs have monotonic protocol numbers and non-empty metadata."""
         repo_root = Path(__file__).resolve().parents[1]
         packs = sorted(
-            p for p in repo_root.glob("protocol-*")
-            if p.is_dir() and any(p.rglob("*.toml"))
+            p for p in repo_root.glob("protocol-*") if p.is_dir() and any(p.rglob("*.toml"))
         )
         self.assertGreater(len(packs), 0)
 
@@ -191,7 +193,9 @@ class TestCatalogueGenerator(unittest.TestCase):
                 self.assertTrue(entry["id"].strip(), f"empty id in {pack.name}")
                 self.assertTrue(entry["surface"].strip(), f"empty surface in {entry['id']}")
                 self.assertTrue(entry["category"].strip(), f"empty category in {entry['id']}")
-                self.assertTrue(entry["description"].strip(), f"empty description in {entry['id']}")
+                self.assertTrue(
+                    entry["description"].strip(), f"empty description in {entry['id']}"
+                )
                 self.assertTrue(entry["path"].strip(), f"empty path in {entry['id']}")
 
             html = generate_html.generate_catalogue_html(registry)

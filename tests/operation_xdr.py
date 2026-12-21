@@ -457,7 +457,9 @@ def _encode_signer_key(writer: Any, signer_key: SignerKey) -> None:
     writer.write_fixed_opaque(signer_key.key)
     if signer_key.key_type == SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD:
         if signer_key.payload is None:
-            raise OperationCodecError("payload required for SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD")
+            raise OperationCodecError(
+                "payload required for SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD"
+            )
         if len(signer_key.payload) > MAX_SIGNED_PAYLOAD_LENGTH:
             raise OperationCodecError(
                 f"signed payload length {len(signer_key.payload)} exceeds maximum "
@@ -467,9 +469,7 @@ def _encode_signer_key(writer: Any, signer_key: SignerKey) -> None:
 
 
 def _decode_set_options(reader: Any, decode_account_id: Callable[[Any], Any]) -> SetOptionsOp:
-    inflation_dest = (
-        decode_account_id(reader) if _read_optional(reader, "inflationDest") else None
-    )
+    inflation_dest = decode_account_id(reader) if _read_optional(reader, "inflationDest") else None
     clear_flags = reader.read_uint32() if _read_optional(reader, "clearFlags") else None
     set_flags = reader.read_uint32() if _read_optional(reader, "setFlags") else None
     master_weight = reader.read_uint32() if _read_optional(reader, "masterWeight") else None
@@ -477,7 +477,9 @@ def _decode_set_options(reader: Any, decode_account_id: Callable[[Any], Any]) ->
     med_threshold = reader.read_uint32() if _read_optional(reader, "medThreshold") else None
     high_threshold = reader.read_uint32() if _read_optional(reader, "highThreshold") else None
     home_domain = (
-        reader.read_string(MAX_HOME_DOMAIN_LENGTH) if _read_optional(reader, "homeDomain") else None
+        reader.read_string(MAX_HOME_DOMAIN_LENGTH)
+        if _read_optional(reader, "homeDomain")
+        else None
     )
     signer = None
     if _read_optional(reader, "signer"):
@@ -575,7 +577,9 @@ def _encode_change_trust_asset(
         if line.pool is None:
             raise OperationCodecError("pool required for ASSET_TYPE_POOL_SHARE")
         if not _INT32_MIN <= line.pool.fee <= _INT32_MAX:
-            raise OperationCodecError("LiquidityPoolConstantProductParameters.fee is outside int32")
+            raise OperationCodecError(
+                "LiquidityPoolConstantProductParameters.fee is outside int32"
+            )
         writer.write_int32(line.asset_type)
         writer.write_int32(LIQUIDITY_POOL_CONSTANT_PRODUCT)
         encode_asset(writer, line.pool.asset_a)
@@ -891,7 +895,9 @@ def encode_operation_body(
             if encode_trustline_asset is None or encode_sc_address is None:
                 raise OperationCodecError("LedgerKey codecs are required for REVOKE_SPONSORSHIP")
             if value.ledger_key is None:
-                raise OperationCodecError("ledger_key required for REVOKE_SPONSORSHIP_LEDGER_ENTRY")
+                raise OperationCodecError(
+                    "ledger_key required for REVOKE_SPONSORSHIP_LEDGER_ENTRY"
+                )
             writer.write_int32(value.revoke_type)
             try:
                 ledger_key_xdr.encode_ledger_key(
@@ -905,12 +911,16 @@ def encode_operation_body(
                 raise OperationCodecError(str(exc)) from None
         elif value.revoke_type == REVOKE_SPONSORSHIP_SIGNER:
             if value.account_id is None or value.signer_key is None:
-                raise OperationCodecError("account_id and signer_key required for REVOKE_SPONSORSHIP_SIGNER")
+                raise OperationCodecError(
+                    "account_id and signer_key required for REVOKE_SPONSORSHIP_SIGNER"
+                )
             writer.write_int32(value.revoke_type)
             encode_account_id(writer, value.account_id)
             _encode_signer_key(writer, value.signer_key)
         else:
-            raise OperationCodecError(f"unknown RevokeSponsorshipType discriminant: {value.revoke_type}")
+            raise OperationCodecError(
+                f"unknown RevokeSponsorshipType discriminant: {value.revoke_type}"
+            )
         return
     if operation_type == OPERATION_TYPE_LIQUIDITY_POOL_DEPOSIT:
         value = _require_payload(operation_type, payload, LiquidityPoolDepositOp)

@@ -9,6 +9,7 @@ Everything here is structural and offline. Claimable-balance, liquidity-pool,
 internal ledger-key and executable-tag values are not claimed to be accepted by
 the Soroban host.
 """
+
 from __future__ import annotations
 
 import base64
@@ -180,11 +181,7 @@ class ScValV28SchemaFixtureTests(unittest.TestCase):
             scval_xdr.decode(raw),
             ("ledger-key-nonce", {"nonce": -1}),
         )
-        old_address_prefixed = bytes.fromhex(
-            "00000015"
-            "00000001" + "55" * 32
-            + "000000000000002a"
-        )
+        old_address_prefixed = bytes.fromhex("0000001500000001" + "55" * 32 + "000000000000002a")
         with self.assertRaises(scval_xdr.XdrDecodeError):
             scval_xdr.decode(old_address_prefixed)
 

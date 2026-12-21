@@ -6,6 +6,7 @@ that module implements can appear in a ``CONTRACT_DATA`` ledger entry. The
 payloads were produced and round-tripped by the official ``stellar-xdr`` 28.0.1
 crate; the symbol and u32 fixtures that existed before must be unchanged.
 """
+
 from __future__ import annotations
 
 import base64
@@ -36,8 +37,22 @@ ROUNDTRIP = (
 )
 # slug, derived-from slug, byte offset, new word, old word, text the error must carry
 NEGATIVE = (
-    ("key-unknown-discriminant", "address-key-i128-value", 48, 99, 18, "unsupported ScVal discriminant 99"),
-    ("value-unknown-discriminant", "bytes-key-bool-value", 68, 23, 0, "unsupported ScVal discriminant 23"),
+    (
+        "key-unknown-discriminant",
+        "address-key-i128-value",
+        48,
+        99,
+        18,
+        "unsupported ScVal discriminant 99",
+    ),
+    (
+        "value-unknown-discriminant",
+        "bytes-key-bool-value",
+        68,
+        23,
+        0,
+        "unsupported ScVal discriminant 23",
+    ),
     ("key-symbol-length-33", "vec-key-map-value", 72, 33, 1, "exceeds the limit of 32"),
 )
 
@@ -63,7 +78,9 @@ class ContractDataGeneralScValTests(unittest.TestCase):
                 self.assertEqual(data["protocol"], 28)
                 self.assertEqual(data["surface"], "xdr")
                 self.assertEqual(data["type"], "LedgerEntry")
-                self.assertEqual(data["kind"], "roundtrip" if slug in ROUNDTRIP else "decode-failure")
+                self.assertEqual(
+                    data["kind"], "roundtrip" if slug in ROUNDTRIP else "decode-failure"
+                )
                 self.assertIn("/Stellar-ledger-entries.x", data["source_reference"])
                 self.assertIn("`stellar-xdr 28.0.1`", text)
                 self.assertIn("synthetic", text)
@@ -128,7 +145,9 @@ class ContractDataGeneralScValTests(unittest.TestCase):
                 continue
             entry = xdr_codec.decode_ledger_entry(raw).contract_data
             self.assertEqual((entry.key, entry.val), (("symbol", "counter"), ("u32", 42)))
-            self.assertEqual(xdr_codec.encode_ledger_entry(xdr_codec.decode_ledger_entry(raw)), raw)
+            self.assertEqual(
+                xdr_codec.encode_ledger_entry(xdr_codec.decode_ledger_entry(raw)), raw
+            )
 
     def test_negative_fixtures_differ_from_their_base_in_exactly_one_word(self) -> None:
         for slug, base, offset, value, old, _ in NEGATIVE:
@@ -196,7 +215,9 @@ class ContractDataGeneralScValTests(unittest.TestCase):
                 record = json.loads((RECORDS / f"{PREFIX}{slug}.json").read_text(encoding="utf-8"))
                 self.assertEqual(record["fixtureId"], PREFIX + slug)
                 self.assertEqual(record["method"], "structural")
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest()
+                )
 
 
 if __name__ == "__main__":

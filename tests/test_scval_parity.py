@@ -20,6 +20,7 @@ added in F-096 (``SCV_ERROR``, ``SCV_CONTRACT_INSTANCE``,
 
 Offline and deterministic: no network, no subprocess, no live ledger state.
 """
+
 from __future__ import annotations
 
 import base64
@@ -194,9 +195,7 @@ class ScValParityTests(unittest.TestCase):
         for v in self.vectors:
             with self.subTest(vector=v["name"]):
                 text = base64.b64encode(vector_bytes(v)).decode("ascii")
-                self.assertEqual(
-                    scval_xdr.to_json(scval_xdr.decode_base64(text)), v["scval"]
-                )
+                self.assertEqual(scval_xdr.to_json(scval_xdr.decode_base64(text)), v["scval"])
                 scval = scval_xdr.from_json(v["scval"])
                 self.assertEqual(scval_xdr.encode_base64(scval), text)
 
@@ -262,9 +261,7 @@ class LargeIntegerParityTests(unittest.TestCase):
             for value in bounds:
                 with self.subTest(kind=kind, value=value):
                     encoded = scval_xdr.encode((kind, value))
-                    self.assertEqual(
-                        len(encoded), 4 + self.PAYLOAD_BYTES[kind]
-                    )
+                    self.assertEqual(len(encoded), 4 + self.PAYLOAD_BYTES[kind])
                     self.assertEqual(
                         int.from_bytes(encoded[:4], "big"),
                         scval_xdr.KIND_TO_CODE[kind],
@@ -272,9 +269,7 @@ class LargeIntegerParityTests(unittest.TestCase):
                     decoded = scval_xdr.decode(encoded)
                     self.assertEqual(decoded, (kind, value))
                     self.assertEqual(str(decoded[1]), str(value))
-                    self.assertEqual(
-                        scval_xdr.encode(scval_xdr.decode(encoded)), encoded
-                    )
+                    self.assertEqual(scval_xdr.encode(scval_xdr.decode(encoded)), encoded)
 
     def test_values_survive_json_without_precision_loss(self) -> None:
         for kind, bounds in self.BOUNDS.items():
@@ -285,9 +280,7 @@ class LargeIntegerParityTests(unittest.TestCase):
                     self.assertEqual(document, {"type": kind, "value": value})
                     reparsed = json.loads(json.dumps(document))
                     self.assertEqual(reparsed["value"], value)
-                    self.assertEqual(
-                        scval_xdr.from_json(reparsed), scval
-                    )
+                    self.assertEqual(scval_xdr.from_json(reparsed), scval)
 
     def test_a_vec_of_large_integers_preserves_every_element(self) -> None:
         # The vector (array) encoding is where a codec that stored each
@@ -304,10 +297,7 @@ class LargeIntegerParityTests(unittest.TestCase):
         # own ScVal discriminant and integer payload.
         self.assertEqual(
             len(encoded),
-            12
-            + sum(
-                4 + self.PAYLOAD_BYTES[item["type"]] for item in items
-            ),
+            12 + sum(4 + self.PAYLOAD_BYTES[item["type"]] for item in items),
         )
         decoded = scval_xdr.decode(encoded)
         self.assertEqual(
@@ -375,9 +365,7 @@ class ScValNegativeTests(unittest.TestCase):
                     corrupted[index] ^= 1 << bit
                     with self.subTest(vector=v["name"], byte=index, bit=bit):
                         try:
-                            decoded = scval_xdr.to_json(
-                                scval_xdr.decode(bytes(corrupted))
-                            )
+                            decoded = scval_xdr.to_json(scval_xdr.decode(bytes(corrupted)))
                         except XdrDecodeError:
                             continue
                         if (index, bit) in invisible:
@@ -453,7 +441,12 @@ class ScValNegativeTests(unittest.TestCase):
     def test_invalid_utf8_in_string_and_symbol_is_rejected(self) -> None:
         for kind_code in (scval_xdr.SCV_STRING, scval_xdr.SCV_SYMBOL):
             with self.subTest(discriminant=kind_code):
-                payload = kind_code.to_bytes(4, "big") + (2).to_bytes(4, "big") + b"\xff\xfe" + b"\x00\x00"
+                payload = (
+                    kind_code.to_bytes(4, "big")
+                    + (2).to_bytes(4, "big")
+                    + b"\xff\xfe"
+                    + b"\x00\x00"
+                )
                 with self.assertRaises(XdrDecodeError):
                     scval_xdr.decode(payload)
 
@@ -476,9 +469,7 @@ class ScValNegativeTests(unittest.TestCase):
 
         # Re-encoding canonicalizes, which is why a non-canonical payload does
         # not round-trip byte-for-byte and why every parity vector is canonical.
-        self.assertEqual(
-            scval_xdr.encode(("bool", False)), (0).to_bytes(4, "big") * 2
-        )
+        self.assertEqual(scval_xdr.encode(("bool", False)), (0).to_bytes(4, "big") * 2)
 
     def test_optional_present_flag_other_than_zero_or_one_is_rejected(self) -> None:
         # `SCVec *vec` and `SCMap *map` decode through
@@ -489,9 +480,7 @@ class ScValNegativeTests(unittest.TestCase):
             for flag in (2, 3, 0x100, 0xFFFFFFFF):
                 with self.subTest(kind=kind, flag=flag):
                     raw = (
-                        code.to_bytes(4, "big")
-                        + flag.to_bytes(4, "big")
-                        + (0).to_bytes(4, "big")
+                        code.to_bytes(4, "big") + flag.to_bytes(4, "big") + (0).to_bytes(4, "big")
                     )
                     with self.assertRaises(XdrDecodeError):
                         scval_xdr.decode(raw)
@@ -509,9 +498,7 @@ class ScValNegativeTests(unittest.TestCase):
             ),
         )
 
-        present_empty = scval_xdr.decode(
-            prefix + (1).to_bytes(4, "big") + (0).to_bytes(4, "big")
-        )
+        present_empty = scval_xdr.decode(prefix + (1).to_bytes(4, "big") + (0).to_bytes(4, "big"))
         self.assertEqual(
             present_empty,
             (
@@ -534,9 +521,7 @@ class ScValNegativeTests(unittest.TestCase):
         for value in (minimum, maximum):
             with self.subTest(value=value):
                 raw = scval_xdr.encode(("ledger-key-nonce", {"nonce": value}))
-                self.assertEqual(
-                    scval_xdr.decode(raw), ("ledger-key-nonce", {"nonce": value})
-                )
+                self.assertEqual(scval_xdr.decode(raw), ("ledger-key-nonce", {"nonce": value}))
 
         for value in (minimum - 1, maximum + 1):
             with self.subTest(value=value):
@@ -768,7 +753,6 @@ class CollectionCountGuardTests(unittest.TestCase):
         message = str(caught.exception)
         self.assertIn("SCContractInstance.storage length prefix 4294967295", message)
         self.assertIn("remaining", message)
-
 
 
 if __name__ == "__main__":

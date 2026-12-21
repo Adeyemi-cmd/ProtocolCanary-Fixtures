@@ -1,4 +1,5 @@
 """Focused test for INFLATION and END_SPONSORING_FUTURE_RESERVES void operation arms (issue #543)."""
+
 from __future__ import annotations
 
 import base64
@@ -13,19 +14,9 @@ if str(REPO_ROOT) not in sys.path:
 
 from tests import operation_xdr, xdr_codec
 
-FIXTURE_PATH = (
-    REPO_ROOT
-    / "protocol-28"
-    / "xdr"
-    / "campaign"
-    / "p28-xdr-operation-void-arms.toml"
-)
+FIXTURE_PATH = REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-operation-void-arms.toml"
 RECORD_PATH = (
-    REPO_ROOT
-    / "protocol-28"
-    / "evidence"
-    / "records"
-    / "p28-xdr-operation-void-arms.json"
+    REPO_ROOT / "protocol-28" / "evidence" / "records" / "p28-xdr-operation-void-arms.json"
 )
 
 
@@ -61,9 +52,7 @@ class OperationVoidArmsTests(unittest.TestCase):
         # Operation 1: INFLATION (OperationType 9, void payload)
         op1 = v1.tx.operations[0]
         self.assertIsNone(op1.source_account)
-        self.assertEqual(
-            op1.body.op_type, operation_xdr.OPERATION_TYPE_INFLATION
-        )
+        self.assertEqual(op1.body.op_type, operation_xdr.OPERATION_TYPE_INFLATION)
         self.assertEqual(op1.body.op_type, 9)
         self.assertIsInstance(op1.body.operation, operation_xdr.InflationOp)
         self.assertEqual(vars(op1.body.operation), {})
@@ -76,9 +65,7 @@ class OperationVoidArmsTests(unittest.TestCase):
             operation_xdr.OPERATION_TYPE_END_SPONSORING_FUTURE_RESERVES,
         )
         self.assertEqual(op2.body.op_type, 17)
-        self.assertIsInstance(
-            op2.body.operation, operation_xdr.EndSponsoringFutureReservesOp
-        )
+        self.assertIsInstance(op2.body.operation, operation_xdr.EndSponsoringFutureReservesOp)
         self.assertEqual(vars(op2.body.operation), {})
 
         # Byte-identical re-encoding with both encoders

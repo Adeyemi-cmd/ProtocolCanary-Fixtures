@@ -2,6 +2,7 @@
 
 Run with: python3 -m unittest tests/test_registry_diff_edges.py
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -99,9 +100,7 @@ class RegistryDiffEdgeTests(unittest.TestCase):
         self.assertIn("moved (0):", out_text)
         self.assertIn("unchanged (2)", out_text)
 
-        code_json, out_json, _ = self._run_cli(
-            str(old_path), str(new_path), "--format", "json"
-        )
+        code_json, out_json, _ = self._run_cli(str(old_path), str(new_path), "--format", "json")
         self.assertEqual(code_json, 0)
         parsed = json.loads(out_json)
         self.assertEqual(parsed["added"], [])
@@ -110,9 +109,7 @@ class RegistryDiffEdgeTests(unittest.TestCase):
         self.assertEqual(parsed["moved"], [])
         self.assertEqual(parsed["unchanged"], 2)
 
-        code_md, out_md, _ = self._run_cli(
-            str(old_path), str(new_path), "--format", "markdown"
-        )
+        code_md, out_md, _ = self._run_cli(str(old_path), str(new_path), "--format", "markdown")
         self.assertEqual(code_md, 0)
         self.assertEqual(out_md, "No fixture changed between the two registries.\n")
 
@@ -138,9 +135,7 @@ class RegistryDiffEdgeTests(unittest.TestCase):
         old_path = _write_json(self.tmp / "old.json", old_doc)
         new_path = _write_json(self.tmp / "new.json", new_doc)
 
-        code, out_json, err = self._run_cli(
-            str(old_path), str(new_path), "--format", "json"
-        )
+        code, out_json, err = self._run_cli(str(old_path), str(new_path), "--format", "json")
         self.assertEqual(code, 0)
         self.assertEqual(err, "")
         report = json.loads(out_json)
@@ -165,9 +160,7 @@ class RegistryDiffEdgeTests(unittest.TestCase):
         self.assertIn("moved (1):", out_text)
         self.assertIn("unchanged (1)", out_text)
 
-        code_md, out_md, _ = self._run_cli(
-            str(old_path), str(new_path), "--format", "markdown"
-        )
+        code_md, out_md, _ = self._run_cli(str(old_path), str(new_path), "--format", "markdown")
         self.assertEqual(code_md, 0)
         self.assertIn("### Added", out_md)
         self.assertIn("### Removed", out_md)
@@ -184,9 +177,7 @@ class RegistryDiffEdgeTests(unittest.TestCase):
             _registry([_fixture("p29-a", "xdr/a.toml", SHA_A)], protocol=29),
         )
 
-        code_refused, out_refused, err_refused = self._run_cli(
-            str(old_path), str(new_path)
-        )
+        code_refused, out_refused, err_refused = self._run_cli(str(old_path), str(new_path))
         self.assertEqual(code_refused, 2)
         self.assertEqual(out_refused, "")
         self.assertIn("protocol 28", err_refused)
@@ -213,9 +204,7 @@ class RegistryDiffEdgeTests(unittest.TestCase):
         )
 
         # Missing file
-        code, out, err = self._run_cli(
-            str(valid_path), str(self.tmp / "does-not-exist.json")
-        )
+        code, out, err = self._run_cli(str(valid_path), str(self.tmp / "does-not-exist.json"))
         self.assertEqual(code, 2)
         self.assertEqual(out, "")
         self.assertIn("no such file", err)
@@ -300,8 +289,12 @@ class RegistryDiffEdgeTests(unittest.TestCase):
         import io
         from unittest import mock
 
-        old_path = _write_json(self.tmp / "old_lf.json", _registry([_fixture("a", "xdr/a.toml", SHA_A)]))
-        new_path = _write_json(self.tmp / "new_lf.json", _registry([_fixture("a", "xdr/a.toml", SHA_B)]))
+        old_path = _write_json(
+            self.tmp / "old_lf.json", _registry([_fixture("a", "xdr/a.toml", SHA_A)])
+        )
+        new_path = _write_json(
+            self.tmp / "new_lf.json", _registry([_fixture("a", "xdr/a.toml", SHA_B)])
+        )
         buf = io.BytesIO()
         fake_stdout = type("FakeStdout", (), {"buffer": buf})()
         with mock.patch.object(sys, "stdout", fake_stdout):

@@ -6,6 +6,7 @@ with plain predicates instead of importing a validator.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import copy
@@ -21,9 +22,9 @@ _SHA = re.compile(r"^[0-9a-f]{64}$")
 _DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SURFACES = ("xdr", "rpc", "soroban")
 _SOURCE_REF = re.compile(r"^(CAP-[0-9]{4}|https://[^\s/?#@]+/[^\s]+)$")
-_CAPABILITIES = json.loads(
-    (REPO_ROOT / "tests" / "fixtures" / "capabilities.json").read_text()
-)["required_capabilities"]
+_CAPABILITIES = json.loads((REPO_ROOT / "tests" / "fixtures" / "capabilities.json").read_text())[
+    "required_capabilities"
+]
 _CAPABILITY_SET = frozenset(_CAPABILITIES)
 _TOP_FIELDS = set(SCHEMA["properties"])
 _ENTRY_FIELDS = set(SCHEMA["properties"]["fixtures"]["items"]["properties"])
@@ -73,9 +74,7 @@ def check_manifest(record: dict) -> None:
         if "requiredCapabilities" in entry:
             assert isinstance(entry["requiredCapabilities"], list)
             for capability in entry["requiredCapabilities"]:
-                assert capability in _CAPABILITY_SET, (
-                    f"unknown capability: {capability!r}"
-                )
+                assert capability in _CAPABILITY_SET, f"unknown capability: {capability!r}"
     assert _DIGEST.match(record.get("packDigest", "")), "packDigest must be sha256:<64hex>"
 
 

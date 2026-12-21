@@ -1,4 +1,5 @@
 """Focused offline checks for AccountEntry signer arms and capacity (issue #525)."""
+
 from __future__ import annotations
 
 import base64
@@ -114,16 +115,17 @@ class AccountSignerTests(unittest.TestCase):
         self.assertEqual(data["kind"], "decode-failure")
         self.assertIn("byte offset 92", text)
         self.assertEqual(
-            struct.unpack(">I", raw[SIGNER_COUNT_OFFSET:SIGNER_COUNT_OFFSET + 4])[0], 21
+            struct.unpack(">I", raw[SIGNER_COUNT_OFFSET : SIGNER_COUNT_OFFSET + 4])[0], 21
         )
 
         _, _, maximum_raw = load(MAXIMUM_ID)
         self.assertEqual(
-            struct.unpack(">I", maximum_raw[SIGNER_COUNT_OFFSET:SIGNER_COUNT_OFFSET + 4])[0], 20
+            struct.unpack(">I", maximum_raw[SIGNER_COUNT_OFFSET : SIGNER_COUNT_OFFSET + 4])[0], 20
         )
         self.assertEqual(
-            maximum_raw[:SIGNER_COUNT_OFFSET] + (21).to_bytes(4, "big")
-            + maximum_raw[SIGNER_COUNT_OFFSET + 4:],
+            maximum_raw[:SIGNER_COUNT_OFFSET]
+            + (21).to_bytes(4, "big")
+            + maximum_raw[SIGNER_COUNT_OFFSET + 4 :],
             raw,
         )
 
@@ -131,8 +133,11 @@ class AccountSignerTests(unittest.TestCase):
             xdr_codec.decode_ledger_entry,
             lambda value: xdr_codec.decode_xdr("LedgerEntry", value),
         ):
-            with self.subTest(decoder=decoder), self.assertRaisesRegex(
-                xdr_codec.XdrCodecError, "signers length prefix 21 exceeds maximum 20"
+            with (
+                self.subTest(decoder=decoder),
+                self.assertRaisesRegex(
+                    xdr_codec.XdrCodecError, "signers length prefix 21 exceeds maximum 20"
+                ),
             ):
                 decoder(raw)
 

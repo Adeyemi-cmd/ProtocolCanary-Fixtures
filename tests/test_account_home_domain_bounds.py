@@ -1,4 +1,5 @@
 """Focused offline checks for AccountEntry homeDomain length bounds (issue #524)."""
+
 from __future__ import annotations
 
 import base64
@@ -96,15 +97,18 @@ class AccountHomeDomainBoundsTests(unittest.TestCase):
         data, text, raw = load(OVER_LIMIT_ID)
         self.assertEqual(data["kind"], "decode-failure")
         self.assertIn("byte offset 72", text)
-        self.assertEqual(struct.unpack(">I", raw[HOME_LENGTH_OFFSET:HOME_LENGTH_OFFSET + 4])[0], 33)
+        self.assertEqual(
+            struct.unpack(">I", raw[HOME_LENGTH_OFFSET : HOME_LENGTH_OFFSET + 4])[0], 33
+        )
 
         _, _, maximum_raw = load(MAXIMUM_ID)
         self.assertEqual(
-            struct.unpack(">I", maximum_raw[HOME_LENGTH_OFFSET:HOME_LENGTH_OFFSET + 4])[0], 32
+            struct.unpack(">I", maximum_raw[HOME_LENGTH_OFFSET : HOME_LENGTH_OFFSET + 4])[0], 32
         )
         self.assertEqual(
-            maximum_raw[:HOME_LENGTH_OFFSET] + (33).to_bytes(4, "big")
-            + maximum_raw[HOME_LENGTH_OFFSET + 4:],
+            maximum_raw[:HOME_LENGTH_OFFSET]
+            + (33).to_bytes(4, "big")
+            + maximum_raw[HOME_LENGTH_OFFSET + 4 :],
             raw,
         )
 
@@ -112,8 +116,11 @@ class AccountHomeDomainBoundsTests(unittest.TestCase):
             xdr_codec.decode_ledger_entry,
             lambda value: xdr_codec.decode_xdr("LedgerEntry", value),
         ):
-            with self.subTest(decoder=decoder), self.assertRaisesRegex(
-                xdr_codec.XdrCodecError, "length prefix 33 exceeds maximum allowed 32"
+            with (
+                self.subTest(decoder=decoder),
+                self.assertRaisesRegex(
+                    xdr_codec.XdrCodecError, "length prefix 33 exceeds maximum allowed 32"
+                ),
             ):
                 decoder(raw)
 

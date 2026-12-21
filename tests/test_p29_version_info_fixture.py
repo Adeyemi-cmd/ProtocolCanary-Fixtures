@@ -1,4 +1,5 @@
 """Protocol 29 getVersionInfo identity fixture semantics."""
+
 from __future__ import annotations
 
 import json
@@ -16,7 +17,13 @@ FIXTURE = REPO_ROOT / "protocol-29" / "rpc" / "p29-rpc-version-info-protocol-29.
 class Protocol29VersionInfoFixtureTests(unittest.TestCase):
     def test_fixture_validates_as_a_protocol_29_identity_assertion(self) -> None:
         run = subprocess.run(
-            [sys.executable, str(REPO_ROOT / "tools" / "validate" / "validate.py"), "protocol-29", "--format", "json"],
+            [
+                sys.executable,
+                str(REPO_ROOT / "tools" / "validate" / "validate.py"),
+                "protocol-29",
+                "--format",
+                "json",
+            ],
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
@@ -60,20 +67,17 @@ class Protocol29VersionInfoFixtureTests(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn("unexpected_field", run.stderr)
 
-
     def test_commit_hash_in_testnet_capture_is_valid_40_hex(self) -> None:
         capture = json.loads(
-            (REPO_ROOT / "protocol-29" / "evidence" / "testnet" / "get-version-info.json").read_text(
-                encoding="utf-8"
-            )
+            (
+                REPO_ROOT / "protocol-29" / "evidence" / "testnet" / "get-version-info.json"
+            ).read_text(encoding="utf-8")
         )
         sha = capture["response"]["result"]["commitHash"]
         self.assertRegex(sha, r"^[0-9a-f]{40}$")
 
     def test_readme_documents_fixture_placeholders_and_historical_status(self) -> None:
-        readme = (REPO_ROOT / "protocol-29" / "README.md").read_text(
-            encoding="utf-8"
-        )
+        readme = (REPO_ROOT / "protocol-29" / "README.md").read_text(encoding="utf-8")
         for expected in (
             "p29-rpc-version-info-protocol-29",
             "xdr/",

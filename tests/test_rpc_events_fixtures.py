@@ -13,6 +13,7 @@ past the bounds is an invalid fixture.
 The recorded answer is a trimmed capture from
 https://soroban-testnet.stellar.org on 2026-10-23 (UTC).
 """
+
 from __future__ import annotations
 
 import base64
@@ -77,8 +78,12 @@ def event_problems(event: object) -> list[str]:
         return ["the event is not an object"]
     problems = [f"missing field {name!r}" for name in EVENT_FIELDS if name not in event]
     for name, expected in EVENT_FIELDS.items():
-        if name in event and (isinstance(event[name], bool) or not isinstance(event[name], expected)):
-            problems.append(f"field {name!r} is {type(event[name]).__name__}, expected {expected.__name__}")
+        if name in event and (
+            isinstance(event[name], bool) or not isinstance(event[name], expected)
+        ):
+            problems.append(
+                f"field {name!r} is {type(event[name]).__name__}, expected {expected.__name__}"
+            )
     if event.get("type") not in EVENT_TYPES:
         problems.append(f"type {event.get('type')!r} is not one of {sorted(EVENT_TYPES)}")
     topic = event.get("topic")
@@ -146,12 +151,18 @@ class EventVectorTests(unittest.TestCase):
     def test_the_contract_id_is_a_well_formed_contract_strkey(self) -> None:
         contract_ids = self.filters[0]["contractIds"]
         self.assertEqual(contract_ids, [CONTRACT_ID])
-        self.assertTrue(strkey_is_valid(CONTRACT_ID, 2 << 3), "a contract strkey has version byte 0x10")
-        self.assertFalse(strkey_is_valid(CONTRACT_ID[:-1] + ("A" if CONTRACT_ID[-1] != "A" else "B"), 2 << 3))
+        self.assertTrue(
+            strkey_is_valid(CONTRACT_ID, 2 << 3), "a contract strkey has version byte 0x10"
+        )
+        self.assertFalse(
+            strkey_is_valid(CONTRACT_ID[:-1] + ("A" if CONTRACT_ID[-1] != "A" else "B"), 2 << 3)
+        )
 
     def test_every_exact_segment_is_the_scval_the_header_names(self) -> None:
         first, second = self.filters
-        self.assertEqual(scval_xdr.decode_base64(first["topics"][0][0]), ("symbol", "new_block_event"))
+        self.assertEqual(
+            scval_xdr.decode_base64(first["topics"][0][0]), ("symbol", "new_block_event")
+        )
         self.assertEqual(scval_xdr.decode_base64(second["topics"][0][0]), ("symbol", "transfer"))
 
     def test_the_other_segments_are_wildcards(self) -> None:
@@ -167,7 +178,9 @@ class EventVectorTests(unittest.TestCase):
                     with self.subTest(segment=segment):
                         kind, value = scval_xdr.decode_base64(segment)
                         # Canonical: re-encoding gives the same base64 back.
-                        self.assertEqual(base64.b64encode(scval_xdr.encode((kind, value))).decode(), segment)
+                        self.assertEqual(
+                            base64.b64encode(scval_xdr.encode((kind, value))).decode(), segment
+                        )
 
     def test_the_assertions_hold_for_the_recorded_live_answer(self) -> None:
         self.assertEqual(evaluate(self.data["assert"], LIVE_ANSWER), [])
@@ -207,8 +220,10 @@ class FilterBoundTests(unittest.TestCase):
         base = support.read_text(VECTOR)
         marker = "[[request.filters]]"
         head = base[: base.index(marker)]
-        tail = base[base.index("[[assert]]"):]
-        tables = "".join(f'{marker}\ntype = "contract"\ntopics = [["*"]]\n\n' for _ in range(count))
+        tail = base[base.index("[[assert]]") :]
+        tables = "".join(
+            f'{marker}\ntype = "contract"\ntopics = [["*"]]\n\n' for _ in range(count)
+        )
         return support.run_validation({"a.toml": head + tables + tail})
 
     def test_two_filters_are_accepted(self) -> None:
@@ -223,14 +238,21 @@ class FilterBoundTests(unittest.TestCase):
                 report = self.with_filters(count)
                 self.assertFalse(report.ok)
                 self.assertTrue(
-                    any(f"has {count} filters; the engine allows at most 2" in e for e in report.errors),
+                    any(
+                        f"has {count} filters; the engine allows at most 2" in e
+                        for e in report.errors
+                    ),
                     report.errors,
                 )
 
     def test_three_filters_fail_the_command_line_run(self) -> None:
         base = support.read_text(VECTOR)
         marker = "[[request.filters]]"
-        text = base[: base.index(marker)] + (marker + '\ntype = "contract"\n\n') * 3 + base[base.index("[[assert]]"):]
+        text = (
+            base[: base.index(marker)]
+            + (marker + '\ntype = "contract"\n\n') * 3
+            + base[base.index("[[assert]]") :]
+        )
         with tempfile.TemporaryDirectory() as scratch:
             (Path(scratch) / "a.toml").write_text(text, encoding="utf-8")
             exit_code, _stdout, stderr = support.run_main([scratch])
@@ -238,19 +260,57 @@ class FilterBoundTests(unittest.TestCase):
         self.assertIn("has 3 filters; the engine allows at most 2", stderr)
 
     def mutate(self, old: str, new: str):
-        return support.run_validation({"a.toml": support.replace_once(support.read_text(VECTOR), old, new)})
+        return support.run_validation(
+            {"a.toml": support.replace_once(support.read_text(VECTOR), old, new)}
+        )
 
     def test_a_filter_with_the_wrong_shape_is_rejected(self) -> None:
         cases = (
-            ('type = "contract"\ncontractIds', 'type = "other"\ncontractIds', "type must be 'contract', 'system' or 'diagnostic'"),
-            ('topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]', 'topics = "AAAA"', "topics must be an array of arrays"),
-            ('topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]', 'topics = [["AAAA", 7]]', "a topics entry must contain only strings"),
-            ('topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]', 'topics = ["AAAA"]', "a topics entry must be an array of strings"),
-            ('topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]', 'topics = [["a","b","c","d","e","f"]]', "a topics entry has more than 5 entries"),
-            ('topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]', 'topics = [["*"],["*"],["*"],["*"],["*"],["*"]]', "topics has more than 5 entries"),
-            (f'contractIds = ["{CONTRACT_ID}"]', f'contractIds = ["{CONTRACT_ID}", "{CONTRACT_ID}", "{CONTRACT_ID}", "{CONTRACT_ID}", "{CONTRACT_ID}", "{CONTRACT_ID}"]', "contractIds has more than 5 entries"),
-            (f'contractIds = ["{CONTRACT_ID}"]', "contractIds = [7]", "contractIds must contain only strings"),
-            (f'contractIds = ["{CONTRACT_ID}"]', f'contractIds = ["{CONTRACT_ID}"]\nunknownKey = 1', "unknown key 'unknownKey'"),
+            (
+                'type = "contract"\ncontractIds',
+                'type = "other"\ncontractIds',
+                "type must be 'contract', 'system' or 'diagnostic'",
+            ),
+            (
+                'topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]',
+                'topics = "AAAA"',
+                "topics must be an array of arrays",
+            ),
+            (
+                'topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]',
+                'topics = [["AAAA", 7]]',
+                "a topics entry must contain only strings",
+            ),
+            (
+                'topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]',
+                'topics = ["AAAA"]',
+                "a topics entry must be an array of strings",
+            ),
+            (
+                'topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]',
+                'topics = [["a","b","c","d","e","f"]]',
+                "a topics entry has more than 5 entries",
+            ),
+            (
+                'topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]',
+                'topics = [["*"],["*"],["*"],["*"],["*"],["*"]]',
+                "topics has more than 5 entries",
+            ),
+            (
+                f'contractIds = ["{CONTRACT_ID}"]',
+                f'contractIds = ["{CONTRACT_ID}", "{CONTRACT_ID}", "{CONTRACT_ID}", "{CONTRACT_ID}", "{CONTRACT_ID}", "{CONTRACT_ID}"]',
+                "contractIds has more than 5 entries",
+            ),
+            (
+                f'contractIds = ["{CONTRACT_ID}"]',
+                "contractIds = [7]",
+                "contractIds must contain only strings",
+            ),
+            (
+                f'contractIds = ["{CONTRACT_ID}"]',
+                f'contractIds = ["{CONTRACT_ID}"]\nunknownKey = 1',
+                "unknown key 'unknownKey'",
+            ),
         )
         for old, new, expected in cases:
             with self.subTest(expected=expected):
@@ -260,18 +320,20 @@ class FilterBoundTests(unittest.TestCase):
     def test_filters_that_are_not_a_list_of_tables_are_rejected(self) -> None:
         base = support.read_text(VECTOR)
         head = base[: base.index("[[request.filters]]")]
-        tail = base[base.index("[[assert]]"):]
+        tail = base[base.index("[[assert]]") :]
         # `filters` must be set in [request] itself, before [request.pagination].
-        head = support.replace_once(head, "startLedger = 5347400\n", 'startLedger = 5347400\nfilters = "contract"\n')
+        head = support.replace_once(
+            head, "startLedger = 5347400\n", 'startLedger = 5347400\nfilters = "contract"\n'
+        )
         report = support.run_validation({"a.toml": head + tail})
-        self.assertTrue(any("filters: must be an array of tables" in e for e in report.errors), report.errors)
+        self.assertTrue(
+            any("filters: must be an array of tables" in e for e in report.errors), report.errors
+        )
 
     def test_an_inverted_ledger_range_is_rejected(self) -> None:
         # getEvents takes an inclusive window, so endLedger < startLedger is
         # not a valid request (issue #582).
-        report = self.mutate(
-            "startLedger = 5347400", "startLedger = 5347400\nendLedger = 5347399"
-        )
+        report = self.mutate("startLedger = 5347400", "startLedger = 5347400\nendLedger = 5347399")
         self.assertTrue(
             any(
                 "endLedger 5347399 is before startLedger 5347400" in e
@@ -282,15 +344,11 @@ class FilterBoundTests(unittest.TestCase):
         )
 
     def test_a_single_ledger_range_is_accepted(self) -> None:
-        report = self.mutate(
-            "startLedger = 5347400", "startLedger = 5347400\nendLedger = 5347400"
-        )
+        report = self.mutate("startLedger = 5347400", "startLedger = 5347400\nendLedger = 5347400")
         self.assertEqual(report.errors, [])
 
     def test_a_forward_ledger_range_is_accepted(self) -> None:
-        report = self.mutate(
-            "startLedger = 5347400", "startLedger = 5347400\nendLedger = 5347500"
-        )
+        report = self.mutate("startLedger = 5347400", "startLedger = 5347400\nendLedger = 5347500")
         self.assertEqual(report.errors, [])
 
     def test_a_non_integer_end_ledger_keeps_its_type_error(self) -> None:
@@ -313,9 +371,7 @@ class FilterBoundTests(unittest.TestCase):
         )
 
     def test_an_empty_pagination_cursor_is_rejected(self) -> None:
-        report = self.mutate(
-            "[request.pagination]\n", '[request.pagination]\ncursor = ""\n'
-        )
+        report = self.mutate("[request.pagination]\n", '[request.pagination]\ncursor = ""\n')
         self.assertTrue(
             any(
                 "[request] pagination: cursor must be a non-empty string" in e
@@ -325,9 +381,7 @@ class FilterBoundTests(unittest.TestCase):
         )
 
     def test_a_non_string_pagination_cursor_is_rejected(self) -> None:
-        report = self.mutate(
-            "[request.pagination]\n", "[request.pagination]\ncursor = 7\n"
-        )
+        report = self.mutate("[request.pagination]\n", "[request.pagination]\ncursor = 7\n")
         self.assertTrue(
             any(
                 "[request] pagination: cursor must be a non-empty string" in e
@@ -348,8 +402,10 @@ class FilterBoundTests(unittest.TestCase):
             set(validate._RPC_METHOD_PARAMS["get-events"]),
             {"startLedger", "endLedger", "filters", "pagination", "xdrFormat"},
         )
-        report = self.mutate("startLedger = 5347400", "startLedger = 5347400\ncursor = \"x\"")
-        self.assertTrue(any("unknown [request] key(s) ['cursor']" in e for e in report.errors), report.errors)
+        report = self.mutate("startLedger = 5347400", 'startLedger = 5347400\ncursor = "x"')
+        self.assertTrue(
+            any("unknown [request] key(s) ['cursor']" in e for e in report.errors), report.errors
+        )
 
 
 if __name__ == "__main__":

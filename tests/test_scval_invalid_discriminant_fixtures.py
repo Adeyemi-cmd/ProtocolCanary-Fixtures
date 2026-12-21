@@ -7,6 +7,7 @@ optional-pointer flag (1 -> 2). The independent ScVal codec must reject each
 for that reason, and restoring the original field must give a value it
 accepts and round-trips.
 """
+
 from __future__ import annotations
 
 import base64
@@ -30,8 +31,24 @@ _spec.loader.exec_module(scval_xdr)
 #  value, a term the rejection must name, the restored value)
 CASES = [
     ("p28-xdr-scval-unknown-discriminant", "boundaries", 0, 3, 23, "discriminant", ("u32", 7)),
-    ("p28-xdr-scval-vec-invalid-pointer-flag", "scval-composite", 4, 1, 2, "flag", ("vec", [("u32", 1)])),
-    ("p28-xdr-scval-map-invalid-pointer-flag", "scval-composite", 4, 1, 2, "flag", ("map", [(("symbol", "k"), ("u32", 1))])),
+    (
+        "p28-xdr-scval-vec-invalid-pointer-flag",
+        "scval-composite",
+        4,
+        1,
+        2,
+        "flag",
+        ("vec", [("u32", 1)]),
+    ),
+    (
+        "p28-xdr-scval-map-invalid-pointer-flag",
+        "scval-composite",
+        4,
+        1,
+        2,
+        "flag",
+        ("map", [(("symbol", "k"), ("u32", 1))]),
+    ),
 ]
 
 
@@ -50,7 +67,9 @@ class ScValInvalidDiscriminantFixtureTests(unittest.TestCase):
                 self.assertEqual(data["id"], fixture_id)
                 self.assertEqual(data["type"], "ScVal")
                 self.assertEqual(data["kind"], "decode-failure")
-                self.assertIn("/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", data["source_reference"])
+                self.assertIn(
+                    "/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", data["source_reference"]
+                )
                 self.assertIn("stellar-xdr 28.0.1", text)
                 self.assertIn(f"offset {offset}", text)
                 self.assertIn(f"{old}", text)
@@ -60,7 +79,7 @@ class ScValInvalidDiscriminantFixtureTests(unittest.TestCase):
         for fixture_id, directory, offset, _, new, _, _ in CASES:
             with self.subTest(fixture_id=fixture_id):
                 _, _, raw = _load(directory, fixture_id)
-                self.assertEqual(int.from_bytes(raw[offset:offset + 4], "big"), new)
+                self.assertEqual(int.from_bytes(raw[offset : offset + 4], "big"), new)
 
     def test_independent_codec_rejects_for_the_documented_reason(self) -> None:
         for fixture_id, directory, _, _, _, reason, _ in CASES:
@@ -74,7 +93,7 @@ class ScValInvalidDiscriminantFixtureTests(unittest.TestCase):
         for fixture_id, directory, offset, old, _, _, value in CASES:
             with self.subTest(fixture_id=fixture_id):
                 _, _, raw = _load(directory, fixture_id)
-                restored = raw[:offset] + old.to_bytes(4, "big") + raw[offset + 4:]
+                restored = raw[:offset] + old.to_bytes(4, "big") + raw[offset + 4 :]
                 self.assertEqual(scval_xdr.decode(restored), value)
                 self.assertEqual(scval_xdr.encode(value), restored)
 
@@ -86,12 +105,16 @@ class ScValInvalidDiscriminantFixtureTests(unittest.TestCase):
         for fixture_id, directory, _, _, _, _, _ in CASES:
             with self.subTest(fixture_id=fixture_id):
                 record = json.loads(
-                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(encoding="utf-8")
+                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(
+                        encoding="utf-8"
+                    )
                 )
                 fixture_bytes = (PACK / "xdr" / directory / f"{fixture_id}.toml").read_bytes()
                 self.assertEqual(record["fixtureId"], fixture_id)
                 self.assertEqual(record["method"], "structural")
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(fixture_bytes).hexdigest())
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(fixture_bytes).hexdigest()
+                )
 
 
 if __name__ == "__main__":

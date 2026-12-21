@@ -16,6 +16,7 @@ skipped otherwise.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -161,9 +162,7 @@ class HostileInputTests(unittest.TestCase):
                         document = json.loads(out)
                         self.assertFalse(document["valid"])
                         messages = [e["message"] for e in document["errors"]]
-                        self.assertTrue(
-                            any(needle in message for message in messages), messages
-                        )
+                        self.assertTrue(any(needle in message for message in messages), messages)
                         self.assertTrue(
                             any(hostile_name in e["path"] for e in document["errors"]),
                             document["errors"],
@@ -222,8 +221,7 @@ class HostileInputTests(unittest.TestCase):
                     self.assertEqual(code, 1)
                     self.assertNotIn("Traceback", out + err)
                     self.assertTrue(
-                        "nesting is too deep" in err
-                        or "unexpected top-level key 'nest'" in err,
+                        "nesting is too deep" in err or "unexpected top-level key 'nest'" in err,
                         err,
                     )
 
@@ -235,9 +233,7 @@ class HostileInputTests(unittest.TestCase):
             with self.subTest(sequence_number=sequence_number):
                 with tempfile.TemporaryDirectory() as tmp:
                     root = Path(tmp)
-                    write_fixtures(
-                        root, {"x.toml": soroban_fixture(sequence_number)}
-                    )
+                    write_fixtures(root, {"x.toml": soroban_fixture(sequence_number)})
                     code, out, err = run_validator(root)
                     self.assertEqual(code, 0, err)
                     self.assertIn("OK", out)
@@ -257,14 +253,10 @@ class HostileInputTests(unittest.TestCase):
                 # The magnitude must be named.
                 with tempfile.TemporaryDirectory() as tmp:
                     root = Path(tmp)
-                    write_fixtures(
-                        root, {"x.toml": soroban_fixture(sequence_number)}
-                    )
+                    write_fixtures(root, {"x.toml": soroban_fixture(sequence_number)})
                     code, out, err = run_validator(root, "--format", "json")
                     self.assertEqual(code, 1)
-                    messages = " ".join(
-                        e["message"] for e in json.loads(out)["errors"]
-                    )
+                    messages = " ".join(e["message"] for e in json.loads(out)["errors"])
                     self.assertIn(f"magnitude is {magnitude}", messages)
 
     def test_out_of_range_integer_names_key_path_without_full_digits(self) -> None:
@@ -314,8 +306,7 @@ class HostileInputTests(unittest.TestCase):
             "protocol-28/alpha.toml": VALID_XDR.replace(
                 "p28-xdr-hostile-base", "p28-xdr-alpha"
             ).encode("utf-8"),
-            "protocol-28/xdr/bad.toml": VALID_XDR.encode("utf-8")
-            + deep_nesting_line(),
+            "protocol-28/xdr/bad.toml": VALID_XDR.encode("utf-8") + deep_nesting_line(),
             "protocol-28/charlie.toml": VALID_XDR.replace(
                 "p28-xdr-hostile-base", "p28-xdr-charlie"
             ).encode("utf-8"),
@@ -413,9 +404,10 @@ class PayloadConfinementTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "pack"
             write_fixtures(root, {"nested/payloads/input.bin": b"inside the pack"})
-            fixture = VALID_XDR.replace(
-                "p28-xdr-hostile-base", "p28-xdr-nested-payload"
-            ) + '\ninput_file = "payloads/input.bin"\n'
+            fixture = (
+                VALID_XDR.replace("p28-xdr-hostile-base", "p28-xdr-nested-payload")
+                + '\ninput_file = "payloads/input.bin"\n'
+            )
             write_fixtures(root, {"nested/a.toml": fixture.encode("utf-8")})
             code, out, err = run_validator(root)
         self.assertEqual(code, 0, out + err)
@@ -453,8 +445,7 @@ class EngineCrossCheckTests(unittest.TestCase):
         ):
             write_fixtures(Path(pack), {"protocol-28/x.toml": content})
             (Path(work) / ".stellar-canary.toml").write_text(
-                "version = 1\nprotocol = 28\n\n"
-                "[tests]\nxdr = true\nrpc = true\nsoroban = true\n",
+                "version = 1\nprotocol = 28\n\n[tests]\nxdr = true\nrpc = true\nsoroban = true\n",
                 encoding="utf-8",
             )
             return subprocess.run(

@@ -1,4 +1,5 @@
 """Focused offline checks for CAP-88 floor rounding at a 999 ms remainder (issue #517)."""
+
 from __future__ import annotations
 
 import base64

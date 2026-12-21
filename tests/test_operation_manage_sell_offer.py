@@ -15,18 +15,10 @@ if str(REPO_ROOT) not in sys.path:
 from tests import operation_xdr, price_xdr, xdr_codec
 
 FIXTURE = (
-    REPO_ROOT
-    / "protocol-28"
-    / "xdr"
-    / "campaign"
-    / "p28-xdr-operation-manage_sell_offer.toml"
+    REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-operation-manage_sell_offer.toml"
 )
 RECORD = (
-    REPO_ROOT
-    / "protocol-28"
-    / "evidence"
-    / "records"
-    / "p28-xdr-operation-manage_sell_offer.json"
+    REPO_ROOT / "protocol-28" / "evidence" / "records" / "p28-xdr-operation-manage_sell_offer.json"
 )
 
 INT64_MIN = -(1 << 63)
@@ -59,9 +51,7 @@ class OperationManageSellOfferTests(unittest.TestCase):
 
     def test_official_oracle_bytes_are_pinned(self) -> None:
         _, raw = load_fixture()
-        self.assertEqual(
-            base64.b64encode(raw).decode("ascii"), OFFICIAL_ENVELOPE_BASE64
-        )
+        self.assertEqual(base64.b64encode(raw).decode("ascii"), OFFICIAL_ENVELOPE_BASE64)
 
     def test_manage_sell_offer_arm_and_payload_order(self) -> None:
         _, raw = load_fixture()
@@ -93,9 +83,7 @@ class OperationManageSellOfferTests(unittest.TestCase):
         self.assertEqual(payload.selling.asset_type, xdr_codec.ASSET_TYPE_NATIVE)
         self.assertEqual(payload.buying.asset_type, xdr_codec.ASSET_TYPE_CREDIT_ALPHANUM4)
         self.assertEqual(payload.buying.alpha_num4.asset_code, b"BUY!")
-        self.assertEqual(
-            payload.buying.alpha_num4.issuer.ed25519, bytes([0x11]) * 32
-        )
+        self.assertEqual(payload.buying.alpha_num4.issuer.ed25519, bytes([0x11]) * 32)
         self.assertEqual(payload.amount, INT64_MIN)
         self.assertEqual(payload.price, price_xdr.Price(INT32_MIN, INT32_MAX))
         self.assertEqual(payload.offer_id, INT64_MAX)

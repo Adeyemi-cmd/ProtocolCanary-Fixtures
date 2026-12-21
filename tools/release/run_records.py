@@ -26,6 +26,7 @@ module takes the directory as an argument, so the location is not baked in.
 
 Requires Python 3.11+ and nothing outside the standard library.
 """
+
 from __future__ import annotations
 
 import json
@@ -103,9 +104,7 @@ def validate_run_record(record: object, now: datetime | None = None) -> list[str
         )
 
     version = record.get("runRecordVersion")
-    if "runRecordVersion" in record and (
-        not _is_int(version) or version != RUN_RECORD_VERSION
-    ):
+    if "runRecordVersion" in record and (not _is_int(version) or version != RUN_RECORD_VERSION):
         problems.append(f"runRecordVersion must be {RUN_RECORD_VERSION}")
 
     engine = record.get("engineVersion")
@@ -117,9 +116,7 @@ def validate_run_record(record: object, now: datetime | None = None) -> list[str
             )
 
     digest = record.get("packDigest")
-    if "packDigest" in record and not (
-        isinstance(digest, str) and _DIGEST_RE.fullmatch(digest)
-    ):
+    if "packDigest" in record and not (isinstance(digest, str) and _DIGEST_RE.fullmatch(digest)):
         problems.append("packDigest must be 'sha256:' followed by 64 lowercase hex characters")
 
     if "checkedAt" in record:
@@ -156,8 +153,10 @@ def validate_run_record(record: object, now: datetime | None = None) -> list[str
     if reference is not None:
         if not _non_empty_str(reference):
             problems.append("evidenceRef must be a non-empty string or null")
-        elif reference.startswith("/") or "\\" in reference or any(
-            part in ("", ".", "..") for part in reference.split("/")
+        elif (
+            reference.startswith("/")
+            or "\\" in reference
+            or any(part in ("", ".", "..") for part in reference.split("/"))
         ):
             problems.append("evidenceRef must be a relative path inside the repository")
 
@@ -200,9 +199,7 @@ def load_run_records(directory: Path, now: datetime | None = None) -> list[dict]
 
 def records_for_engine(records: list[dict], engine_version: str) -> list[dict]:
     """The records that name this exact engine version."""
-    return [
-        record for record in records if record.get("engineVersion") == engine_version
-    ]
+    return [record for record in records if record.get("engineVersion") == engine_version]
 
 
 def find_record(records: list[dict], engine_version: str, pack_digest: str) -> dict | None:

@@ -31,6 +31,7 @@ Arguments are parsed with argparse: ``--help`` prints usage and exits 0, and
 any other argument prints usage to stderr and exits 2, so a misspelt flag can
 never be mistaken for a successful check.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -193,9 +194,7 @@ def check_sync(schema: dict, validator) -> list[str]:
                     errors,
                 )
             else:
-                errors.append(
-                    f"xdr kind={kind}: schema has no conditional required-field block"
-                )
+                errors.append(f"xdr kind={kind}: schema has no conditional required-field block")
 
     rpc = surface_block(schema, "rpc")
     if rpc is None:

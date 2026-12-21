@@ -1,4 +1,5 @@
 """Tests for fixture scaffolding tool tools/scaffold/new_fixture.py (issue #353)."""
+
 from __future__ import annotations
 
 import contextlib
@@ -42,11 +43,16 @@ class NewFixtureTests(unittest.TestCase):
 
         for surface, fid, cat in surfaces:
             argv = [
-                "--surface", surface,
-                "--protocol", "28",
-                "--id", fid,
-                "--category", cat,
-                "--output-dir", self.temp_dir,
+                "--surface",
+                surface,
+                "--protocol",
+                "28",
+                "--id",
+                fid,
+                "--category",
+                cat,
+                "--output-dir",
+                self.temp_dir,
             ]
             exit_code = new_fixture.main(argv)
             self.assertEqual(exit_code, 0)
@@ -85,25 +91,37 @@ class NewFixtureTests(unittest.TestCase):
 
     def test_xdr_category_cap_creates_cap_subdirectory(self) -> None:
         argv = [
-            "--surface", "xdr",
-            "--protocol", "28",
-            "--id", "p28-xdr-cap83-demo",
-            "--category", "cap-0083",
-            "--output-dir", self.temp_dir,
+            "--surface",
+            "xdr",
+            "--protocol",
+            "28",
+            "--id",
+            "p28-xdr-cap83-demo",
+            "--category",
+            "cap-0083",
+            "--output-dir",
+            self.temp_dir,
         ]
         exit_code = new_fixture.main(argv)
         self.assertEqual(exit_code, 0)
 
-        expected_path = Path(self.temp_dir) / "protocol-28" / "xdr" / "cap-0083" / "p28-xdr-cap83-demo.toml"
+        expected_path = (
+            Path(self.temp_dir) / "protocol-28" / "xdr" / "cap-0083" / "p28-xdr-cap83-demo.toml"
+        )
         self.assertTrue(expected_path.is_file())
 
     def test_refuses_to_overwrite_existing_file(self) -> None:
         argv = [
-            "--surface", "rpc",
-            "--protocol", "28",
-            "--id", "p28-rpc-duplicate",
-            "--category", "ledger",
-            "--output-dir", self.temp_dir,
+            "--surface",
+            "rpc",
+            "--protocol",
+            "28",
+            "--id",
+            "p28-rpc-duplicate",
+            "--category",
+            "ledger",
+            "--output-dir",
+            self.temp_dir,
         ]
         exit_code_1 = new_fixture.main(argv)
         self.assertEqual(exit_code_1, 0)
@@ -119,10 +137,20 @@ class NewFixtureTests(unittest.TestCase):
             link.symlink_to(target)
         except (NotImplementedError, OSError):
             self.skipTest("symbolic links are unavailable")
-        code = new_fixture.main([
-            "--surface", "rpc", "--protocol", "28", "--id", "p28-rpc-sym",
-            "--category", "ledger", "--output-dir", self.temp_dir,
-        ])
+        code = new_fixture.main(
+            [
+                "--surface",
+                "rpc",
+                "--protocol",
+                "28",
+                "--id",
+                "p28-rpc-sym",
+                "--category",
+                "ledger",
+                "--output-dir",
+                self.temp_dir,
+            ]
+        )
         self.assertEqual(code, 1)
         self.assertTrue(link.is_symlink())
         self.assertFalse(target.exists())
@@ -137,11 +165,16 @@ class NewFixtureTests(unittest.TestCase):
         ]
         for bad_id in cases:
             argv = [
-                "--surface", "xdr",
-                "--protocol", "28",
-                "--id", bad_id,
-                "--category", "cap-0083",
-                "--output-dir", self.temp_dir,
+                "--surface",
+                "xdr",
+                "--protocol",
+                "28",
+                "--id",
+                bad_id,
+                "--category",
+                "cap-0083",
+                "--output-dir",
+                self.temp_dir,
             ]
             exit_code = new_fixture.main(argv)
             self.assertNotEqual(exit_code, 0, f"Expected {bad_id} to be rejected")
@@ -149,22 +182,32 @@ class NewFixtureTests(unittest.TestCase):
     def test_rejects_protocol_0_or_negative(self) -> None:
         for proto in ["0", "-1"]:
             argv = [
-                "--surface", "xdr",
-                "--protocol", proto,
-                "--id", "p28-xdr-test",
-                "--category", "cap-0083",
-                "--output-dir", self.temp_dir,
+                "--surface",
+                "xdr",
+                "--protocol",
+                proto,
+                "--id",
+                "p28-xdr-test",
+                "--category",
+                "cap-0083",
+                "--output-dir",
+                self.temp_dir,
             ]
             exit_code = new_fixture.main(argv)
             self.assertNotEqual(exit_code, 0)
 
     def test_rejects_unknown_surface(self) -> None:
         argv = [
-            "--surface", "unknown_surface",
-            "--protocol", "28",
-            "--id", "p28-xdr-test",
-            "--category", "cap-0083",
-            "--output-dir", self.temp_dir,
+            "--surface",
+            "unknown_surface",
+            "--protocol",
+            "28",
+            "--id",
+            "p28-xdr-test",
+            "--category",
+            "cap-0083",
+            "--output-dir",
+            self.temp_dir,
         ]
         exit_code = new_fixture.main(argv)
         self.assertNotEqual(exit_code, 0)
@@ -172,11 +215,16 @@ class NewFixtureTests(unittest.TestCase):
     def test_replaced_placeholders_pass_validator(self) -> None:
         # Generate XDR skeleton
         argv = [
-            "--surface", "xdr",
-            "--protocol", "28",
-            "--id", "p28-xdr-filled",
-            "--category", "cap-0083",
-            "--output-dir", self.temp_dir,
+            "--surface",
+            "xdr",
+            "--protocol",
+            "28",
+            "--id",
+            "p28-xdr-filled",
+            "--category",
+            "cap-0083",
+            "--output-dir",
+            self.temp_dir,
         ]
         self.assertEqual(new_fixture.main(argv), 0)
 
@@ -188,7 +236,10 @@ class NewFixtureTests(unittest.TestCase):
         content = content.replace("TODO-REPLACE-WITH-CHECKED-SOURCE", "CAP-0083")
         content = content.replace("TODO-XDR-TYPE", "StellarValue")
         content = content.replace("TODO-XDR-KIND", "roundtrip")
-        content = content.replace("TODO-BASE64-PAYLOAD", "EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAAAAAAA")
+        content = content.replace(
+            "TODO-BASE64-PAYLOAD",
+            "EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAAAAAAA",
+        )
 
         path.write_text(content, encoding="utf-8")
 
@@ -210,11 +261,16 @@ class OverwriteGuardTests(unittest.TestCase):
     def run_tool(self, surface: str, fixture_id: str, *extra: str) -> tuple[int, str, str]:
         stdout, stderr = io.StringIO(), io.StringIO()
         argv = [
-            "--surface", surface,
-            "--protocol", "28",
-            "--id", fixture_id,
-            "--category", "ledger",
-            "--output-dir", str(self.temp_dir),
+            "--surface",
+            surface,
+            "--protocol",
+            "28",
+            "--id",
+            fixture_id,
+            "--category",
+            "ledger",
+            "--output-dir",
+            str(self.temp_dir),
             *extra,
         ]
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
@@ -223,9 +279,7 @@ class OverwriteGuardTests(unittest.TestCase):
 
     def files(self) -> list[Path]:
         return sorted(
-            path.relative_to(self.temp_dir)
-            for path in self.temp_dir.rglob("*")
-            if path.is_file()
+            path.relative_to(self.temp_dir) for path in self.temp_dir.rglob("*") if path.is_file()
         )
 
     def test_collision_fails_without_altering_the_original_file(self) -> None:
@@ -349,11 +403,16 @@ class NewFixtureSkeletonAndPathTests(unittest.TestCase):
     ) -> Path:
         exit_code, _out, err = self.run_tool(
             [
-                "--surface", surface,
-                "--protocol", str(protocol),
-                "--id", fixture_id,
-                "--category", category,
-                "--output-dir", str(self.temp_dir),
+                "--surface",
+                surface,
+                "--protocol",
+                str(protocol),
+                "--id",
+                fixture_id,
+                "--category",
+                category,
+                "--output-dir",
+                str(self.temp_dir),
             ]
         )
         self.assertEqual(exit_code, 0, err)
@@ -396,11 +455,16 @@ class NewFixtureSkeletonAndPathTests(unittest.TestCase):
             with self.subTest(protocol=protocol):
                 exit_code, _out, err = self.run_tool(
                     [
-                        "--surface", "xdr",
-                        "--protocol", str(protocol),
-                        "--id", "p28-xdr-min",
-                        "--category", "cap-0083",
-                        "--output-dir", str(self.temp_dir),
+                        "--surface",
+                        "xdr",
+                        "--protocol",
+                        str(protocol),
+                        "--id",
+                        "p28-xdr-min",
+                        "--category",
+                        "cap-0083",
+                        "--output-dir",
+                        str(self.temp_dir),
                     ]
                 )
                 self.assertEqual(exit_code, 1)
@@ -433,9 +497,7 @@ class NewFixtureSkeletonAndPathTests(unittest.TestCase):
 
     def test_soroban_skeleton_has_invocation_and_expect_placeholders(self) -> None:
         tables = self.read_skeleton("soroban", "smoke")
-        self.assert_header(
-            tables, "soroban", "p28-soroban-skeleton", "smoke"
-        )
+        self.assert_header(tables, "soroban", "p28-soroban-skeleton", "smoke")
         for key in (
             "source_account",
             "contract_id",
@@ -497,9 +559,7 @@ class NewFixtureSkeletonAndPathTests(unittest.TestCase):
                     path,
                     self.temp_dir / "protocol-28" / surface / f"{fixture_id}.toml",
                 )
-                self.assertFalse(
-                    (self.temp_dir / "protocol-28" / surface / "cap-0083").exists()
-                )
+                self.assertFalse((self.temp_dir / "protocol-28" / surface / "cap-0083").exists())
 
     def test_two_fixtures_in_the_same_surface_directory_both_succeed(self) -> None:
         first = self.generate("rpc", "p28-rpc-first", "ledger")
@@ -513,11 +573,16 @@ class NewFixtureSkeletonAndPathTests(unittest.TestCase):
     def test_empty_category_is_refused_and_creates_nothing(self) -> None:
         exit_code, _out, err = self.run_tool(
             [
-                "--surface", "xdr",
-                "--protocol", "28",
-                "--id", "p28-xdr-empty-category",
-                "--category", "",
-                "--output-dir", str(self.temp_dir),
+                "--surface",
+                "xdr",
+                "--protocol",
+                "28",
+                "--id",
+                "p28-xdr-empty-category",
+                "--category",
+                "",
+                "--output-dir",
+                str(self.temp_dir),
             ]
         )
         self.assertEqual(exit_code, 1)
@@ -535,11 +600,15 @@ class IdAndCategoryValidationTests(unittest.TestCase):
     def run_tool(self, surface: str, fixture_id: str, category: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         argv = [
-            "--surface", surface,
-            "--protocol", "28",
+            "--surface",
+            surface,
+            "--protocol",
+            "28",
             f"--id={fixture_id}",
-            "--category", category,
-            "--output-dir", str(self.out),
+            "--category",
+            category,
+            "--output-dir",
+            str(self.out),
         ]
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = new_fixture.main(argv)

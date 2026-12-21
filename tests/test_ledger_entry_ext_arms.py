@@ -13,6 +13,7 @@ These fixtures cover the arms the Protocol 28 XDR defines:
 The payloads were produced and round-tripped by the official ``stellar-xdr``
 28.0.1 crate; nothing here claims behaviour beyond the structure it checks.
 """
+
 from __future__ import annotations
 
 import base64
@@ -46,11 +47,30 @@ ROUNDTRIP = (
 # slug, derived-from slug, offset from the END of the payload, value written,
 # old value, text the codec error must carry
 NEGATIVE = (
-    ("account-ext-unknown-discriminant", "account-ext-v3", 60, 2, 1, "AccountEntry.ext discriminant: 2"),
-    ("account-ext-v2-unknown-inner-discriminant", "account-ext-v3", 24, 2, 3,
-     "AccountEntryExtensionV2.ext discriminant: 2"),
-    ("trustline-ext-v1-unknown-inner-discriminant", "trustline-ext-v2", 16, 3, 2,
-     "TrustLineEntry.ext.v1.ext discriminant: 3"),
+    (
+        "account-ext-unknown-discriminant",
+        "account-ext-v3",
+        60,
+        2,
+        1,
+        "AccountEntry.ext discriminant: 2",
+    ),
+    (
+        "account-ext-v2-unknown-inner-discriminant",
+        "account-ext-v3",
+        24,
+        2,
+        3,
+        "AccountEntryExtensionV2.ext discriminant: 2",
+    ),
+    (
+        "trustline-ext-v1-unknown-inner-discriminant",
+        "trustline-ext-v2",
+        16,
+        3,
+        2,
+        "TrustLineEntry.ext.v1.ext discriminant: 3",
+    ),
     ("ext-unknown-discriminant", "account-ext-v1", 4, 2, 0, "LedgerEntry.ext discriminant: 2"),
 )
 
@@ -65,7 +85,9 @@ def _load(slug: str) -> tuple[dict, str, bytes, Path]:
 
 
 def _key(byte: int) -> xdr_codec.PublicKey:
-    return xdr_codec.PublicKey(key_type=xdr_codec.PUBLIC_KEY_TYPE_ED25519, ed25519=bytes([byte]) * 32)
+    return xdr_codec.PublicKey(
+        key_type=xdr_codec.PUBLIC_KEY_TYPE_ED25519, ed25519=bytes([byte]) * 32
+    )
 
 
 def _patched(raw: bytes, offset_from_end: int, value: int, old: int) -> bytes:
@@ -83,7 +105,9 @@ class LedgerEntryExtArmTests(unittest.TestCase):
                 self.assertEqual(data["protocol"], 28)
                 self.assertEqual(data["surface"], "xdr")
                 self.assertEqual(data["type"], "LedgerEntry")
-                self.assertEqual(data["kind"], "roundtrip" if slug in ROUNDTRIP else "decode-failure")
+                self.assertEqual(
+                    data["kind"], "roundtrip" if slug in ROUNDTRIP else "decode-failure"
+                )
                 self.assertIn(
                     "/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x",
                     data["source_reference"],
@@ -103,7 +127,9 @@ class LedgerEntryExtArmTests(unittest.TestCase):
     def test_account_ext_v1_carries_liabilities(self) -> None:
         _, _, raw, _ = _load("account-ext-v1")
         account = xdr_codec.decode_ledger_entry(raw).account
-        self.assertEqual(account.ext_v1, xdr_codec.AccountEntryExtensionV1(liabilities=LIABILITIES, v2=None))
+        self.assertEqual(
+            account.ext_v1, xdr_codec.AccountEntryExtensionV1(liabilities=LIABILITIES, v2=None)
+        )
         # The fields before the ext are the ones the V0 account fixture has.
         self.assertEqual(account.home_domain, "example.test")
         self.assertEqual(account.balance, 100_000_000)
@@ -121,8 +147,12 @@ class LedgerEntryExtArmTests(unittest.TestCase):
     def test_account_ext_v3_carries_the_sequence_time(self) -> None:
         _, _, raw, _ = _load("account-ext-v3")
         v3 = xdr_codec.decode_ledger_entry(raw).account.ext_v1.v2.v3
-        self.assertEqual(v3, xdr_codec.AccountEntryExtensionV3(seq_ledger=1_234_000, seq_time=1_790_000_000))
-        self.assertEqual(xdr_codec.decode_ledger_entry(raw).account.ext_v1.v2.signer_sponsoring_ids, ())
+        self.assertEqual(
+            v3, xdr_codec.AccountEntryExtensionV3(seq_ledger=1_234_000, seq_time=1_790_000_000)
+        )
+        self.assertEqual(
+            xdr_codec.decode_ledger_entry(raw).account.ext_v1.v2.signer_sponsoring_ids, ()
+        )
 
     def test_trustline_ext_arms(self) -> None:
         _, _, raw, _ = _load("trustline-ext-v1")
@@ -150,7 +180,9 @@ class LedgerEntryExtArmTests(unittest.TestCase):
     def test_existing_v0_entries_are_unchanged(self) -> None:
         for name in ("account", "trustline", "ttl", "contract-data", "contract-code"):
             with self.subTest(name=name):
-                data = tomllib.loads((DIRECTORY / f"{PREFIX}{name}.toml").read_text(encoding="utf-8"))
+                data = tomllib.loads(
+                    (DIRECTORY / f"{PREFIX}{name}.toml").read_text(encoding="utf-8")
+                )
                 raw = base64.b64decode(data["value_base64"], validate=True)
                 entry = xdr_codec.decode_ledger_entry(raw)
                 self.assertIsNone(entry.ext_v1)
@@ -218,7 +250,10 @@ class LedgerEntryExtArmTests(unittest.TestCase):
             num_sponsored=0, num_sponsoring=0, signer_sponsoring_ids=(None,) * 21
         )
         account = entry.account.__class__(
-            **{**entry.account.__dict__, "ext_v1": xdr_codec.AccountEntryExtensionV1(LIABILITIES, too_many)}
+            **{
+                **entry.account.__dict__,
+                "ext_v1": xdr_codec.AccountEntryExtensionV1(LIABILITIES, too_many),
+            }
         )
         broken = xdr_codec.LedgerEntry(
             last_modified_ledger_seq=1,
@@ -235,7 +270,9 @@ class LedgerEntryExtArmTests(unittest.TestCase):
                 record = json.loads((RECORDS / f"{PREFIX}{slug}.json").read_text(encoding="utf-8"))
                 self.assertEqual(record["fixtureId"], PREFIX + slug)
                 self.assertEqual(record["method"], "structural")
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest()
+                )
 
 
 if __name__ == "__main__":
