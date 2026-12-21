@@ -10,7 +10,11 @@ proves |``) is checked against the pack itself:
    fixture's surface directory inside the pack;
 3. a CAP column value other than the dash (``—``) equals the fixture's
    ``cap-<4-digit number>`` directory name, and fixtures under such a
-   directory carry that value.
+   directory carry that value;
+4. any static fixture-count phrase in the README (for example ``97
+   fixtures`` or ``6 total``) equals the pack's actual ``*.toml`` inventory,
+   so a hand-maintained count cannot silently drift. A neutral description
+   with no count is preferred (issue #706).
 
 A pack whose README has no fixture table (or no README at all) is
 reported as skipped with a stated reason — never as a failure.  This
@@ -42,6 +46,14 @@ LINK_RE = re.compile(r"\[([^\]]*)\]\(\s*<?([^()<>\s]+)>?(?:\s+\"[^\"]*\")?\s*\)"
 
 # A table separator row cell, e.g. `---` or `:---:`.
 SEPARATOR_CELL_RE = re.compile(r"^:?-+:?$")
+
+# A number next to a fixture or surface word, such as "97 fixtures" or
+# "6 total": the shape of a static count, whatever its value. A protocol
+# version ("Protocol 28") is a name, not a count.
+STATIC_COUNT_RE = re.compile(
+    r"(?<![Pp]rotocol )\b(\d+)\s+(?:fixtures?|xdr|rpc|soroban|total)\b",
+    re.IGNORECASE,
+)
 
 
 # --------------------------------------------------------------------------
@@ -177,6 +189,11 @@ class PackReport:
     fixture_count: int = 0
 
 
+def static_fixture_counts(text: str) -> list[str]:
+    """Return every static fixture-count phrase in *text*."""
+    return [match.group(0) for match in STATIC_COUNT_RE.finditer(text)]
+
+
 def _normalize_target(target: str) -> str:
     """Normalize a link target to a pack-relative POSIX path."""
     target = unquote(target).strip()
@@ -194,7 +211,8 @@ def check_pack(pack_dir: Path) -> PackReport:
         report.reason = "pack has no README.md"
         return report
 
-    tables = parse_fixture_tables(readme.read_text(encoding="utf-8"))
+    readme_text = readme.read_text(encoding="utf-8")
+    tables = parse_fixture_tables(readme_text)
     if not tables:
         report.status = "skipped"
         report.reason = (
@@ -210,6 +228,15 @@ def check_pack(pack_dir: Path) -> PackReport:
     )
     report.fixture_count = len(fixtures)
     report.row_count = len(table.rows)
+
+    for match in STATIC_COUNT_RE.finditer(readme_text):
+        if int(match.group(1)) != len(fixtures):
+            report.errors.append(
+                f"{report.name}: README.md: static fixture count "
+                f"{match.group(0)!r} does not match the {len(fixtures)} "
+                "*.toml fixture(s) in the pack; remove the count or derive it "
+                "from the inventory"
+            )
 
     def error(row: TableRow | None, target: str | None, message: str) -> None:
         where = f"row {row.number} (line {row.line_number})" if row else "the table"
@@ -712,6 +739,58 @@ class RepositoryPackReadmeTests(unittest.TestCase):
             self.assertEqual(report.errors, [])
             self.assertEqual(report.row_count, 1)
             self.assertEqual(report.fixture_count, 2)
+
+    def test_protocol_28_readme_states_no_static_fixture_count(self) -> None:
+        text = (REPO_ROOT / "protocol-28" / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(static_fixture_counts(text), [])
+
+    def test_matching_static_fixture_count_is_accepted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pack = build_pack(
+                root,
+                "protocol-99",
+                {"xdr/a.toml": "xdr", "xdr/b.toml": "xdr"},
+                "This pack contains **2 fixtures**.\n\n"
+                + FIXTURE_HEADER
+                + table_row("xdr/a.toml", "xdr", "—")
+                + "\n",
+            )
+            report = check_pack(pack)
+            self.assertEqual(report.errors, [])
+
+    def test_stale_static_fixture_count_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pack = build_pack(
+                root,
+                "protocol-99",
+                {"xdr/a.toml": "xdr", "xdr/b.toml": "xdr"},
+                "This pack contains **97 fixtures**.\n\n"
+                + FIXTURE_HEADER
+                + table_row("xdr/a.toml", "xdr", "—")
+                + "\n",
+            )
+            report = check_pack(pack)
+            self.assertTrue(
+                any(
+                    "static fixture count '97 fixtures'" in e
+                    and "2 *.toml fixture(s)" in e
+                    for e in report.errors
+                ),
+                report.errors,
+            )
+
+    def test_protocol_and_cap_numbers_are_not_fixture_counts(self) -> None:
+        text = "Protocol 28 pack; CAP-0083, CAP-0085 (XDR); protocol-28/"
+        self.assertEqual(static_fixture_counts(text), [])
+
+    def test_static_fixture_counts_finds_count_phrases(self) -> None:
+        text = "Counts: **4 xdr, 1 rpc, 1 soroban** (6 total); 93 fixtures; 1 fixture"
+        self.assertEqual(
+            static_fixture_counts(text),
+            ["4 xdr", "1 rpc", "1 soroban", "6 total", "93 fixtures", "1 fixture"],
+        )
 
     def test_packs_without_a_fixture_table_are_skipped_with_a_reason(self) -> None:
         # protocol-27's README exists but has no fixture table; protocol-29

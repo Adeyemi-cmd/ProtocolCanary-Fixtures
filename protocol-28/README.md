@@ -1,6 +1,8 @@
 # Protocol 28 compatibility pack
 
-This pack contains **97 fixtures**.
+This pack contains Protocol 28 compatibility fixtures. For the complete
+inventory, print the generated registry with
+`python3 tools/registry/generate.py protocol-28 --stdout`.
 
 Implemented in Stellar Core 28.0.0, Stellar RPC 28.0.0 (integration-tested
 against Soroban host 28.0.1), and the official `stellar-xdr` 28.0.0 crate.
@@ -135,14 +137,14 @@ checks, what it deliberately does not (including why CAP-0086 has no
 fixture yet, and why there are no simulation-`auth` fixtures), and source
 provenance for every assertion above.
 
-The fixture count above is the whole pack. Three further resource-estimation
+Three further resource-estimation
 fixtures and two structural simulation-response vectors are **staged** outside
-it, under
+this pack, under
 [`../tests/vectors/resource_estimation/`](../tests/vectors/resource_estimation/),
 because `canary-soroban` has no assertion kind for a resource estimate,
 `restorePreamble`, or consumed budget yet and a fixture the loader cannot parse
-aborts a run rather than being skipped. They are not counted here, not validated
-by `tools/validate/validate.py`, and not consumable — see [the staged
+aborts a run rather than being skipped. They are not part of this pack, not
+validated by `tools/validate/validate.py`, and not consumable — see [the staged
 resource-estimation
 corpus](../docs/protocol-28.md#the-staged-resource-estimation-corpus) for what
 they assert and what would promote them.
