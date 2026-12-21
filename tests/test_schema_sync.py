@@ -223,9 +223,7 @@ class SchemaSyncRegistryTests(unittest.TestCase):
 
         self.assertEqual(len(errors), 1, errors)
         self.assertIn("registry requiredCapabilities enum", errors[0])
-        self.assertIn(
-            f"schema is missing {sorted(self.validator.CAPABILITIES)}", errors[0]
-        )
+        self.assertIn(f"schema is missing {sorted(self.validator.CAPABILITIES)}", errors[0])
 
     def test_a_capability_added_to_the_validator_is_reported(self) -> None:
         validator = types.SimpleNamespace(
@@ -252,9 +250,7 @@ class SchemaSyncRegistryTests(unittest.TestCase):
     def test_main_fails_on_registry_drift_alone(self) -> None:
         registry_entry(self.registry)["surface"]["enum"].remove("soroban")
 
-        exit_code, stdout, stderr = run_main_with_schema(
-            schema_sync.load_schema(), self.registry
-        )
+        exit_code, stdout, stderr = run_main_with_schema(schema_sync.load_schema(), self.registry)
 
         self.assertEqual(exit_code, 1)
         self.assertEqual(stdout, "")

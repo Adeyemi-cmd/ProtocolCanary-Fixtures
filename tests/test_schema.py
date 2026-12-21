@@ -361,7 +361,7 @@ class SchemaValidationTests(unittest.TestCase):
         """A located diagnostic carries a 1-based line, which the schema allows."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write_temp_toml("broken.toml", "id = \"p28-broken\"\nprotocol = \n", root)
+            write_temp_toml("broken.toml", 'id = "p28-broken"\nprotocol = \n', root)
             report = run_validator_json(root)
 
         lines = [entry["line"] for entry in report["errors"] if entry["line"] is not None]
@@ -374,9 +374,7 @@ def sample_report() -> dict:
     """A report with one located error and one unlocated warning."""
     return {
         "valid": False,
-        "errors": [
-            {"path": "protocol-28/x.toml", "id": "p28-x", "line": 1, "message": "bad"}
-        ],
+        "errors": [{"path": "protocol-28/x.toml", "id": "p28-x", "line": 1, "message": "bad"}],
         "warnings": [
             {"path": "protocol-28/y.toml", "id": None, "line": None, "message": "careful"}
         ],

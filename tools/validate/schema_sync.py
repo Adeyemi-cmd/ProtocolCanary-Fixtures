@@ -116,8 +116,7 @@ def _compare(
     if extra:
         details.append(f"schema lists unsupported {extra}")
     errors.append(
-        f"{label}: tools/validate/validate.py and {schema_name} "
-        f"disagree ({'; '.join(details)})"
+        f"{label}: tools/validate/validate.py and {schema_name} disagree ({'; '.join(details)})"
     )
 
 
@@ -324,9 +323,7 @@ def check_registry_sync(schema: dict, validator) -> list[str]:
     errors: list[str] = []
     entry = _get(schema, "properties", "fixtures", "items", "properties")
     if not isinstance(entry, dict):
-        return [
-            "registry fixtures: schema has no properties.fixtures.items.properties object"
-        ]
+        return ["registry fixtures: schema has no properties.fixtures.items.properties object"]
     _compare(
         "registry surface enum",
         validator.SURFACES,
