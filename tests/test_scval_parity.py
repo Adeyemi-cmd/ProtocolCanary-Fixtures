@@ -573,5 +573,70 @@ class ScValNegativeTests(unittest.TestCase):
             scval_xdr.decode_base64("!!!not base64!!!")
 
 
+class CollectionCountGuardTests(unittest.TestCase):
+    """OOM-resistance bounds on collection counts (issue #742)."""
+
+    def test_vec_count_exceeding_remaining_bytes_is_rejected_before_looping(self) -> None:
+        raw = (
+            scval_xdr.SCV_VEC.to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + (0xFFFFFFFF).to_bytes(4, "big")
+        )
+        with self.assertRaises(XdrDecodeError) as caught:
+            scval_xdr.decode(raw)
+        message = str(caught.exception)
+        self.assertIn("SCVec length prefix 4294967295", message)
+        self.assertIn("remaining", message)
+
+    def test_vec_count_equal_to_remaining_capacity_is_accepted(self) -> None:
+        element = scval_xdr.SCV_VOID.to_bytes(4, "big")
+        count = 3
+        raw = (
+            scval_xdr.SCV_VEC.to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + count.to_bytes(4, "big")
+            + element * count
+        )
+        self.assertEqual(
+            scval_xdr.decode(raw),
+            ("vec", [("void", None), ("void", None), ("void", None)]),
+        )
+        too_many = (
+            scval_xdr.SCV_VEC.to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + (count + 1).to_bytes(4, "big")
+            + element * count
+        )
+        with self.assertRaises(XdrDecodeError) as caught:
+            scval_xdr.decode(too_many)
+        self.assertIn("SCVec length prefix 4", str(caught.exception))
+
+    def test_map_count_exceeding_remaining_bytes_is_rejected_before_looping(self) -> None:
+        raw = (
+            scval_xdr.SCV_MAP.to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + (0xFFFFFFFF).to_bytes(4, "big")
+            + b"\x00" * 4
+        )
+        with self.assertRaises(XdrDecodeError) as caught:
+            scval_xdr.decode(raw)
+        message = str(caught.exception)
+        self.assertIn("SCMap length prefix 4294967295", message)
+        self.assertIn("remaining", message)
+
+    def test_contract_instance_storage_count_exceeding_remaining_is_rejected(self) -> None:
+        raw = (
+            scval_xdr.SCV_CONTRACT_INSTANCE.to_bytes(4, "big")
+            + scval_xdr.CONTRACT_EXECUTABLE_STELLAR_ASSET.to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + (0xFFFFFFFF).to_bytes(4, "big")
+        )
+        with self.assertRaises(XdrDecodeError) as caught:
+            scval_xdr.decode(raw)
+        message = str(caught.exception)
+        self.assertIn("SCContractInstance.storage length prefix 4294967295", message)
+        self.assertIn("remaining", message)
+
+
 if __name__ == "__main__":
     unittest.main()
