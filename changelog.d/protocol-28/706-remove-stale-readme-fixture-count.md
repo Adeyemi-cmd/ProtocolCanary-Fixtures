@@ -1,0 +1,1 @@
+- Remove the hardcoded fixture total from the Protocol 28 README in favor of the generated registry command, and add a README table regression test that rejects a static fixture count that does not match the pack inventory (#706).
