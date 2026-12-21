@@ -196,6 +196,24 @@ class _Reader:
     def u32(self) -> int:
         return int.from_bytes(self.take(4), "big")
 
+    def collection_count(self, label: str, minimum_element_bytes: int = 4) -> int:
+        """Read a collection count and bound it against the bytes remaining.
+
+        A collection element needs at least a 4-byte XDR discriminant (or a
+        4-byte present flag on a nested optional), so a count greater than
+        ``remaining // 4`` cannot possibly be satisfied by the buffer. Reject
+        it before any allocation or loop so a corrupt length prefix cannot
+        trigger an out-of-memory condition.
+        """
+        count = self.u32()
+        remaining = self.remaining
+        if count > remaining // minimum_element_bytes:
+            raise XdrDecodeError(
+                f"{label} length prefix {count} exceeds the {remaining} byte(s) remaining "
+                f"(at least {minimum_element_bytes} bytes per element)"
+            )
+        return count
+
     def i32(self) -> int:
         return int.from_bytes(self.take(4), "big", signed=True)
 
@@ -732,7 +750,7 @@ def _decode_contract_instance(r: _Reader) -> dict:
     if not flag:
         storage = None
     else:
-        count = r.u32()
+        count = r.collection_count("SCContractInstance.storage")
         storage = [
             (_decode_scval(r), _decode_scval(r)) for _ in range(count)
         ]
@@ -819,14 +837,14 @@ def _decode_scval(
     if kind == "vec":
         if not _read_present_flag(r, "SCVec"):
             return kind, None
-        count = r.u32()
+        count = r.collection_count("SCVec")
         return kind, [
             _decode_scval(r, depth + 1, max_container_depth) for _ in range(count)
         ]
     if kind == "map":
         if not _read_present_flag(r, "SCMap"):
             return kind, None
-        count = r.u32()
+        count = r.collection_count("SCMap")
         return kind, [
             (
                 _decode_scval(r, depth + 1, max_container_depth),

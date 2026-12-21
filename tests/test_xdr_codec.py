@@ -238,6 +238,151 @@ class XdrCodecUnitTests(unittest.TestCase):
         with self.assertRaises(xdr_codec.XdrCodecError):
             xdr_codec.decode_contract_executable(data)
 
+    def test_non_zero_padding_rejected_for_named_variable_length_fields(self) -> None:
+        # Memo::TEXT, AccountEntry.homeDomain, DataEntry.dataName and
+        # ContractCodeEntry.code are all variable-length fields. Each case below
+        # encodes a 3-byte payload (so one zero padding byte follows) and then
+        # corrupts that padding byte.
+        def u32(value: int) -> bytes:
+            return value.to_bytes(4, "big")
+
+        pubkey = xdr_codec.PublicKey(
+            key_type=xdr_codec.PUBLIC_KEY_TYPE_ED25519, ed25519=b"\x11" * 32
+        )
+        envelope = xdr_codec.TransactionEnvelope(
+            envelope_type=xdr_codec.ENVELOPE_TYPE_TX,
+            v1=xdr_codec.TransactionV1Envelope(
+                tx=xdr_codec.Transaction(
+                    source_account=xdr_codec.MuxedAccount(
+                        key_type=xdr_codec.KEY_TYPE_ED25519,
+                        ed25519=b"\x11" * 32,
+                    ),
+                    fee=100,
+                    seq_num=1,
+                    cond=xdr_codec.Preconditions(
+                        precond_type=xdr_codec.PRECOND_NONE
+                    ),
+                    memo=xdr_codec.Memo(
+                        memo_type=xdr_codec.MEMO_TEXT, text="abc"
+                    ),
+                    operations=[],
+                    ext=xdr_codec.TransactionExt(ext_type=0),
+                ),
+                signatures=[],
+            ),
+        )
+        account_entry = xdr_codec.LedgerEntry(
+            last_modified_ledger_seq=1,
+            entry_type=xdr_codec.LEDGER_ENTRY_TYPE_ACCOUNT,
+            account=xdr_codec.AccountEntry(
+                account_id=pubkey,
+                balance=0,
+                seq_num=0,
+                num_sub_entries=0,
+                inflation_dest=None,
+                flags=0,
+                home_domain="abc",
+                thresholds=b"\x01\x02\x03\x04",
+                signers=(),
+            ),
+        )
+        data_entry = xdr_codec.LedgerEntry(
+            last_modified_ledger_seq=1,
+            entry_type=xdr_codec.LEDGER_ENTRY_TYPE_DATA,
+            data=xdr_codec.DataEntry(
+                account_id=pubkey, data_name=b"abc", data_value=b""
+            ),
+        )
+        contract_code_entry = xdr_codec.LedgerEntry(
+            last_modified_ledger_seq=1,
+            entry_type=xdr_codec.LEDGER_ENTRY_TYPE_CONTRACT_CODE,
+            contract_code=xdr_codec.ContractCodeEntry(
+                hash=b"\x55" * 32, code=b"abc"
+            ),
+        )
+        cases = {
+            "Memo::TEXT": (
+                "TransactionEnvelope",
+                envelope,
+                u32(xdr_codec.MEMO_TEXT) + u32(3) + b"abc\x00",
+            ),
+            "HomeDomain": (
+                "LedgerEntry",
+                account_entry,
+                u32(3) + b"abc\x00",
+            ),
+            "DataName": (
+                "LedgerEntry",
+                data_entry,
+                u32(3) + b"abc\x00",
+            ),
+            "ContractCode": (
+                "LedgerEntry",
+                contract_code_entry,
+                u32(3) + b"abc\x00",
+            ),
+        }
+        for label, (type_name, value, marker) in cases.items():
+            with self.subTest(field=label):
+                raw = xdr_codec.encode_xdr(type_name, value)
+                index = raw.index(marker)
+                pad_index = index + len(marker) - 1
+                self.assertEqual(raw[pad_index], 0)
+                corrupted = bytearray(raw)
+                corrupted[pad_index] = 0xFF
+                with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+                    xdr_codec.decode_xdr(type_name, bytes(corrupted))
+                self.assertIn("non-zero padding", str(caught.exception))
+
+    def test_writer_integer_methods_reject_bool_and_non_int(self) -> None:
+        for method_name in (
+            "write_int32",
+            "write_uint32",
+            "write_int64",
+            "write_uint64",
+        ):
+            for bad in (True, False, 1.0, "1", None, b"\x00"):
+                with self.subTest(method=method_name, value=bad):
+                    writer = xdr_codec.XdrWriter()
+                    with self.assertRaises(xdr_codec.XdrCodecError):
+                        getattr(writer, method_name)(bad)
+
+    def test_writer_integer_methods_enforce_bounds(self) -> None:
+        specs = {
+            "write_int32": (
+                xdr_codec.XdrReader.read_int32,
+                -(1 << 31),
+                (1 << 31) - 1,
+            ),
+            "write_uint32": (
+                xdr_codec.XdrReader.read_uint32,
+                0,
+                (1 << 32) - 1,
+            ),
+            "write_int64": (
+                xdr_codec.XdrReader.read_int64,
+                -(1 << 63),
+                (1 << 63) - 1,
+            ),
+            "write_uint64": (
+                xdr_codec.XdrReader.read_uint64,
+                0,
+                (1 << 64) - 1,
+            ),
+        }
+        for method_name, (reader_method, low, high) in specs.items():
+            for valid in (low, high):
+                with self.subTest(method=method_name, value=valid):
+                    writer = xdr_codec.XdrWriter()
+                    getattr(writer, method_name)(valid)
+                    reader = xdr_codec.XdrReader(writer.to_bytes())
+                    self.assertEqual(reader_method(reader), valid)
+            for invalid in (low - 1, high + 1):
+                with self.subTest(method=method_name, value=invalid):
+                    writer = xdr_codec.XdrWriter()
+                    with self.assertRaises(xdr_codec.XdrCodecError):
+                        getattr(writer, method_name)(invalid)
+
     def test_length_prefix_larger_than_input(self) -> None:
         # Length prefix claims 1000 bytes, but buffer has 4 bytes
         bad_len = (2).to_bytes(4, "big") + (1).to_bytes(4, "big") + (b"\x55" * 32) + (1000).to_bytes(4, "big")
@@ -709,6 +854,104 @@ class CreateContractCodecTests(unittest.TestCase):
             xdr_codec._encode_create_contract_args(xdr_codec.XdrWriter(), v1.create_contract, True)
         with self.assertRaises(xdr_codec.XdrCodecError):
             xdr_codec._encode_create_contract_args(xdr_codec.XdrWriter(), v2.create_contract, False)
+
+
+class EncodeLimitTests(unittest.TestCase):
+    """Encode-time vector limits for operations, signatures and signers (issue #741)."""
+
+    def _payment_operation(self) -> xdr_codec.Operation:
+        return xdr_codec.Operation(
+            source_account=None,
+            body=xdr_codec.OperationBody(
+                op_type=xdr_codec.OPERATION_TYPE_PAYMENT,
+                payment=xdr_codec.PaymentOp(
+                    destination=xdr_codec.MuxedAccount(
+                        key_type=xdr_codec.KEY_TYPE_ED25519,
+                        ed25519=b"\x22" * 32,
+                    ),
+                    asset=xdr_codec.Asset(asset_type=xdr_codec.ASSET_TYPE_NATIVE),
+                    amount=1,
+                ),
+            ),
+        )
+
+    def _envelope(self, operations=(), signatures=()):
+        return xdr_codec.TransactionEnvelope(
+            envelope_type=xdr_codec.ENVELOPE_TYPE_TX,
+            v1=xdr_codec.TransactionV1Envelope(
+                tx=xdr_codec.Transaction(
+                    source_account=xdr_codec.MuxedAccount(
+                        key_type=xdr_codec.KEY_TYPE_ED25519,
+                        ed25519=b"\x11" * 32,
+                    ),
+                    fee=100,
+                    seq_num=1,
+                    cond=xdr_codec.Preconditions(
+                        precond_type=xdr_codec.PRECOND_NONE
+                    ),
+                    memo=xdr_codec.Memo(memo_type=xdr_codec.MEMO_NONE),
+                    operations=list(operations),
+                    ext=xdr_codec.TransactionExt(ext_type=0),
+                ),
+                signatures=list(signatures),
+            ),
+        )
+
+    def _account_entry(self, signers):
+        return xdr_codec.LedgerEntry(
+            last_modified_ledger_seq=1,
+            entry_type=xdr_codec.LEDGER_ENTRY_TYPE_ACCOUNT,
+            account=xdr_codec.AccountEntry(
+                account_id=xdr_codec.PublicKey(
+                    key_type=xdr_codec.PUBLIC_KEY_TYPE_ED25519,
+                    ed25519=b"\x11" * 32,
+                ),
+                balance=0,
+                seq_num=0,
+                num_sub_entries=0,
+                inflation_dest=None,
+                flags=0,
+                home_domain="",
+                thresholds=b"\x01\x02\x03\x04",
+                signers=tuple(signers),
+            ),
+        )
+
+    def test_operations_over_max_are_rejected_on_encode(self) -> None:
+        ops = [self._payment_operation() for _ in range(xdr_codec.MAX_OPS_PER_TX)]
+        self.assertEqual(len(ops), 100)
+        xdr_codec.encode_xdr("TransactionEnvelope", self._envelope(operations=ops))
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.encode_xdr(
+                "TransactionEnvelope",
+                self._envelope(operations=ops + [self._payment_operation()]),
+            )
+        self.assertIn(
+            "operations count 101 exceeds maximum 100", str(caught.exception)
+        )
+
+    def test_signatures_over_max_are_rejected_on_encode(self) -> None:
+        sig = xdr_codec.DecoratedSignature(hint=b"\x00" * 4, signature=b"")
+        sigs = [sig] * xdr_codec.MAX_SIGNATURES
+        self.assertEqual(len(sigs), 20)
+        xdr_codec.encode_xdr("TransactionEnvelope", self._envelope(signatures=sigs))
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.encode_xdr(
+                "TransactionEnvelope", self._envelope(signatures=sigs + [sig])
+            )
+        self.assertIn(
+            "signatures count 21 exceeds maximum 20", str(caught.exception)
+        )
+
+    def test_signers_over_max_are_rejected_on_encode(self) -> None:
+        signer = xdr_codec.Signer(key_type=0, key=b"\x11" * 32, weight=1)
+        signers = [signer] * 20
+        xdr_codec.encode_xdr("LedgerEntry", self._account_entry(signers))
+        with self.assertRaises(xdr_codec.XdrCodecError) as caught:
+            xdr_codec.encode_xdr(
+                "LedgerEntry", self._account_entry(signers + [signer])
+            )
+        self.assertIn("signers count 21 exceeds maximum 20", str(caught.exception))
 
 
 class LedgerEntryCodecTests(unittest.TestCase):
