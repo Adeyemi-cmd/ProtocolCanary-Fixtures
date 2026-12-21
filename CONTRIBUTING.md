@@ -190,8 +190,11 @@ suite runs it against the shipped schema (`tests/test_validate.py`), so a
 validator change that adds, removes, or renames a rule — a new XDR `type`, a
 new RPC `method`, a newly required field, a new capability, and so on —
 fails CI unless the same pull request updates `schemas/fixture-v1.schema.json`
-to match. `python3 tools/validate/schema_sync.py` runs the check on its own
-and exits non-zero on any disagreement.
+to match. The same check compares the `surface` and `requiredCapabilities`
+enums in `schemas/registry-v1.schema.json` with the validator, so a new
+surface or capability must be added there too.
+`python3 tools/validate/schema_sync.py` runs the check on its own and exits
+non-zero on any disagreement.
 
 The fixture format is versioned: `schemas/fixture-v1.schema.json` is titled
 "Protocol Canary fixture (schema_version 1)". **Every protocol pack must
