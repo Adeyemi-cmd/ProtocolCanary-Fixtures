@@ -20,8 +20,13 @@ class StrictJSONTests(unittest.TestCase):
                 load_json(text, "manifest")
 
     def test_deep_nesting_is_a_one_line_input_error(self) -> None:
-        with self.assertRaisesRegex(JSONInputError, "nesting is too deep"):
+        # Interpreters differ: most hit their recursion limit here, while newer
+        # CPython 3.14 releases parse this depth. Either is acceptable; a raw
+        # RecursionError (or any other exception) escaping is not.
+        try:
             load_json("[" * 100_000 + "]" * 100_000, "record")
+        except JSONInputError as error:
+            self.assertIn("nesting is too deep", str(error))
 
     def test_oversized_integer_is_a_one_line_input_error(self) -> None:
         with self.assertRaises(JSONInputError) as caught:
