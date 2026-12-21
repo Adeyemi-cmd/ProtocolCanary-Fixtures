@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-fee-bump-inner-tx-unknown-discriminant",
+  "fixtureSha256": "073b06bafc39a1c3d03487ad04af67c366a6e1d42adde0535c97e3d1af2aff4d",
+  "method": "structural",
+  "checkedAt": "2026-12-19T22:42:25Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

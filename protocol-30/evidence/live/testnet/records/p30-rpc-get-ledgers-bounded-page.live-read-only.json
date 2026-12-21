@@ -1,0 +1,19 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-rpc-get-ledgers-bounded-page",
+  "fixtureSha256": "51ca946c35628af0c0dab6254ce7e8a7bdfd74fd45a379247f4f6e2779021f30",
+  "method": "live-read-only",
+  "checkedAt": "2026-12-20T13:22:42Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-capture-live",
+    "version": "unknown"
+  },
+  "outcome": "matched",
+  "network": {
+    "name": "testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "observedProtocol": 30
+  },
+  "endpointHost": "soroban-testnet.stellar.org",
+  "evidenceRef": "protocol-30/evidence/live/testnet/captures/get-ledgers.p30-rpc-get-ledgers-bounded-page.json"
+}

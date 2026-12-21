@@ -20,6 +20,7 @@ SCHEMA = json.loads((REPO_ROOT / "schemas" / "verification-v1.schema.json").read
 
 _SHA = re.compile(r"^[0-9a-f]{64}$")
 _HOST = re.compile(r"^[^/:?#@]+$")
+_CHECKED_AT = re.compile(SCHEMA["properties"]["checkedAt"]["pattern"])
 _METHODS = ("structural", "source-checked", "live-read-only", "live-simulation")
 _LIVE = ("live-read-only", "live-simulation")
 _OUTCOMES = ("matched", "mismatched")
@@ -37,7 +38,10 @@ def check_record(record: dict) -> None:
     assert isinstance(record["fixtureId"], str) and record["fixtureId"]
     assert _SHA.match(record["fixtureSha256"]), "fixtureSha256 must be 64 lowercase hex"
     assert record["method"] in _METHODS
-    datetime.strptime(record["checkedAt"], "%Y-%m-%dT%H:%M:%SZ")  # RFC 3339 UTC
+    assert _CHECKED_AT.fullmatch(record["checkedAt"]), "checkedAt must be RFC 3339 UTC"
+    datetime.strptime(
+        record["checkedAt"].split(".")[0].rstrip("Z"), "%Y-%m-%dT%H:%M:%S"
+    )
     verifier = record["verifier"]
     assert isinstance(verifier.get("name"), str) and verifier["name"]
     assert isinstance(verifier.get("version"), str) and verifier["version"]
@@ -114,6 +118,41 @@ class VerificationSchemaTest(unittest.TestCase):
         with self.assertRaises(_VIOLATION):
             check_record(record)
 
+    def test_live_null_network_fails(self) -> None:
+        record = copy.deepcopy(LIVE_RECORD)
+        record["network"] = None
+        with self.assertRaises(_VIOLATION):
+            check_record(record)
+
+    def test_live_null_endpoint_host_fails(self) -> None:
+        record = copy.deepcopy(LIVE_RECORD)
+        record["endpointHost"] = None
+        with self.assertRaises(_VIOLATION):
+            check_record(record)
+
+    def test_non_utc_and_malformed_checked_at_fail(self) -> None:
+        for bad in (
+            "2026-10-10",
+            "2026-10-10 04:00:00Z",
+            "2026-10-10T04:00:00",
+            "2026-10-10T04:00:00+00:00",
+            "2026-10-10T04:00:00+02:00",
+            "2026-10-10T04:00:00z",
+            "2026-13-10T04:00:00Z",
+            "2026-10-10T25:00:00Z",
+            "2026-10-10T04:00:00Z\n",
+        ):
+            with self.subTest(checkedAt=bad):
+                record = copy.deepcopy(LIVE_RECORD)
+                record["checkedAt"] = bad
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+    def test_utc_checked_at_with_fractional_seconds_validates(self) -> None:
+        record = copy.deepcopy(LIVE_RECORD)
+        record["checkedAt"] = "2026-10-10T04:00:00.123Z"
+        check_record(record)
+
     def test_undeclared_property_rejected(self) -> None:
         record = copy.deepcopy(LIVE_RECORD)
         record["surprise"] = 1
@@ -127,6 +166,130 @@ class VerificationSchemaTest(unittest.TestCase):
             check_record(record)
         record = copy.deepcopy(LIVE_RECORD)
         record["verificationVersion"] = 2
+        with self.assertRaises(_VIOLATION):
+            check_record(record)
+
+    def test_missing_required_top_level_fields_fail(self) -> None:
+        for field in (
+            "verificationVersion",
+            "fixtureId",
+            "fixtureSha256",
+            "method",
+            "checkedAt",
+            "verifier",
+            "outcome",
+        ):
+            with self.subTest(missing=field):
+                record = copy.deepcopy(OFFLINE_RECORD)
+                del record[field]
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+    def test_empty_fixture_id_and_invalid_sha_boundaries_fail(self) -> None:
+        record = copy.deepcopy(OFFLINE_RECORD)
+        record["fixtureId"] = ""
+        with self.assertRaises(_VIOLATION):
+            check_record(record)
+
+        for bad_sha in ("a" * 63, "a" * 65, "A" * 64, "g" * 64):
+            with self.subTest(fixtureSha256=bad_sha):
+                record = copy.deepcopy(OFFLINE_RECORD)
+                record["fixtureSha256"] = bad_sha
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+    def test_invalid_method_and_outcome_fail(self) -> None:
+        for bad_method in ("", "live", "offline", "source_checked"):
+            with self.subTest(method=bad_method):
+                record = copy.deepcopy(LIVE_RECORD)
+                record["method"] = bad_method
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+        for bad_outcome in ("", "passed", "failed", "unknown"):
+            with self.subTest(outcome=bad_outcome):
+                record = copy.deepcopy(LIVE_RECORD)
+                record["outcome"] = bad_outcome
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+    def test_live_simulation_requires_network_and_endpoint_host(self) -> None:
+        for field in ("network", "endpointHost"):
+            for value in (None, "REMOVE"):
+                with self.subTest(field=field, value=value):
+                    record = copy.deepcopy(LIVE_RECORD)
+                    record["method"] = "live-simulation"
+                    if value == "REMOVE":
+                        del record[field]
+                    else:
+                        record[field] = value
+                    with self.assertRaises(_VIOLATION):
+                        check_record(record)
+
+    def test_invalid_verifier_fails(self) -> None:
+        for field in ("name", "version"):
+            with self.subTest(missing=field):
+                record = copy.deepcopy(OFFLINE_RECORD)
+                del record["verifier"][field]
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+            with self.subTest(empty=field):
+                record = copy.deepcopy(OFFLINE_RECORD)
+                record["verifier"][field] = ""
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+        record = copy.deepcopy(OFFLINE_RECORD)
+        record["verifier"]["extra"] = "unexpected"
+        with self.assertRaises(_VIOLATION):
+            check_record(record)
+
+    def test_invalid_network_fails(self) -> None:
+        for field in ("name", "passphrase", "observedProtocol"):
+            with self.subTest(missing=field):
+                record = copy.deepcopy(LIVE_RECORD)
+                del record["network"][field]
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+        for field in ("name", "passphrase"):
+            with self.subTest(empty=field):
+                record = copy.deepcopy(LIVE_RECORD)
+                record["network"][field] = ""
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+        for bad_proto in (-1, "29", 29.5):
+            with self.subTest(observedProtocol=bad_proto):
+                record = copy.deepcopy(LIVE_RECORD)
+                record["network"]["observedProtocol"] = bad_proto
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+        record = copy.deepcopy(LIVE_RECORD)
+        record["network"]["extra"] = "unexpected"
+        with self.assertRaises(_VIOLATION):
+            check_record(record)
+
+    def test_invalid_endpoint_host_and_evidence_ref_fail(self) -> None:
+        for bad_host in (
+            "",
+            "https://horizon-testnet.stellar.org",
+            "horizon-testnet.stellar.org:443",
+            "horizon-testnet.stellar.org/ledgers",
+            "user@horizon-testnet.stellar.org",
+            "horizon-testnet.stellar.org?foo=bar",
+            "horizon-testnet.stellar.org#frag",
+        ):
+            with self.subTest(endpointHost=bad_host):
+                record = copy.deepcopy(LIVE_RECORD)
+                record["endpointHost"] = bad_host
+                with self.assertRaises(_VIOLATION):
+                    check_record(record)
+
+        record = copy.deepcopy(LIVE_RECORD)
+        record["evidenceRef"] = ""
         with self.assertRaises(_VIOLATION):
             check_record(record)
 

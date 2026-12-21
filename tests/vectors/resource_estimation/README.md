@@ -43,6 +43,20 @@ CI checks offline, kept out of the consumable corpus.
 | `p28-soroban-sim-resource-fee-matches-transaction-data.toml` | `decimals()` | `SorobanTransactionData.resourceFee` inside `transactionData` equals the response's `minResourceFee`. |
 | `p28-soroban-sim-resource-pure-read-footprint.toml` | `symbol()` | A read-only accessor is estimated as read-only: one-entry `readOnly` footprint naming the invoked contract, empty `readWrite`, zero `diskReadBytes` and `writeBytes`. |
 
+Two additional **staged structural vectors** (JSON, not fixtures) cover
+`simulateTransaction` response shapes that `canary-soroban` cannot assert yet:
+
+| File | Case | What it verifies |
+|---|---|---|
+| `p28-soroban-sim-restore-preamble.json` | successful simulation with archived entries | `restorePreamble.minResourceFee` is a positive int64-shaped decimal string and `restorePreamble.transactionData` decodes byte-exactly to a one-entry read-only `SorobanTransactionData` whose `resourceFee` equals `minResourceFee`. |
+| `p28-soroban-sim-error-budget-exceeded.json` | simulation error `Error(Budget, ExceededLimit)` | The stable `SCE_BUDGET`/`SCEC_EXCEEDED_LIMIT` host error pair, rendered as `Error(Budget, ExceededLimit)`, and that its `[expect]` block validates against the shipped schema without invented consumed-count fields. |
+
+Both vectors are **structural, not live captures**: they are kept outside
+`protocol-28/` so the loader never parses them, and `tests/test_sim_resource_fixtures.py`
+and `tests/test_sim_error_fixtures.py` verify them offline. `restorePreamble` is
+not a field `canary-rpc`'s `SimulationResponse` deserializes, and a live budget
+exhaustion needs a deployed contract the reserved SAC cannot provide.
+
 All three invoke the reserved, network-wide testnet Stellar Asset Contract for
 native XLM from the all-zero unfunded account — the same deterministic setup
 [`p28-soroban-native-asset-name`](../../../protocol-28/soroban/p28-soroban-native-asset-name.toml)
@@ -69,6 +83,11 @@ bounds-shaped rather than equality-shaped; the one equality it offers,
 response and so cannot go stale.
 
 ## Promotion criteria
+
+The same promotion rule applies to the two staged structural vectors: they move
+into `protocol-28/soroban/` only once the engine has a released assertion kind
+for `restorePreamble` or budget-error observation and a deterministic live
+observation is recorded.
 
 Move these files into `protocol-28/soroban/`, merge the proposed fragment into
 `schemas/fixture-v1.schema.json`, extend `SOROBAN_EXPECT_KINDS` /

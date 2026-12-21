@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-rpc-get-ledgers-pagination-xdr-format",
+  "fixtureSha256": "de33a8aaf01ca58becbc1f67866861c187846faf9b88fea0bdfc8228c42f6d5c",
+  "method": "structural",
+  "checkedAt": "2026-12-20T02:22:22Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "8031707"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

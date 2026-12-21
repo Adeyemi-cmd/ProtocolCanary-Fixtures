@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-xdr-cap0088-stellar-value-invalid-ext-discriminant-decode-failure",
+  "fixtureSha256": "67a536e308af2b44ba97ffaa5fbd71fb57d2e56a48bd15a26c1121c64462b703",
+  "method": "structural",
+  "checkedAt": "2026-12-19T21:33:33Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "e1be01fc5985f57abd440b0160966e65c556449e"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

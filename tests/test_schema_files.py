@@ -93,6 +93,9 @@ JAVASCRIPT_LITE_SCOPE = {
     # tests/test_schema.py validates real `validate.py --format json` output
     # against the validator-report schema with jsonschema_lite.
     "validator-report-v1.schema.json": "tests/test_schema.py",
+    # tests/test_cap87_ml_dsa_vectors.py validates all three CAP-87 ML-DSA
+    # vector corpus files against the CAP-87 corpus schema with jsonschema_lite.
+    "cap87-ml-dsa-corpus-v1.schema.json": "tests/test_cap87_ml_dsa_vectors.py",
 }
 
 # The schemas jsonschema_lite is never used with as-is, and what validates

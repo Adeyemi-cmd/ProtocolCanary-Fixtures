@@ -1,0 +1,57 @@
+# Protocol 28 / LedgerEntry: a `CONTRACT_DATA` entry with an `SCV_BYTES` key of five bytes (so three padding bytes follow it) and an `SCV_BOOL` value of `true` round-trips
+#
+# What this tests:
+# a `CONTRACT_DATA` ledger entry at contract 0x22.. whose key is an `SCV_BYTES` key of five bytes (so three padding bytes follow it)
+# and whose value is an `SCV_BOOL` value of `true`, with the V0 ext arms.
+#
+# Why it matters:
+# `SCV_BYTES` is variable-length opaque data padded to four bytes, and `SCV_BOOL` is a full 32-bit word. A five-byte key makes the padding visible: a decoder that forgets it reads the value from the wrong offset.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `struct ContractDataEntry` — Stellar-ledger-entries.x lines 490-497; `enum ContractDataDurability` — lines 485-488;
+#   * `struct LedgerEntry` — lines 548-586;
+#   * `union SCVal` — Stellar-contract.x lines 254-316; `enum SCValType` — lines 26-81; `typedef SCVal SCVec<>` — line 242;
+#     `typedef SCMapEntry SCMap<>` — line 243; `struct SCMapEntry` — lines 318-322; `struct Int128Parts` — lines 149-152;
+#     `typedef opaque SCBytes<>` and `typedef string SCString<>` — lines 9-10; `typedef string SCSymbol<SCSYMBOL_LIMIT>` — line 12
+#     (`SCSYMBOL_LIMIT` = 32, line 11); `union SCAddress` — lines 206-222.
+#
+# Expected result and where it comes from: kind = "roundtrip" means a
+# decoder must accept this entry and re-encoding it must reproduce
+# value_base64 byte for byte, not merely an equal value. The payload was
+# produced by a program that builds the typed value with the official
+# `stellar-xdr 28.0.1` crate and serialises it with
+# to_xdr_base64(Limits::none()), never hand-assembled. Generation
+# expression, recorded verbatim:
+#
+#   LedgerEntry { last_modified_ledger_seq: 1_234_582, data: LedgerEntryData::ContractData(ContractDataEntry { ext: ExtensionPoint::V0, contract: ScAddress::Contract(ContractId(Hash([0x22; 32]))), key: ScVal::Bytes(ScBytes(BytesM::try_from(vec![0xde, 0xad, 0xbe, 0xef, 0x01]).unwrap())), durability: ContractDataDurability::Persistent, val: ScVal::Bool(true) }), ext: LedgerEntryExt::V0 }
+
+#
+# Generated and checked on 2026-12-19 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694), rustc 1.99.0 (b940084d7 2026-09-28).
+# The same program asserted the crate's own round trip: from_xdr_base64
+# returned Ok and re-encoding the decoded value reproduced the encoding
+# exactly.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger entry: the 0x22-filled contract id, the 0x33-filled address key and
+# the arbitrary numbers, strings and byte strings are fixed placeholders, no
+# secret key is used or represented anywhere. Nothing here was observed on a
+# network.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x
+
+id = "p28-xdr-ledger-entry-contract-data-bytes-key-bool-value"
+protocol = 28
+surface = "xdr"
+category = "ledger-entry"
+description = "A `CONTRACT_DATA` `LedgerEntry` with an `SCV_BYTES` key of five bytes (so three padding bytes follow it) and an `SCV_BOOL` value of `true` round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x"
+
+type = "LedgerEntry"
+kind = "roundtrip"
+value_base64 = "ABLWlgAAAAYAAAAAAAAAASIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiAAAADQAAAAXerb7vAQAAAAAAAAEAAAAAAAAAAQAAAAA="

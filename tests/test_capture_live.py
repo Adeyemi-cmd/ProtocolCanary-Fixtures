@@ -55,13 +55,24 @@ class CaptureLiveTests(unittest.TestCase):
         self.assertEqual(summary.failures, [])
         self.assertEqual(
             sorted(path.name for path in (self.output / "captures").glob("*.json")),
-            ["get-latest-ledger.json", "get-network.json"],
+            [
+                "get-fee-stats.json",
+                "get-health.json",
+                "get-latest-ledger.json",
+                "get-ledgers.p28-rpc-get-ledgers-pagination-xdr-format.json",
+                "get-network.json",
+                "get-version-info.json",
+            ],
         )
         self.assertEqual(
             [path.name for path in self.records()],
             [
+                "p28-rpc-fee-stats.live-read-only.json",
+                "p28-rpc-get-ledgers-pagination-xdr-format.live-read-only.json",
+                "p28-rpc-health.live-read-only.json",
                 "p28-rpc-latest-ledger.live-read-only.json",
                 "p28-rpc-network.live-read-only.json",
+                "p28-rpc-version-info.live-read-only.json",
             ],
         )
 
@@ -158,9 +169,12 @@ class CaptureLiveTests(unittest.TestCase):
                 PACK,
                 output_dir=self.output,
                 local_endpoint=server.url,
-                capture_methods=["getVersionInfo"],
+                capture_methods=["getVersionInfo", "getHealth", "getFeeStats"],
             )
-            self.assertEqual(set(server.requests), set(capture_live.READ_ONLY_METHODS))
+            self.assertEqual(
+                set(server.requests),
+                set(capture_live.READ_ONLY_METHODS) | {"getLedgers"},
+            )
         self.assertTrue((self.output / "captures" / "get-version-info.json").is_file())
 
     def test_the_captures_carry_no_credentials(self) -> None:
@@ -618,7 +632,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
             "getVersionInfo": {"protocolVersion": 29},
         }
         with mock.patch.object(
-            capture_live, "capture_method", side_effect=lambda _url, method, _id, _timeout: answers[method]
+            capture_live, "capture_method", side_effect=lambda _url, method, *_args: answers[method]
         ):
             summary = capture_live.run(
                 PACK29,
@@ -870,10 +884,20 @@ class CaptureLiveUnitTests(unittest.TestCase):
         fixtures = capture_live.load_rpc_fixtures(PACK)
         self.assertEqual(
             sorted(fixture["id"] for fixture in fixtures),
-            ["p28-rpc-latest-ledger", "p28-rpc-network"],
+            [
+                "p28-rpc-fee-stats",
+                "p28-rpc-get-ledgers-pagination-xdr-format",
+                "p28-rpc-health",
+                "p28-rpc-latest-ledger",
+                "p28-rpc-network",
+                "p28-rpc-version-info",
+            ],
         )
         for fixture in fixtures:
-            self.assertIn(fixture["live_method"], capture_live.READ_ONLY_METHODS)
+            self.assertIn(
+                fixture["live_method"],
+                set(capture_live.READ_ONLY_METHODS) | set(capture_live.PAGED_METHODS),
+            )
             self.assertRegex(fixture["sha256"], r"^[0-9a-f]{64}$")
 
     # -------------------------------------------------------- the run failures
@@ -944,7 +968,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
 
     def test_a_capture_that_cannot_be_written_is_reported(self) -> None:
         with mock.patch.object(
-            Path, "write_bytes", side_effect=OSError("write failed")
+            capture_live, "write_bytes_atomic", side_effect=OSError("write failed")
         ):
             with self.assertRaises(capture_live.CaptureError) as raised:
                 capture_live.write_documents([(Path("capture.json"), {"a": 1})])
@@ -976,7 +1000,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
                 )
         self.assertEqual(code, 1)
         self.assertIn("FAILED", stderr.getvalue())
-        self.assertIn("Captures: 1", stdout.getvalue())
+        self.assertIn("Captures: 5", stdout.getvalue())
 
     def test_require_matched_fails_when_zero_fixture_checks_executed(self) -> None:
         endpoint = capture_live.Endpoint(
@@ -1014,7 +1038,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
                     ]
                 )
         self.assertEqual(code, 1)
-        self.assertIn("Checks: executed=2 passed=0 failed=2 skipped=0", stdout.getvalue())
+        self.assertIn("Checks: executed=6 passed=0 failed=6 skipped=0", stdout.getvalue())
         self.assertIn("--require-matched", stderr.getvalue())
 
     def test_the_command_prints_the_reasons_a_fixture_did_not_match(self) -> None:
@@ -1259,6 +1283,300 @@ class RenderJsonFormatTests(unittest.TestCase):
 
     def test_non_ascii_text_is_written_as_utf8_not_escaped(self) -> None:
         self.assertIn("é", capture_live.render_json({"name": "é"}))
+
+
+class PagedCaptureTests(unittest.TestCase):
+    """Bounded getLedgers and getTransactions captures (issue #699)."""
+
+    METHODS = (("get-ledgers", "getLedgers", "ledgers"), ("get-transactions", "getTransactions", "transactions"))
+    START = mock_rpc.LATEST_LEDGER - 10
+
+    def setUp(self) -> None:
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+
+    def pack(self, *fixtures: tuple[str, str, str]) -> Path:
+        """A pack of paged fixtures, each given as (id, method, request TOML)."""
+        pack = Path(tempfile.mkdtemp(dir=self.root)) / "protocol-30"
+        pack.mkdir()
+        for fixture_id, method, request in fixtures:
+            (pack / f"{fixture_id}.toml").write_text(
+                f'id = "{fixture_id}"\nprotocol = 30\nsurface = "rpc"\ncategory = "pagination"\n'
+                'description = "d"\nsource_reference = "https://developers.stellar.org/docs"\n'
+                f'method = "{method}"\n{request}\n'
+                '[[assert]]\nkind = "field-type"\nfield = "cursor"\nexpected_type = "string"\n',
+                encoding="utf-8",
+            )
+        return pack
+
+    @staticmethod
+    def request(limit: int = 2, start: int | None = None, cursor: str | None = None) -> str:
+        text = "[request]\n" + (f"startLedger = {start}\n" if start is not None else "")
+        text += f"[request.pagination]\nlimit = {limit}\n"
+        return text + (f'cursor = "{cursor}"\n' if cursor is not None else "")
+
+    def capture(self, pack: Path, server: mock_rpc.MockRpcServer, **options):
+        output = Path(tempfile.mkdtemp(dir=self.root))
+        return capture_live.run(
+            pack, output_dir=output, local_endpoint=server.url, version="test", **options
+        )
+
+    def test_first_page_and_cursor_follow_up_are_separate_captures(self) -> None:
+        for method, rpc, listing in self.METHODS:
+            with self.subTest(method=method), mock_rpc.MockRpcServer(protocol=30) as server:
+                first = self.pack(("first", method, self.request(start=self.START)))
+                summary = self.capture(first, server)
+                page = summary.documents[1][1]["response"]["result"]
+                self.assertEqual(len(page[listing]), 2)
+
+                both = self.pack(
+                    ("first", method, self.request(start=self.START)),
+                    ("next", method, self.request(cursor=page["cursor"])),
+                )
+                summary = self.capture(both, server)
+                self.assertEqual(summary.failures, [])
+                self.assertEqual([o for _, o, _ in summary.outcomes], ["matched", "matched"])
+                self.assertEqual(
+                    [path.name for path in summary.captures],
+                    ["get-network.json", f"{method}.first.json", f"{method}.next.json"],
+                )
+                captures = {path.name: json.loads(path.read_text(encoding="utf-8")) for path in summary.captures}
+                pages = [captures[f"{method}.{name}.json"] for name in ("first", "next")]
+                key = "sequence" if listing == "ledgers" else "ledger"
+                self.assertEqual(
+                    [record[key] for page in pages for record in page["response"]["result"][listing]],
+                    [self.START + offset for offset in range(4)],
+                )
+
+                # The capture holds exactly what was sent, so it can be repeated.
+                expected = [
+                    {"startLedger": self.START, "pagination": {"limit": 2}},
+                    {"pagination": {"limit": 2, "cursor": page_cursor(pages[0])}},
+                ]
+                self.assertEqual([page["request"]["params"] for page in pages], expected)
+                self.assertEqual(server.params[-2:], expected)
+                self.assertEqual(server.requests[-3:], ["getNetwork", rpc, rpc])
+
+                for path in summary.records:
+                    record = json.loads(path.read_text(encoding="utf-8"))
+                    self.assertTrue(
+                        record["evidenceRef"].endswith(f"{method}.{record['fixtureId']}.json")
+                    )
+
+    def test_an_empty_page_echoes_the_cursor(self) -> None:
+        for (method, _rpc, listing), cursor in zip(
+            self.METHODS, ("4294967294", "9223372032559808512"), strict=True
+        ):
+            with self.subTest(method=method), mock_rpc.MockRpcServer(protocol=30) as server:
+                summary = self.capture(
+                    self.pack(("empty", method, self.request(cursor=cursor))), server
+                )
+                result = summary.documents[1][1]["response"]["result"]
+                self.assertEqual(result[listing], [])
+                self.assertEqual(result["cursor"], cursor)
+                self.assertEqual(summary.outcomes, [("empty", "matched", [])])
+
+    def test_the_limit_bounds_are_inclusive(self) -> None:
+        for method, _rpc, listing in self.METHODS:
+            for limit in (1, capture_live.MAX_PAGE_LIMIT):
+                with self.subTest(method=method, limit=limit), mock_rpc.MockRpcServer(protocol=30) as server:
+                    pack = self.pack(("edge", method, self.request(limit, start=self.START)))
+                    summary = self.capture(pack, server)
+                    self.assertEqual(len(summary.documents[1][1]["response"]["result"][listing]), limit)
+
+    def test_a_request_out_of_bounds_is_refused_before_any_call(self) -> None:
+        self.assertEqual(capture_live.MAX_PAGE_LIMIT, 10)
+        ok = f"startLedger = {self.START}\n"
+        cases = {
+            "no request table": ("", "request"),
+            "no pagination": (f"[request]\n{ok}", "explicit limit"),
+            "no limit": ('[request.pagination]\ncursor = "1"\n', "pagination.limit"),
+            "no starting point": (self.request(), "exactly one"),
+            "both starting points": (self.request(start=self.START, cursor="1"), "exactly one"),
+            "limit 0": (self.request(0, start=self.START), "pagination.limit"),
+            "limit 11": (self.request(11, start=self.START), "1..=10"),
+            "limit 50": (self.request(50, start=self.START), "1..=10"),
+            "boolean limit": (f"[request]\n{ok}[request.pagination]\nlimit = true\n", "pagination.limit"),
+            "ledger 0": (self.request(start=0), "startLedger"),
+            "negative ledger": (self.request(start=-1), "startLedger"),
+            "ledger past uint32": (self.request(start=2**32), "startLedger"),
+            "range past the last ledger": (self.request(2, start=2**32 - 1), "startLedger|ends past"),
+            "end ledger": (f"[request]\n{ok}endLedger = 1\n[request.pagination]\nlimit = 1\n", "endLedger"),
+            "unknown pagination key": (self.request(start=self.START) + "page = 1\n", "page"),
+            "empty cursor": (self.request(cursor=""), "cursor"),
+            "text cursor": (self.request(cursor="abc"), "cursor"),
+            "signed cursor": (self.request(cursor="-1"), "cursor"),
+            "padded cursor": (self.request(cursor="01"), "cursor"),
+            "non-ASCII digits": (self.request(cursor="\u0661"), "cursor"),
+            "cursor past the type": (self.request(cursor=str(2**63)), "cursor"),
+        }
+        with mock_rpc.MockRpcServer(protocol=30) as server:
+            for method, _rpc, _listing in self.METHODS:
+                for name, (request, message) in cases.items():
+                    with self.subTest(method=method, case=name):
+                        with self.assertRaisesRegex(capture_live.CaptureError, message):
+                            self.capture(self.pack(("bad", method, request)), server)
+            self.assertEqual(server.requests, [])
+
+    def test_the_largest_cursor_and_ledger_depend_on_the_method(self) -> None:
+        def problems(method: str, **page) -> list[str]:
+            start = {"startLedger": page.pop("start")} if "start" in page else {}
+            return capture_live.page_request_problems(
+                method, {**start, "pagination": {"limit": 1, **page}}
+            )
+
+        for method, ledger, cursor in (
+            ("getLedgers", 2**32 - 1, 2**32 - 2),
+            ("getTransactions", 2**31 - 1, 2**63 - 1),
+        ):
+            with self.subTest(method=method):
+                self.assertEqual(problems(method, start=ledger), [])
+                self.assertEqual(len(problems(method, start=ledger + 1)), 1)
+                self.assertEqual(problems(method, cursor=str(cursor)), [])
+                self.assertEqual(len(problems(method, cursor=str(cursor + 1))), 1)
+
+    def test_failed_and_malformed_answers_leave_no_capture_and_no_record(self) -> None:
+        behaviors = (
+            mock_rpc.BEHAVIOR_ERROR,
+            mock_rpc.BEHAVIOR_MALFORMED,
+            mock_rpc.BEHAVIOR_RPC_ERROR,
+            mock_rpc.BEHAVIOR_NO_RESULT,
+            mock_rpc.BEHAVIOR_WRONG_ID,
+            mock_rpc.BEHAVIOR_NOT_OBJECT,
+            mock_rpc.BEHAVIOR_RESULT_NOT_OBJECT,
+        )
+        for method, rpc, _listing in self.METHODS:
+            pack = self.pack(("page", method, self.request(start=self.START)))
+            for behavior in behaviors:
+                with self.subTest(method=method, behavior=behavior):
+                    with mock_rpc.MockRpcServer(protocol=30, behaviors={rpc: behavior}) as server:
+                        summary = self.capture(pack, server)
+                    self.assertEqual([name for name, _ in summary.failures], [rpc])
+                    self.assertEqual([path.name for path in summary.captures], ["get-network.json"])
+                    self.assertEqual(summary.records, [])
+
+    def test_a_timeout_leaves_no_capture_and_no_record(self) -> None:
+        for method, rpc, _listing in self.METHODS:
+            with self.subTest(method=method), mock_rpc.MockRpcServer(
+                protocol=30, behaviors={rpc: mock_rpc.BEHAVIOR_HANG}, hang_seconds=2.0
+            ) as server:
+                pack = self.pack(("page", method, self.request(start=self.START)))
+                summary = self.capture(pack, server, timeout=1.0)
+                self.assertIn("did not answer within", summary.failures[0][1])
+                self.assertEqual(summary.records, [])
+
+    def test_an_oversized_answer_is_refused(self) -> None:
+        for method, _rpc, _listing in self.METHODS:
+            with self.subTest(method=method), mock_rpc.MockRpcServer(protocol=30) as server:
+                pack = self.pack(("page", method, self.request(10, start=self.START)))
+                # Large enough for getNetwork, too small for a page of ten.
+                with mock.patch.object(capture_live, "MAX_RESPONSE_BYTES", 400):
+                    summary = self.capture(pack, server)
+                self.assertIn("larger than the 400 byte limit", summary.failures[0][1])
+                self.assertEqual(summary.records, [])
+
+    def test_an_answer_that_is_not_one_bounded_page_is_refused(self) -> None:
+        for _method, rpc, listing in self.METHODS:
+            params = {"startLedger": 5, "pagination": {"limit": 1}}
+            good = {listing: [{}], "cursor": "5"}
+            self.assertEqual(capture_live.page_result_problems(rpc, params, good), [])
+            for change, message in (
+                ({listing: None}, "not an array"),
+                ({listing: [{}, {}]}, "more than the limit 1"),
+                ({listing: ["x"]}, "not an object"),
+                ({"cursor": None}, "'cursor'"),
+                ({"cursor": 5}, "'cursor'"),
+                ({"cursor": "abc"}, "'cursor'"),
+            ):
+                with self.subTest(method=rpc, change=change):
+                    problems = capture_live.page_result_problems(rpc, params, {**good, **change})
+                    self.assertEqual(len(problems), 1)
+                    self.assertIn(message, problems[0])
+
+    def test_paged_methods_need_a_fixture_and_the_allowlist_stays_closed(self) -> None:
+        self.assertEqual(
+            set(capture_live.ALLOWED_METHODS),
+            {
+                "getNetwork",
+                "getLatestLedger",
+                "getVersionInfo",
+                "getHealth",
+                "getFeeStats",
+                "getLedgers",
+                "getTransactions",
+            },
+        )
+        with mock_rpc.MockRpcServer(protocol=30) as server:
+            for _method, rpc, _listing in self.METHODS:
+                with self.subTest(method=rpc):
+                    with self.assertRaisesRegex(capture_live.CaptureError, "bounded request"):
+                        self.capture(PACK, server, capture_methods=[rpc])
+                    with self.assertRaisesRegex(capture_live.CaptureError, "is refused"):
+                        capture_live.capture_method(server.url, rpc, 1, 5.0)
+            for name in ("sendTransaction", "submitTransaction", "getEvents"):
+                with self.subTest(method=name):
+                    with self.assertRaisesRegex(capture_live.CaptureError, "not a read-only"):
+                        capture_live.capture_method(server.url, name, 1, 5.0, {"x": 1})
+            with self.assertRaisesRegex(capture_live.CaptureError, "takes no parameters"):
+                capture_live.capture_method(server.url, "getNetwork", 1, 5.0, {"x": 1})
+            self.assertEqual(server.requests, [])
+
+    def test_capture_method_rejects_duplicate_keys(self) -> None:
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        raw_body = b'{"jsonrpc":"2.0","id":1,"result":{"a":1,"a":2}}'
+
+        class _Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                # Drain the request and declare the body length: closing with
+                # unread request bytes resets the connection on macOS.
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw_body)))
+                self.end_headers()
+                self.wfile.write(raw_body)
+
+            def log_message(self, *args: object) -> None:
+                pass
+
+        httpd = HTTPServer(("127.0.0.1", 0), _Handler)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{httpd.server_address[1]}"
+            with self.assertRaisesRegex(capture_live.CaptureError, "not JSON"):
+                capture_live.capture_method(url, "getNetwork", 1, 5.0)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_blank_verifier_version_raises_capture_error(self) -> None:
+        with mock_rpc.MockRpcServer(protocol=30) as server:
+            for blank in ("", "   "):
+                with self.subTest(version=blank):
+                    with self.assertRaisesRegex(capture_live.CaptureError, "must not be blank"):
+                        capture_live.run(PACK, local_endpoint=server.url, version=blank)
+
+    def test_write_documents_uses_write_bytes_atomic(self) -> None:
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            target = Path(tmpdir) / "sub" / "doc.json"
+            with mock.patch.object(
+                capture_live, "write_bytes_atomic", wraps=capture_live.write_bytes_atomic
+            ) as spy:
+                written = capture_live.write_documents([(target, {"ok": True})])
+            self.assertEqual(written, [target])
+            self.assertEqual(spy.call_count, 1)
+            self.assertTrue(target.is_file())
+
+
+def page_cursor(capture: dict) -> str:
+    return capture["response"]["result"]["cursor"]
 
 
 if __name__ == "__main__":

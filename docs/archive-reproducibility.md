@@ -166,6 +166,12 @@ python3 tools/pack/archive_digests.py compare --results artifacts \
                         "python": ["3.11", "3.12", "3.13"]}'
 ```
 
+CI now measures this same platform/Python matrix independently for each of
+`protocol-28`, `protocol-29`, and `protocol-30`. Artifact names and downloads
+include the pack, so different packs are never compared to one another.
+Changes to any of those pack directories trigger the baseline. The historical
+measurement above still describes only protocol 28.
+
 The whole matrix runs in CI: `.github/workflows/archive-baseline.yml`
 (`workflow_dispatch`, plus `pull_request` and `push` on the paths that can
 change the digests). It uses `permissions: contents: read` and pinned action

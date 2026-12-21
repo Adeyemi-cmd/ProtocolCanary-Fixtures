@@ -1,0 +1,1 @@
+- Add Protocol 28 transaction-envelope fixtures for Soroban `InvokeContract` calls with arguments and for authorization entries (source-account and address credentials, nested sub-invocations), with two decode-failure fixtures.

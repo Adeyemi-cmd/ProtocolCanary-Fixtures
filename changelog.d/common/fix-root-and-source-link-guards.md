@@ -1,0 +1,1 @@
+- Harden root-file and source-link validators: reject invalid `--root` paths with exit code 2, disable git path quoting for root discovery, support HTTP CONNECT tunneling/TCP_NODELAY for pinned HTTPS link checks, and apply RPC/Friendbot service guards on redirect hops (including BOM-prefixed header URL scanning).

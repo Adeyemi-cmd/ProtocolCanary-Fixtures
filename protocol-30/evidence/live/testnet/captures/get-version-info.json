@@ -1,18 +1,18 @@
 {
-  "capturedAt": "2026-11-04T10:38:08Z",
+  "capturedAt": "2026-12-20T13:22:45Z",
   "endpointHost": "soroban-testnet.stellar.org",
   "request": {
     "jsonrpc": "2.0",
-    "id": 2,
+    "id": 6,
     "method": "getVersionInfo"
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 2,
+    "id": 6,
     "result": {
-      "version": "30.0.0-13e53516633c3ce1281c7edbacb607107d3a4e55",
-      "commitHash": "13e53516633c3ce1281c7edbacb607107d3a4e55",
-      "buildTimestamp": "2026-10-20T22:36:51",
+      "version": "30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d",
+      "commitHash": "6b6ec60c8bde5a93984b6290065d3882d384b25d",
+      "buildTimestamp": "2026-11-11T20:15:56",
       "captiveCoreVersion": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
       "protocolVersion": 30
     }

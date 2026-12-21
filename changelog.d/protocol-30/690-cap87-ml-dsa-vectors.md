@@ -1,0 +1,1 @@
+- Add Protocol 30 CAP-87 ML-DSA-44/65/87 public conformance vectors, independent seed-free verifier (`tools/ml-dsa-vectors/src/bin/verify.rs`), and hygiene tests ([PR #690](https://github.com/StellarCanary/ProtocolCanary-Fixtures/pull/690)).

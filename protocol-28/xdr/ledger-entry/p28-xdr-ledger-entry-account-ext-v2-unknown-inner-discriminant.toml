@@ -1,0 +1,53 @@
+# Protocol 28 / LedgerEntry: an `ACCOUNT` entry whose V2 nested ext discriminant is 2 is rejected
+#
+# What this tests:
+# a `LedgerEntry` whose `AccountEntryExtensionV2.ext` discriminant is 2. That union has the arms 0 (void) and 3 (V3) only.
+#
+# Why it matters:
+# The extension numbers are not consecutive (V1 holds a union with arm 2, V2 one with arm 3), so a decoder that
+# assumes `n` leads to `n+1` accepts the wrong number at one of the levels.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `struct AccountEntry` — Stellar-ledger-entries.x lines 190-217, with its inline ext union (case 1 is `AccountEntryExtensionV1`);
+#   * `struct AccountEntryExtensionV1` — lines 168-180; `struct AccountEntryExtensionV2` — lines 152-166;
+#     `struct AccountEntryExtensionV3` — lines 139-150;
+#   * `struct Liabilities` — lines 76-80; `typedef AccountID* SponsorshipDescriptor` — line 137;
+#   * `struct LedgerEntry` — lines 548-586.
+#
+# Malformation rule (documented, deterministic): this value_base64 is the
+# crate-produced encoding in p28-xdr-ledger-entry-account-ext-v3.toml
+# (156 bytes) with exactly one change: the four bytes at offset 132
+# (the ext discriminant inside `AccountEntryExtensionV2`) are 0x00000002 (2) instead of 0x00000003 (3). Every other byte is unchanged,
+# so the only thing wrong with the value is that discriminant.
+#
+# Expected result and where it comes from: kind = "decode-failure" means the
+# value must not decode.
+#
+# Generated and checked on 2026-12-19 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694), rustc 1.99.0 (b940084d7 2026-09-28).
+# LedgerEntry::from_xdr_base64(.., Limits::none()) returned Err(Invalid) for this
+# input, and Ok for the unmodified encoding it was derived from.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger entry: the 0x11-, 0x33-, 0x44-, 0x55-, 0x56-, 0x66- and 0x77-filled
+# keys are fixed placeholders, no secret key is used or represented anywhere,
+# and the balances, liabilities, sequence numbers and ledger numbers are
+# arbitrary constants. Nothing here was observed on a network.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x
+
+id = "p28-xdr-ledger-entry-account-ext-v2-unknown-inner-discriminant"
+protocol = 28
+surface = "xdr"
+category = "ledger-entry"
+description = "An `ACCOUNT` `LedgerEntry` whose AccountEntryExtensionV2 ext discriminant is the undefined value 2 is correctly rejected"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x"
+
+type = "LedgerEntry"
+kind = "decode-failure"
+value_base64 = "ABLWiwAAAAAAAAAAEREREREREREREREREREREREREREREREREREREREREREAAAAABfXhAAAAAAAAAAAqAAAAAAAAAAAAAAAAAAAADGV4YW1wbGUudGVzdAEAAAAAAAAAAAAAAQAAAAAAD0JAAAAAAAAehIAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAEtRQAAAAAGqxO4AAAAAA"

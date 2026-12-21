@@ -1,0 +1,1 @@
+Cache Cargo dependencies and engine builds by resolved engine commit and locked inputs; allow manual protocol-30 drift checks while keeping protocol 28 as the scheduled default. Measure archive reproducibility separately for protocol 28, 29 and 30 and disable persisted checkout credentials in every workflow.

@@ -1,0 +1,48 @@
+# Protocol 28 / ScVal: an `SCV_ERROR` with an unknown `SCErrorType` discriminant is rejected.
+#
+# What this tests:
+# a decoder must reject an `SCError` whose type discriminant is 10, the first value past
+# `SCE_AUTH` = 9. Complements p28-xdr-scval-error-auth-unexpected-size.toml, the accepted maximum.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `enum SCErrorType` -- Stellar-contract.x lines 106-117 (SCE_CONTRACT = 0 ... SCE_AUTH = 9);
+#     `enum SCErrorCode` -- lines 119-130 (SCEC_ARITH_DOMAIN = 0 ... SCEC_UNEXPECTED_SIZE = 9);
+#     `union SCError` -- lines 134-154: SCE_CONTRACT carries a uint32 contractCode, every other
+#     SCErrorType carries an SCErrorCode.
+#   * `enum SCValType` -- Stellar-contract.x lines 26-81; `union SCVal` -- lines 254-316.
+#
+# Why it matters:
+# An unknown discriminant has no defined payload layout, so a decoder cannot know how many bytes
+# follow. One that guessed (for example by reading a uint32) would resynchronise on the wrong bytes.
+#
+# Malformation rule (documented, deterministic):
+# the 12-byte encoding of `ScVal::Error(ScError::Contract(0))` (SCV_ERROR 2, SCE_CONTRACT 0,
+# code 0) with exactly one word changed: the SCErrorType at offset 4 is set from 0 to 10. The
+# SCV_ERROR discriminant and the trailing word are unchanged.
+#
+# Expected result and where it comes from: kind = "decode-failure". Checked with the official
+# `stellar-xdr` crate on 2026-12-20 (UTC): ScVal::from_xdr_base64(.., Limits::none()) returns
+# Err ("xdr value invalid") for this input, while the unmodified source value it was derived from
+# decodes and round-trips with the same crate. The rejection is the out-of-range enum value alone:
+# the value is complete, correctly sized and has no trailing bytes.
+#
+# Crate: official `stellar-xdr` 28.0.0 (features base64 and std); rustc 1.98.1 (48a229cea 2026-09-01); checked 2026-12-20 (UTC). Protocol-Canary's canary-xdr pins 28.0.1 for Protocol 28, which was not available offline when this was written, so the check ran against 28.0.0.
+#
+# Is it deterministic: Yes. A fixed value and a fixed single-field mutation.
+#
+# Every byte is a synthetic structural value, not a capture of a real network object, and nothing
+# here was observed on a network or accepted by a host.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract.x
+
+id = "p28-xdr-scval-error-type-out-of-range"
+protocol = 28
+surface = "xdr"
+category = "scval"
+description = "An `ScVal::Error` whose SCErrorType is 10, one above SCE_AUTH, is correctly rejected, not silently accepted"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract.x"
+
+type = "ScVal"
+kind = "decode-failure"
+value_base64 = "AAAAAgAAAAoAAAAA"

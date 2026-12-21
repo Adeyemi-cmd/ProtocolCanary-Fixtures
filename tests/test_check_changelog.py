@@ -74,6 +74,24 @@ class TestAddedFragmentGitDiff(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "git executable not found"):
                 get_git_added_fragments("main", Path.cwd())
 
+    def test_explicit_base_does_not_try_fallback_refs(self) -> None:
+        calls: list[list[str]] = []
+        failed = MagicMock(returncode=1, stderr="fatal: Needed a single revision")
+
+        def run(cmd, **kwargs):
+            calls.append(cmd)
+            return failed
+
+        with patch("subprocess.run", side_effect=run):
+            with self.assertRaises(RuntimeError) as ctx:
+                get_git_added_fragments(
+                    "missing-base", Path.cwd(), allow_fallback=False
+                )
+        self.assertIn("missing-base", str(ctx.exception))
+        self.assertIn("fatal: Needed a single revision", str(ctx.exception))
+        self.assertEqual(len(calls), 1)
+        self.assertIn("missing-base^{commit}", calls[0])
+
 
 class TestPathClassification(unittest.TestCase):
     """Test path normalization, changelog detection, and governed path classification."""
@@ -227,6 +245,28 @@ class TestCheckChangelogCoreRules(unittest.TestCase):
             added_fragments=[],
         )
         self.assertFalse(result.passed)
+
+    def test_bom_only_fragment_is_rejected_as_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fragment = root / CHANGELOG_FRAGMENT
+            fragment.parent.mkdir(parents=True)
+            fragment.write_bytes(b"\xef\xbb\xbf")
+            empty = check_changelog(
+                ["tools/pack/pack.py", CHANGELOG_FRAGMENT],
+                repo_root=root,
+                added_fragments=[CHANGELOG_FRAGMENT],
+            )
+            self.assertFalse(empty.passed)
+            self.assertIn("non-empty UTF-8 Markdown", empty.message)
+
+            fragment.write_bytes(b"\xef\xbb\xbf- BOM plus text.\n")
+            valid = check_changelog(
+                ["tools/pack/pack.py", CHANGELOG_FRAGMENT],
+                repo_root=root,
+                added_fragments=[CHANGELOG_FRAGMENT],
+            )
+            self.assertTrue(valid.passed)
 
     def test_added_fragment_must_be_non_empty_utf8(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -539,6 +579,53 @@ class TestGitDiffHelper(unittest.TestCase):
                 get_git_diff_files("nonexistent_ref_12345")
             self.assertIn("git diff failed for base ref", str(ctx.exception))
 
+    def test_get_git_diff_files_explicit_base_does_not_fall_back(self) -> None:
+        calls: list[list[str]] = []
+        failed = MagicMock(returncode=128, stderr="fatal: bad revision")
+
+        def run(cmd, **kwargs):
+            calls.append(cmd)
+            return failed
+
+        with patch("subprocess.run", side_effect=run):
+            with self.assertRaises(RuntimeError) as ctx:
+                get_git_diff_files("missing-base", allow_fallback=False)
+        self.assertIn("missing-base", str(ctx.exception))
+        self.assertIn("fatal: bad revision", str(ctx.exception))
+        self.assertEqual(len(calls), 2)
+        for cmd in calls:
+            self.assertIn("missing-base", " ".join(cmd))
+            self.assertFalse(
+                any(arg in {"origin/main", "main", "FETCH_HEAD"} for arg in cmd), cmd
+            )
+
+    def test_get_git_diff_files_default_base_falls_back(self) -> None:
+        calls: list[list[str]] = []
+        results = [
+            MagicMock(returncode=128, stderr="fatal: bad revision"),
+            MagicMock(returncode=128, stderr="fatal: bad revision"),
+            MagicMock(returncode=0, stdout="tools/example.py\n", stderr=""),
+        ]
+
+        def run(cmd, **kwargs):
+            calls.append(cmd)
+            return results[min(len(calls) - 1, len(results) - 1)]
+
+        with patch("subprocess.run", side_effect=run):
+            files = get_git_diff_files("origin/main")
+        self.assertEqual(files, ["tools/example.py"])
+        self.assertTrue(any(cmd[-1] == "main...HEAD" for cmd in calls))
+
+    def test_git_diff_disables_path_quoting_for_non_ascii_paths(self) -> None:
+        mock_res = MagicMock(
+            returncode=0, stdout="protocol-28/xdr/caf\u00e9.toml\n", stderr=""
+        )
+        with patch("subprocess.run", return_value=mock_res) as run:
+            files = get_git_diff_files("HEAD")
+        self.assertEqual(files, ["protocol-28/xdr/caf\u00e9.toml"])
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[:4], ["git", "-c", "core.quotePath=false", "diff"])
+
 
 class TestCliInterface(unittest.TestCase):
     """Test CLI invocation, stdin handling, and summary file output."""
@@ -662,6 +749,26 @@ class TestCliInterface(unittest.TestCase):
                 code = main(["--base", "invalid_ref"])
         self.assertEqual(code, 2)
         self.assertIn("Error determining changed files via git", stderr.getvalue())
+
+    def test_cli_with_invalid_explicit_base_does_not_fall_back(self) -> None:
+        calls: list[list[str]] = []
+        failed = MagicMock(returncode=128, stderr="fatal: bad revision 'missing-base'")
+
+        def run(cmd, **kwargs):
+            calls.append(cmd)
+            return failed
+
+        stderr = io.StringIO()
+        with patch("tools.validate.check_changelog.subprocess.run", side_effect=run):
+            with patch("sys.stderr", stderr):
+                code = main(["--base", "missing-base"])
+        self.assertEqual(code, 2)
+        self.assertIn("missing-base", stderr.getvalue())
+        self.assertTrue(calls)
+        for cmd in calls:
+            self.assertFalse(
+                any(arg in {"origin/main", "main", "FETCH_HEAD"} for arg in cmd), cmd
+            )
 
     def test_cli_with_base_flag_called_process_error(self) -> None:
         stderr = io.StringIO()

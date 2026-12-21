@@ -1,0 +1,1 @@
+- Add Protocol 28 fixtures for the `CLAIMABLE_BALANCE`, `LIQUIDITY_POOL` and `CONFIG_SETTING` ledger-entry arms, `PRECOND_V2` preconditions, and the `CREATE_CONTRACT` and `CREATE_CONTRACT_V2` host functions, with decode-failure cases.

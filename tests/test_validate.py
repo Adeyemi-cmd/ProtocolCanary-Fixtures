@@ -2676,7 +2676,7 @@ class SchemaSyncTests(unittest.TestCase):
 
     def test_schema_lists_every_validator_xdr_type_in_the_same_order(self) -> None:
         # F-050: the validator's set and the schema's enum must name exactly
-        # the same five types, in the order decoder.rs lists them.
+        # the same seven types, in the order decoder.rs lists them.
         block = schema_sync.surface_block(self.schema, "xdr")
         assert block is not None
         self.assertEqual(
@@ -2687,6 +2687,8 @@ class SchemaSyncTests(unittest.TestCase):
                 "ScVal",
                 "TransactionEnvelope",
                 "LedgerEntry",
+                "LedgerHeader",
+                "LedgerCloseMeta",
             ],
         )
         self.assertEqual(
@@ -3751,6 +3753,24 @@ class EvidenceCommandLineTests(unittest.TestCase):
         self.assertIn("line 1", err)
         self.assertIn("U+200B", err)
 
+    def test_duplicate_fixture_and_method_records_fail(self) -> None:
+        self.write("first.json", self.record())
+        self.write("second.json", self.record())
+        code, _, err = self.run_main("--evidence", str(self.evidence))
+        self.assertEqual(code, 1)
+        self.assertIn("duplicate verification record", err)
+        self.assertIn(repr(self.fixture_id), err)
+        self.assertIn("structural", err)
+        self.assertIn("first.json", err)
+        self.assertIn("second.json", err)
+
+    def test_same_fixture_with_different_methods_is_not_a_duplicate(self) -> None:
+        self.write("structural.json", self.record())
+        self.write("source.json", self.record(method="source-checked"))
+        code, out, err = self.run_main("--evidence", str(self.evidence))
+        self.assertEqual(code, 0, err)
+        self.assertIn("2 evidence record(s) valid", out)
+
     def test_without_the_flag_nothing_changes(self) -> None:
         self.write("bad.json", {"verificationVersion": 9})
         code, out, _ = self.run_main()
@@ -3918,6 +3938,16 @@ class PortableFixtureNameTests(unittest.TestCase):
                     report.errors,
                 )
 
+    @unittest.skipIf(
+        os.name == "nt",
+        "Windows refuses to create the invalid path names; test_portable_names checks them directly",
+    )
+    def test_non_portable_names_inside_git_directories_are_skipped(self) -> None:
+        for name in (".git/con.toml", "nested/.git/bad./a.toml"):
+            with self.subTest(name=name):
+                report = self.run_validation(name)
+                self.assertEqual(report.errors, [])
+
     def test_portable_names_and_unicode_lookalikes_are_accepted(self) -> None:
         for name in (
             "console.toml",
@@ -3928,6 +3958,54 @@ class PortableFixtureNameTests(unittest.TestCase):
             with self.subTest(name=name):
                 report = self.run_validation(name)
                 self.assertEqual(report.errors, [])
+
+
+class SymlinkRejectionTests(unittest.TestCase):
+    """Issue #781: symlinks inside a pack directory are rejected."""
+
+    def run_with_link(self, make_link) -> validate.Report:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "pack"
+            root.mkdir()
+            write(root, "a.toml", VALID_XDR)
+            try:
+                make_link(root, Path(tmp))
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"this platform cannot create a symlink: {error}")
+            return validate.validate_directory(root)
+
+    def assert_symlink_rejected(self, report: validate.Report) -> None:
+        self.assertTrue(
+            any("symlinks and junctions are not allowed" in e for e in report.errors),
+            report.errors,
+        )
+
+    def test_symlink_to_a_pack_file_is_rejected(self) -> None:
+        report = self.run_with_link(
+            lambda root, tmp: (root / "link.toml").symlink_to(root / "a.toml")
+        )
+        self.assert_symlink_rejected(report)
+
+    def test_symlink_to_a_directory_is_rejected(self) -> None:
+        def make_link(root: Path, tmp: Path) -> None:
+            (root / "real").mkdir()
+            (root / "linked").symlink_to(root / "real", target_is_directory=True)
+
+        self.assert_symlink_rejected(self.run_with_link(make_link))
+
+    def test_broken_symlink_is_rejected(self) -> None:
+        report = self.run_with_link(
+            lambda root, tmp: (root / "broken.bin").symlink_to(root / "missing.bin")
+        )
+        self.assert_symlink_rejected(report)
+
+    def test_symlink_inside_git_directory_is_ignored(self) -> None:
+        def make_link(root: Path, tmp: Path) -> None:
+            (root / ".git").mkdir()
+            (root / ".git" / "link").symlink_to(root / "a.toml")
+
+        report = self.run_with_link(make_link)
+        self.assertEqual(report.errors, [])
 
 
 class FixtureFileReadingTests(unittest.TestCase):

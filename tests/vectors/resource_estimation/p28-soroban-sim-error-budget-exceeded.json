@@ -1,0 +1,16 @@
+{
+  "staged": true,
+  "kind": "simulation-error",
+  "method": "simulateTransaction",
+  "source_reference": "https://developers.stellar.org/docs/learn/fundamentals/contract-development/errors-and-debugging/debugging-errors",
+  "xdr_reference": "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract.x",
+  "note": "Staged structural error vector, not a live capture. It pins the stable host error pair SCE_BUDGET/SCEC_EXCEEDED_LIMIT rendered as Error(Budget, ExceededLimit). Exhausting a CPU or memory budget needs a deployed contract; the reserved SAC cannot produce it, so this stays outside protocol-28/ until a deterministic invocation is available.",
+  "response": {
+    "error": "HostError: Error(Budget, ExceededLimit)",
+    "events": []
+  },
+  "expect": {
+    "kind": "simulation-error",
+    "message_contains": "Error(Budget, ExceededLimit)"
+  }
+}

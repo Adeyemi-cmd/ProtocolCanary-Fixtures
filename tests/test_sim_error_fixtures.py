@@ -43,6 +43,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 VALIDATE_PATH = REPO_ROOT / "tools" / "validate" / "validate.py"
 PACK = REPO_ROOT / "protocol-28"
 SOROBAN_DIR = PACK / "soroban"
+STAGED_DIR = REPO_ROOT / "tests" / "vectors" / "resource_estimation"
+BUDGET_EXCEEDED_VECTOR_PATH = STAGED_DIR / "p28-soroban-sim-error-budget-exceeded.json"
 
 _spec = importlib.util.spec_from_file_location("validate", VALIDATE_PATH)
 validate = importlib.util.module_from_spec(_spec)
@@ -50,9 +52,9 @@ assert _spec.loader is not None
 sys.modules["validate"] = validate
 _spec.loader.exec_module(validate)
 
-# Every fixture in this suite. The IDs are also listed in
-# tests/test_pack_protocol_28.py's EXPECTED_IDS_BY_SURFACE, which asserts the
-# pack's inventory exactly; this list is the subset that asserts a simulation
+# The baseline fixtures in this suite. The IDs are also listed in
+# tests/test_pack_protocol_28.py's EXPECTED_IDS_BY_SURFACE, which requires this
+# baseline to remain present; this list is the subset that asserts a simulation
 # failure.
 SIM_ERROR_IDS = (
     "p28-soroban-sim-error-unknown-function",
@@ -178,9 +180,10 @@ class SimErrorFixtureTests(unittest.TestCase):
         self.assertEqual(self.report.errors, [])
 
     def test_every_expected_fixture_is_present(self) -> None:
-        self.assertEqual(
-            sorted(self.fixtures),
-            sorted([*SIM_ERROR_IDS, "p28-soroban-native-asset-name"]),
+        required = {*SIM_ERROR_IDS, "p28-soroban-native-asset-name"}
+        self.assertTrue(
+            required <= set(self.fixtures),
+            f"required baseline fixtures are missing: {sorted(required - set(self.fixtures))}",
         )
 
     def test_each_fixture_asserts_a_simulation_error(self) -> None:
@@ -374,10 +377,11 @@ class ResourceLimitErrorTests(unittest.TestCase):
             self.assertTrue(any("unexpected key" in e and field in e for e in errors), errors)
 
     def test_the_shipped_suite_does_not_fabricate_an_exhaustion_observation(self) -> None:
-        # The four shipped simulation-error fixtures were observed for
+        # The four baseline shipped simulation-error fixtures were observed for
         # unknown-function, missing-contract, arity and argument-type failures.
-        # None claims CPU or memory exhaustion; adding one without a live
-        # observation would be fabricated coverage.
+        # None claims CPU or memory exhaustion; the budget-exceeded case is a
+        # staged structural vector verified by StagedBudgetExceededVectorTests
+        # rather than a live fixture with a fabricated observation.
         for fixture_id in SIM_ERROR_IDS:
             fx = validate.load_fixture(
                 SOROBAN_DIR / f"{fixture_id}.toml", validate.Report()
@@ -386,6 +390,64 @@ class ResourceLimitErrorTests(unittest.TestCase):
             with self.subTest(fixture=fixture_id):
                 self.assertNotIn("ExceededLimit", needle)
                 self.assertNotIn("limit", fixture_id)
+
+
+class StagedBudgetExceededVectorTests(unittest.TestCase):
+    """The staged budget-exceeded vector (issue #732).
+
+    A live ``Error(Budget, ExceededLimit)`` observation needs an invocation
+    that exhausts the CPU or memory budget, which the reserved Stellar Asset
+    Contract cannot produce. The vector is therefore staged outside
+    ``protocol-28/`` as a structural case and verified here instead of being
+    shipped as a live fixture with a fabricated observation.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.vector = json.loads(BUDGET_EXCEEDED_VECTOR_PATH.read_text(encoding="utf-8"))
+
+    def test_vector_is_staged_and_outside_the_shipped_pack(self) -> None:
+        self.assertIs(self.vector["staged"], True)
+        self.assertEqual(self.vector["kind"], "simulation-error")
+        self.assertEqual(self.vector["method"], "simulateTransaction")
+        self.assertTrue(self.vector["source_reference"].startswith("https://"))
+        self.assertFalse(BUDGET_EXCEEDED_VECTOR_PATH.is_relative_to(PACK))
+        self.assertNotIn(
+            BUDGET_EXCEEDED_VECTOR_PATH.name,
+            [p.name for p in SOROBAN_DIR.glob("*.toml")],
+        )
+
+    def test_error_names_a_real_budget_exceeded_limit_pair(self) -> None:
+        error = self.vector["response"]["error"]
+        match = re.search(r"Error\(([A-Za-z]+), ([A-Za-z]+)\)", error)
+        self.assertIsNotNone(match, error)
+        self.assertEqual(match.groups(), ("Budget", "ExceededLimit"))
+        known_types = {rendered_error_name(name, "SCE_") for name in SC_ERROR_TYPES}
+        known_codes = {rendered_error_name(name, "SCEC_") for name in SC_ERROR_CODES}
+        self.assertIn(match.group(1), known_types)
+        self.assertIn(match.group(2), known_codes)
+        self.assertEqual(
+            self.vector["expect"]["message_contains"], "Error(Budget, ExceededLimit)"
+        )
+
+    def test_expect_block_is_accepted_by_the_shipped_validator(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            contents = BASE_FIXTURE.replace(
+                'id = "p28-soroban-example"',
+                'id = "p28-soroban-sim-error-budget-exceeded"',
+            ) + f'message_contains = "{self.vector["expect"]["message_contains"]}"\n'
+            (root / "budget.toml").write_text(contents, encoding="utf-8")
+            report = validate.validate_directory(root)
+        self.assertEqual(report.errors, [])
+
+    def test_vector_pins_no_live_varying_counts(self) -> None:
+        self.assertEqual(sorted(self.vector["response"]), ["error", "events"])
+        self.assertEqual(
+            sorted(self.vector["expect"]), ["kind", "message_contains"]
+        )
+        for field in ("consumed_instructions", "consumed_memory_bytes"):
+            self.assertNotIn(field, self.vector["expect"])
 
 
 class DeterminismTests(unittest.TestCase):

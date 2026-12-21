@@ -187,7 +187,9 @@ def diff_registries(old: dict, new: dict) -> dict:
                     "surface": before["surface"],
                 }
             )
-        elif before["sha256"] != after["sha256"]:
+        elif before["sha256"] != after["sha256"] or before.get("payloads") != after.get(
+            "payloads"
+        ):
             changed.append(
                 {
                     "id": identifier,
@@ -273,33 +275,59 @@ def render_json(diff: dict, old: dict, new: dict) -> str:
     return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
 
 
+def _md_code(value: str) -> str:
+    """Format *value* as an inline Markdown code span, escaping newlines and backticks."""
+    sanitized = value.replace("\r\n", "\\n").replace("\r", "\\n").replace("\n", "\\n")
+    max_run = 0
+    run = 0
+    for ch in sanitized:
+        if ch == "`":
+            run += 1
+            if run > max_run:
+                max_run = run
+        else:
+            run = 0
+    fence = "`" * (max_run + 1)
+    if sanitized.startswith("`") or sanitized.endswith("`"):
+        return f"{fence} {sanitized} {fence}"
+    return f"{fence}{sanitized}{fence}"
+
+
 def render_markdown(diff: dict, old: dict, new: dict) -> str:
     """A Markdown block for the CHANGELOG."""
     lines: list[str] = []
     if diff["added"]:
         lines.append("### Added")
         lines.extend(
-            f"- `{entry['id']}` (`{entry['path']}`)" for entry in diff["added"]
+            f"- {_md_code(entry['id'])} ({_md_code(entry['path'])})"
+            for entry in diff["added"]
         )
         lines.append("")
     if diff["removed"]:
         lines.append("### Removed")
         lines.extend(
-            f"- `{entry['id']}` (`{entry['path']}`)" for entry in diff["removed"]
+            f"- {_md_code(entry['id'])} ({_md_code(entry['path'])})"
+            for entry in diff["removed"]
         )
         lines.append("")
     if diff["changed"]:
         lines.append("### Changed")
-        lines.extend(
-            f"- `{entry['id']}` — sha256 `{entry['old_sha256']}` -> "
-            f"`{entry['new_sha256']}`"
-            for entry in diff["changed"]
-        )
+        for entry in diff["changed"]:
+            path_note = (
+                f" ({_md_code(entry['old_path'])} -> {_md_code(entry['new_path'])})"
+                if entry["old_path"] != entry["new_path"]
+                else ""
+            )
+            lines.append(
+                f"- {_md_code(entry['id'])}{path_note} — sha256 "
+                f"{_md_code(entry['old_sha256'])} -> {_md_code(entry['new_sha256'])}"
+            )
         lines.append("")
     if diff["moved"]:
         lines.append("### Moved")
         lines.extend(
-            f"- `{entry['id']}` — `{entry['old_path']}` -> `{entry['new_path']}`"
+            f"- {_md_code(entry['id'])} — "
+            f"{_md_code(entry['old_path'])} -> {_md_code(entry['new_path'])}"
             for entry in diff["moved"]
         )
         lines.append("")
@@ -368,11 +396,16 @@ def main(argv: list[str]) -> int:
     old = _summary(args.old, old_registry)
     new = _summary(args.new, new_registry)
     if args.format == "json":
-        sys.stdout.write(render_json(diff, old, new))
+        output = render_json(diff, old, new)
     elif args.format == "markdown":
-        sys.stdout.write(render_markdown(diff, old, new))
+        output = render_markdown(diff, old, new)
     else:
-        sys.stdout.write(render_text(diff, old, new))
+        output = render_text(diff, old, new)
+    buf = getattr(sys.stdout, "buffer", None)
+    if buf is not None:
+        buf.write(output.encode("utf-8"))
+    else:
+        sys.stdout.write(output)
     return 0
 
 

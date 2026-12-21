@@ -1,0 +1,32 @@
+# Protocol 30 / StellarValueExt: a truncated STELLAR_VALUE_EMPTY_TX_SET_MS
+# payload is rejected.
+#
+# Malformation rule: the first 120 bytes of the 228-byte encoding of
+# p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip. They hold the
+# complete body (txSetHash, closeTime, empty upgrades vector), the valid
+# discriminant 4 and the complete closeTimeMs, txSetHash and
+# previousLedgerHash. previousLedgerVersion and the signature are missing, so
+# the input ends cleanly between two fields of the payload.
+#
+# The official stellar-xdr 30.0.0 crate returns an unexpected-end-of-input
+# error ("failed to fill whole buffer") for this input.
+#
+# Every byte is synthetic. This fixture proves decoder rejection of malformed
+# XDR only: not consensus validity, signature verification or live ledger
+# behavior. It is not a network capture.
+#
+# CAP-88: https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0088.md
+# Generated XDR types at stellar/rs-stellar-xdr tag v30.0.0:
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/stellar_value_ext.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/stellar_value_proposed_ms_value.rs
+
+id = "p30-xdr-cap0088-stellar-value-empty-tx-set-ms-truncated-decode-failure"
+protocol = 30
+surface = "xdr"
+category = "cap-0088"
+description = "A StellarValue whose STELLAR_VALUE_EMPTY_TX_SET_MS payload ends before previousLedgerVersion is rejected"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0088.md"
+
+type = "StellarValue"
+kind = "decode-failure"
+value_base64 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZVPxewAAAAAAAAAEAAABi8/nSkAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM0RERERERERERERERERERERERERERERERERERERERERE"

@@ -1,0 +1,1 @@
+- Decode and re-encode the `AccountEntry` (V1, V2, V3), `TrustLineEntry` (V1, V2) and `LedgerEntry` (V1) ext arms in the independent codec, with seven Protocol 28 round-trip fixtures and four decode-failure fixtures for undefined ext discriminants.

@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-soroban-sim-error-unknown-function",
+  "fixtureSha256": "37595e1e6bbf9fa66664c5b61fd6fc69f551c99e74629c44ac3c4f74fb2d083d",
+  "method": "structural",
+  "checkedAt": "2026-12-20T02:27:56Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

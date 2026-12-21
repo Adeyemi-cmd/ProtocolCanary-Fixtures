@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -29,6 +30,7 @@ validate = support.validate
 evaluate = support.capture_live.evaluate_asserts
 
 VECTOR = "events/get-events-multitopic.toml"
+PACK_EVENT_VECTOR = "protocol-28/rpc/p28-rpc-get-events-pagination-xdr-format.toml"
 D06_MAX_FILTERS = 2
 UPSTREAM_MAX_FILTERS = 5
 CONTRACT_ID = "CADR3ZIARTBJDBDMNBXCKEVMSAETCPCJK3NPOHUQBOMF5LWPODMQU5RQ"
@@ -111,6 +113,16 @@ class EventVectorTests(unittest.TestCase):
         exit_code, stdout, _ = support.run_main([str(support.RPC_VECTORS / "events")])
         self.assertEqual(exit_code, 0)
         self.assertIn("OK: 1 fixture file(s) valid", stdout)
+
+    def test_the_protocol_pack_get_events_vector_has_pagination_and_xdr_format(self) -> None:
+        path = support.REPO_ROOT / PACK_EVENT_VECTOR
+        text = path.read_text(encoding="utf-8")
+        data = tomllib.loads(text)
+        self.assertEqual(support.run_validation({"a.toml": text}).errors, [])
+        self.assertEqual(data["method"], "get-events")
+        self.assertEqual(data["request"]["xdrFormat"], "base64")
+        self.assertEqual(data["request"]["pagination"]["limit"], 10)
+        self.assertGreaterEqual(data["request"]["endLedger"], data["request"]["startLedger"])
 
     def test_it_is_a_get_events_request_with_two_filters(self) -> None:
         self.assertEqual(self.data["method"], "get-events")

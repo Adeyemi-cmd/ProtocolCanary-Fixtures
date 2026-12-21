@@ -183,8 +183,15 @@ def extract_safely(archive: Path, destination: Path) -> int:
 
                 target = destination.joinpath(*name.split("/"))
                 if member.isdir():
-                    target.mkdir(parents=True, exist_ok=True)
+                    try:
+                        target.mkdir(parents=True, exist_ok=True)
+                    except (FileExistsError, IsADirectoryError):
+                        raise ArchiveError(
+                            f"{name!r} collides with an existing file or directory"
+                        ) from None
                     continue
+                if member.size < 0:
+                    raise ArchiveError(f"{name!r} has a negative size ({member.size})")
                 if member.size > MAX_FILE_BYTES:
                     raise ArchiveError(
                         f"{name!r} is {member.size} bytes, over the {MAX_FILE_BYTES}-byte limit"
@@ -197,10 +204,30 @@ def extract_safely(archive: Path, destination: Path) -> int:
                 source = stream.extractfile(member)
                 if source is None:
                     raise ArchiveError(f"{name!r} could not be read")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                # "xb": fail rather than overwrite or follow an existing link.
-                with open(target, "xb") as out:
-                    out.write(source.read(member.size + 1))
+                payload = source.read(member.size + 1)
+                if len(payload) != member.size:
+                    raise UnreadableArchive(
+                        f"cannot read the archive: {name!r} is truncated "
+                        f"(expected {member.size} bytes, got {len(payload)})"
+                    )
+                try:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    # "xb": fail rather than overwrite or follow an existing link.
+                    with open(target, "xb") as out:
+                        out.write(payload)
+                except (FileExistsError, IsADirectoryError):
+                    raise ArchiveError(
+                        f"{name!r} collides with an existing file or directory"
+                    ) from None
+                except PermissionError:
+                    # Windows reports opening a directory as PermissionError
+                    # rather than IsADirectoryError; only a real directory is a
+                    # collision, any other permission failure stays unreadable.
+                    if target.is_dir():
+                        raise ArchiveError(
+                            f"{name!r} collides with an existing file or directory"
+                        ) from None
+                    raise
                 os.chmod(target, 0o644)
                 written += 1
     except ArchiveError:

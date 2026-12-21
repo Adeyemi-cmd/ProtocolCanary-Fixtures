@@ -106,6 +106,8 @@ XDR_TYPES = {
     "ScVal",
     "TransactionEnvelope",
     "LedgerEntry",
+    "LedgerHeader",
+    "LedgerCloseMeta",
 }
 # Set of assertion kinds supported by canary-xdr for a given XDR value.
 # Must be kept in sync with canary-xdr's supported assertion kinds.
@@ -2289,13 +2291,40 @@ def check_portable_paths(root: Path, report: Report) -> None:
     """
     for path in sorted(root.rglob("*")):
         try:
-            relative = path.relative_to(root).as_posix()
+            relative_path = path.relative_to(root)
         except ValueError:  # pragma: no cover - rglob only yields descendants
             continue
+        if ".git" in relative_path.parts:
+            continue
+        relative = relative_path.as_posix()
         try:
             portable_names.check_path(relative)
         except portable_names.PortableNameError as error:
             report.error(path, f"non-portable file name: {error}")
+
+
+def check_symlinks(root: Path, report: Report) -> None:
+    """Reject symlinks (and Windows junctions on Python 3.12+) in a pack.
+
+    A pack must be self-contained regular files: a symlink can point outside
+    the pack, change meaning between checkout and archive extraction, or
+    duplicate content under a second name. Paths inside ``.git/`` are
+    repository metadata, not pack content, and are skipped.
+    """
+    for path in sorted(root.rglob("*")):
+        try:
+            relative_path = path.relative_to(root)
+        except ValueError:  # pragma: no cover - rglob only yields descendants
+            continue
+        if ".git" in relative_path.parts:
+            continue
+        is_junction = getattr(path, "is_junction", None)
+        if path.is_symlink() or (is_junction is not None and is_junction()):
+            report.error(
+                path,
+                "symlinks and junctions are not allowed inside a fixture pack: "
+                f"{relative_path.as_posix()}",
+            )
 
 
 def validate_directory(root: Path, seen_ids: dict[str, Path] | None = None) -> Report:
@@ -2311,6 +2340,7 @@ def validate_directory(root: Path, seen_ids: dict[str, Path] | None = None) -> R
     """
     report = Report()
     fixtures: list[Fixture] = []
+    check_symlinks(root, report)
     check_portable_paths(root, report)
 
     # Collect pack members per CF-02 section 2 and enforce limits.
@@ -2853,10 +2883,22 @@ def main(argv: list[str]) -> int:
         # same instant, so two records cannot disagree because the run
         # straddled a second boundary.
         now = datetime.now(UTC)
+        seen_records: dict[tuple[object, object], Path] = {}
         for path in evidence_files:
             record = validate_evidence_file(path, combined, now=now)
-            if record is not None:
-                check_evidence_against_fixtures(path, record, hashes, combined)
+            if record is None:
+                continue
+            key = (record.get("fixtureId"), record.get("method"))
+            first_path = seen_records.get(key)
+            if first_path is None:
+                seen_records[key] = path
+            else:
+                combined.error(
+                    path,
+                    f"duplicate verification record for fixtureId {key[0]!r} "
+                    f"and method {key[1]!r} (also recorded in {first_path})",
+                )
+            check_evidence_against_fixtures(path, record, hashes, combined)
 
     if args.format == "json":
         # One complete document on stdout and nothing else, so `| jq` and
