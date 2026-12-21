@@ -49,6 +49,12 @@ on:
 permissions:
   contents: read
 
+# Superseded pull request runs are cancelled, but pushes to main and manual
+# runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   # The cells the comparison job expects. It names the same cells as the
   # matrix below (GitHub does not allow the env context in a job's strategy):
@@ -63,6 +69,8 @@ jobs:
   digests:
     name: digests (${{ matrix.pack }}, ${{ matrix.os }}, python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    # Bounded so a stuck archive build cannot hold a runner for the 360-minute default.
+    timeout-minutes: 20
     strategy:
       # One failing cell must not hide the digests of the other cells.
       fail-fast: false
@@ -119,6 +127,8 @@ jobs:
     if: always()
     needs: digests
     runs-on: ubuntu-latest
+    # Bounded so a stuck comparison cannot hold a runner for the 360-minute default.
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:

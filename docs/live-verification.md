@@ -1,16 +1,15 @@
-# Scheduled live verification
+# Protocol 28 live verification
 
-This page documents the existing Protocol 28 workflow. Protocol 29 has a
-separate Testnet/Futurenet schedule and success gate documented in
-[Protocol 29 live verification](protocol-29-live-verification.md); the
-Protocol 28 schedule remains unchanged.
+This page documents the Protocol 28 workflow, which is manual only. Protocol 29
+has a separate Testnet/Futurenet workflow and success gate documented in
+[Protocol 29 live verification](protocol-29-live-verification.md).
 
-The job is the CF-04-E unit ("scheduled read-only verification job that
+The job is the CF-04-E unit (originally a "scheduled read-only verification job that
 saves captures"). It is issue [#368](https://github.com/StellarCanary/ProtocolCanary-Fixtures/issues/368).
 
 ## What it does
 
-On the schedule, the job:
+When dispatched, the job:
 
 1. calls the approved read-only JSON-RPC methods on the approved endpoint --
    nothing else, and with no credentials;
@@ -31,22 +30,12 @@ The script is [`tools/evidence/capture_live.py`](../tools/evidence/capture_live.
 the workflow is
 [`.github/workflows/live-evidence.yml`](../.github/workflows/live-evidence.yml).
 
-## The schedule
+## When it runs
 
-| | |
-|---|---|
-| Cron | `17 7 * * 1` -- weekly, Monday 07:17 UTC |
-| Where | the `schedule:` block of `.github/workflows/live-evidence.yml` |
-| Triggers | the schedule, and `workflow_dispatch` for a manual run |
-
-The minute is off the hour on purpose: the other scheduled jobs in this
-repository run at 05:17 and 06:00 UTC, and the top of the hour is when the
-GitHub Actions scheduler is busiest. Weekly is well inside decision D-05's
-30-day freshness window.
-
-**The Protocol 28 schedule is the existing workflow setting. Protocol 29's
-separate schedule is documented in
-[Protocol 29 live verification](protocol-29-live-verification.md).
+The Protocol 28 workflow is a manual historical diagnostic: it runs only on
+`workflow_dispatch`. Testnet has upgraded to Protocol 30, so a Protocol 28 run
+there reports a mismatch for every check, and the job fails. Current live
+coverage is in [Protocol 30 verification](protocol-30-live-verification.md).
 
 ## The endpoints and the methods
 
@@ -237,7 +226,7 @@ misbehave on purpose (`--fail-method`, `--hang-method`,
 
 ## Relationship to Protocol 29
 
-The Protocol 28 job remains scheduled in `.github/workflows/live-evidence.yml`.
+The Protocol 28 job in `.github/workflows/live-evidence.yml` is manual only.
 It does not write captures into the repository and does not define Protocol 29
 compatibility. Protocol 29 has its own workflow, endpoint matrix, network
 identity check and zero-execution failure condition, documented in

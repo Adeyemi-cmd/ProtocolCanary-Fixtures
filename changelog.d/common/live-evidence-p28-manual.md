@@ -1,0 +1,1 @@
+- The Protocol 28 `live-evidence` workflow is now manual only: Testnet runs Protocol 30, so its scheduled checks could not pass.

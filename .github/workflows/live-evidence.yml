@@ -1,26 +1,14 @@
-# Scheduled read-only verification job (issue #368, CF-04-E): capture live
-# read-only RPC evidence on the approved schedule and write CF-04
-# verification records for the pack's RPC fixtures.
+# Manual historical Protocol 28 live read-only diagnostic (issue #368, CF-04-E).
+# Testnet has upgraded to Protocol 30, so every Protocol 28 check there reports
+# a mismatch and this workflow is no longer run on a recurring schedule;
+# maintainers can still invoke it via workflow_dispatch to inspect Protocol 28
+# behavior. Current live coverage is protocol30-live-evidence.yml.
 #
-# The hand-taken captures in `protocol-29/evidence/testnet/` go stale. This
-# job keeps the evidence fresh inside decision D-05's 30-day window without
-# anyone having to remember to take it again.
-#
-# Non-blocking by design, like engine-drift.yml:
-#   - the workflow only runs on the weekly schedule or on manual dispatch --
-#     never on pull requests or pushes -- so it cannot gate a merge, and it
-#     must stay out of this repository's required checks;
 #   - `permissions` is read-only, no secrets are used, and the job makes only
 #     read-only JSON-RPC calls to the approved public endpoint;
 #   - it never writes to the repository: the captures and the records are
 #     uploaded as an artifact, even when a capture fails, so partial evidence
 #     and the command logs remain available for diagnosis.
-#
-# The schedule, the exact endpoints and the storage design are maintainer
-# decisions (issue #368 lists them as still open). Each one is in one place:
-# the cron line below, the endpoint list in tools/evidence/capture_live.py,
-# and the upload step at the end. Changing the storage design to a pull
-# request or a bot commit is a permission decision, and is not made here.
 #
 # Every action below is pinned to a full commit SHA (with the release tag in
 # a trailing comment), matching .github/workflows/validate.yml.
@@ -29,13 +17,6 @@
 name: live-evidence
 
 on:
-  schedule:
-    # Weekly, Monday 07:17 UTC. Off the hour -- validate.yml uses 06:00 and
-    # engine-drift.yml 05:17 -- to avoid the top-of-hour GitHub Actions
-    # scheduler congestion. Weekly is well inside D-05's 30-day freshness
-    # window; a daily run would call the endpoint 52 times a year for no
-    # extra freshness.
-    - cron: "17 7 * * 1"
   workflow_dispatch:
 
 permissions:

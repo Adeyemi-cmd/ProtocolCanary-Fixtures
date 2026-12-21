@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+# Superseded pull request runs are cancelled, but pushes to main, tags and
+# scheduled runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   validate:
     # A scheduled run exists to recheck documentation links, not to re-run
@@ -159,6 +165,8 @@ jobs:
     # the latest available prebuilt 3.11 binary on those platforms.
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
+    # Bounded so a stuck step cannot hold a runner for the 360-minute default: the four matrix legs run the full suite.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
