@@ -361,17 +361,78 @@ class SchemaValidationTests(unittest.TestCase):
         self.assertTrue(errors)
         self.assertTrue(any("message" in message for message in errors), errors)
 
-    def test_schema_allows_additional_properties(self) -> None:
-        """The schema allows additional properties for forward compatibility."""
-        report = {
-            "valid": True,
-            "errors": [],
-            "warnings": [],
-            "summary": {"roots": [], "fixtures": 0, "errors": 0, "warnings": 0},
-            "unknown_future_field": "this should be allowed",
-        }
+    def test_failing_run_reports_a_line_the_schema_accepts(self) -> None:
+        """A located diagnostic carries a 1-based line, which the schema allows."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_temp_toml("broken.toml", "id = \"p28-broken\"\nprotocol = \n", root)
+            report = run_validator_json(root)
 
+        lines = [entry["line"] for entry in report["errors"] if entry["line"] is not None]
+        self.assertTrue(lines, report["errors"])
+        self.assertTrue(all(line >= 1 for line in lines), lines)
         self.assertEqual(jsonschema_lite.validate(report, load_schema()), [])
+
+
+def sample_report() -> dict:
+    """A report with one located error and one unlocated warning."""
+    return {
+        "valid": False,
+        "errors": [
+            {"path": "protocol-28/x.toml", "id": "p28-x", "line": 1, "message": "bad"}
+        ],
+        "warnings": [
+            {"path": "protocol-28/y.toml", "id": None, "line": None, "message": "careful"}
+        ],
+        "summary": {"roots": ["protocol-28"], "fixtures": 0, "errors": 1, "warnings": 1},
+    }
+
+
+class SchemaBoundsTests(unittest.TestCase):
+    """Issue #714: closed objects and numeric bounds."""
+
+    def test_boundary_values_are_accepted(self) -> None:
+        # Zero counters, line 1 and a null line are all valid.
+        report = sample_report()
+        report["summary"].update(fixtures=0, errors=0, warnings=0)
+        self.assertEqual(jsonschema_lite.validate(report, load_schema()), [])
+
+    def test_negative_counters_are_rejected(self) -> None:
+        for counter in ("fixtures", "errors", "warnings"):
+            with self.subTest(counter=counter):
+                report = sample_report()
+                report["summary"][counter] = -1
+                self.assertEqual(
+                    jsonschema_lite.validate(report, load_schema()),
+                    [f"$.summary.{counter}: -1 is less than 0"],
+                )
+
+    def test_line_numbers_below_one_are_rejected(self) -> None:
+        for array in ("errors", "warnings"):
+            for line in (0, -1):
+                with self.subTest(array=array, line=line):
+                    report = sample_report()
+                    report[array][0]["line"] = line
+                    self.assertEqual(
+                        jsonschema_lite.validate(report, load_schema()),
+                        [f"$.{array}[0].line: {line} is less than 1"],
+                    )
+
+    def test_unknown_properties_are_rejected_at_every_level(self) -> None:
+        cases = [
+            ((), "$: unexpected property 'unknown_future_field'"),
+            (("summary",), "$.summary: unexpected property 'unknown_future_field'"),
+            (("errors", 0), "$.errors[0]: unexpected property 'unknown_future_field'"),
+            (("warnings", 0), "$.warnings[0]: unexpected property 'unknown_future_field'"),
+        ]
+        for where, message in cases:
+            with self.subTest(where=where):
+                report = sample_report()
+                node = report
+                for key in where:
+                    node = node[key]
+                node["unknown_future_field"] = "not part of the format"
+                self.assertEqual(jsonschema_lite.validate(report, load_schema()), [message])
 
 
 class SchemaContentTypeTests(unittest.TestCase):
@@ -389,6 +450,7 @@ class SchemaContentTypeTests(unittest.TestCase):
         self.assertEqual(summary_schema["properties"]["roots"]["items"]["type"], "string")
         for counter in ("fixtures", "errors", "warnings"):
             self.assertEqual(summary_schema["properties"][counter]["type"], "integer")
+            self.assertEqual(summary_schema["properties"][counter]["minimum"], 0)
 
     def test_diagnostics_are_pinned(self) -> None:
         """Errors and warnings must both be the four-field diagnostic object."""
@@ -409,6 +471,14 @@ class SchemaContentTypeTests(unittest.TestCase):
         self.assertEqual(diagnostic["properties"]["message"]["type"], "string")
         self.assertIn("null", diagnostic["properties"]["id"]["type"])
         self.assertIn("null", diagnostic["properties"]["line"]["type"])
+        self.assertEqual(diagnostic["properties"]["line"]["minimum"], 1)
+
+    def test_every_object_is_closed(self) -> None:
+        """validate.py emits exactly the declared keys, so none may be added."""
+        schema = load_schema()
+        self.assertIs(schema["additionalProperties"], False)
+        self.assertIs(schema["properties"]["summary"]["additionalProperties"], False)
+        self.assertIs(schema["$defs"]["diagnostic"]["additionalProperties"], False)
 
 
 if __name__ == "__main__":

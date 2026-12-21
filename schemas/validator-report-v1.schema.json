@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/StellarCanary/ProtocolCanary-Fixtures/main/schemas/validator-report-v1.schema.json",
   "title": "ProtocolCanary-Fixtures Validator Report",
-  "description": "Schema for the JSON report printed by `python3 tools/validate/validate.py --format json` (F-023). Key order at each level is part of the report format but is not enforced by this schema.",
+  "description": "Schema for the JSON report printed by `python3 tools/validate/validate.py --format json` (F-023). Key order at each level is part of the report format but is not enforced by this schema. Every object is closed: validate.py emits exactly the keys declared here, so an unknown key is rejected rather than silently accepted.",
   "type": "object",
   "properties": {
     "valid": {
@@ -36,23 +36,26 @@
         },
         "fixtures": {
           "type": "integer",
+          "minimum": 0,
           "description": "Number of *.toml fixture files discovered across all roots."
         },
         "errors": {
           "type": "integer",
+          "minimum": 0,
           "description": "Length of the top-level errors array."
         },
         "warnings": {
           "type": "integer",
+          "minimum": 0,
           "description": "Length of the top-level warnings array."
         }
       },
       "required": ["roots", "fixtures", "errors", "warnings"],
-      "additionalProperties": true
+      "additionalProperties": false
     }
   },
   "required": ["valid", "errors", "warnings", "summary"],
-  "additionalProperties": true,
+  "additionalProperties": false,
   "$defs": {
     "diagnostic": {
       "type": "object",
@@ -68,7 +71,8 @@
         },
         "line": {
           "type": ["integer", "null"],
-          "description": "1-based line number in the offending file, or null when it is not known."
+          "minimum": 1,
+          "description": "1-based line number in the offending file, or null when it is not known. minimum applies only to integers, so null still validates."
         },
         "message": {
           "type": "string",
@@ -76,7 +80,7 @@
         }
       },
       "required": ["path", "id", "line", "message"],
-      "additionalProperties": true
+      "additionalProperties": false
     }
   }
 }

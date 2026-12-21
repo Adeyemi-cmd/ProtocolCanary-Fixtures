@@ -1,0 +1,1 @@
+- Close every object in `schemas/validator-report-v1.schema.json` with `additionalProperties: false`, require the `summary` counts to be at least 0 and a diagnostic `line` to be at least 1 (#714).
