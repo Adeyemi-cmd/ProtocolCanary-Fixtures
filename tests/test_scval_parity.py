@@ -496,6 +496,55 @@ class ScValNegativeTests(unittest.TestCase):
                     with self.assertRaises(XdrDecodeError):
                         scval_xdr.decode(raw)
 
+    def test_contract_instance_storage_flag_boundaries_are_enforced(self) -> None:
+        executable = scval_xdr.CONTRACT_EXECUTABLE_STELLAR_ASSET.to_bytes(4, "big")
+        prefix = scval_xdr.SCV_CONTRACT_INSTANCE.to_bytes(4, "big") + executable
+
+        absent = scval_xdr.decode(prefix + (0).to_bytes(4, "big"))
+        self.assertEqual(
+            absent,
+            (
+                "contract-instance",
+                {"executable": {"type": "stellar-asset"}, "storage": None},
+            ),
+        )
+
+        present_empty = scval_xdr.decode(
+            prefix + (1).to_bytes(4, "big") + (0).to_bytes(4, "big")
+        )
+        self.assertEqual(
+            present_empty,
+            (
+                "contract-instance",
+                {"executable": {"type": "stellar-asset"}, "storage": []},
+            ),
+        )
+
+        for flag in (2, 3, 0x100, 0xFFFFFFFF):
+            with self.subTest(flag=flag):
+                with self.assertRaisesRegex(
+                    XdrDecodeError,
+                    rf"SCContractInstance\.storage present flag must be 0 or 1, got {flag}",
+                ):
+                    scval_xdr.decode(prefix + flag.to_bytes(4, "big"))
+
+    def test_ledger_key_nonce_signed_int64_boundaries_are_enforced(self) -> None:
+        minimum = -(1 << 63)
+        maximum = (1 << 63) - 1
+        for value in (minimum, maximum):
+            with self.subTest(value=value):
+                raw = scval_xdr.encode(("ledger-key-nonce", {"nonce": value}))
+                self.assertEqual(
+                    scval_xdr.decode(raw), ("ledger-key-nonce", {"nonce": value})
+                )
+
+        for value in (minimum - 1, maximum + 1):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(
+                    XdrEncodeError, r"nonce value .* outside the signed 64-bit range"
+                ):
+                    scval_xdr.encode(("ledger-key-nonce", {"nonce": value}))
+
     def test_unsupported_address_type_is_rejected(self) -> None:
         # v28.0 defines account (0), contract (1), muxed-account (2),
         # claimable-balance (3) and liquidity-pool (4). The codec supports
@@ -572,6 +621,89 @@ class ScValNegativeTests(unittest.TestCase):
         with self.assertRaises(XdrDecodeError):
             scval_xdr.decode_base64("!!!not base64!!!")
 
+    def test_from_json_rejects_malformed_hex_and_odd_lengths(self) -> None:
+        cases = [
+            (
+                "bytes with non-hex characters",
+                {"type": "bytes", "value": "not-hex"},
+            ),
+            (
+                "bytes with an odd number of hex digits",
+                {"type": "bytes", "value": "abc"},
+            ),
+            (
+                "account address with non-hex key",
+                {
+                    "type": "address",
+                    "value": {"type": "account", "ed25519": "zz" * 32},
+                },
+            ),
+        ]
+        for name, document in cases:
+            with self.subTest(case=name):
+                with self.assertRaisesRegex(ValueError, r"fromhex\(\) arg"):
+                    scval_xdr.from_json(document)
+
+    def test_from_json_rejects_missing_required_keys(self) -> None:
+        cases = [
+            ("top-level type", {"value": 1}, "'type'"),
+            ("top-level value", {"type": "u32"}, "'value'"),
+            (
+                "address type",
+                {"type": "address", "value": {}},
+                "'type'",
+            ),
+            (
+                "account ed25519 key",
+                {"type": "address", "value": {"type": "account"}},
+                "'ed25519'",
+            ),
+            (
+                "map entry value",
+                {"type": "map", "value": [{"key": {"type": "u32", "value": 1}}]},
+                "'val'",
+            ),
+        ]
+        for name, document, missing_key in cases:
+            with self.subTest(case=name):
+                with self.assertRaisesRegex(KeyError, missing_key):
+                    scval_xdr.from_json(document)
+
+    def test_from_json_fixed_width_values_report_wrong_lengths(self) -> None:
+        cases = [
+            (
+                "account ed25519 key",
+                {
+                    "type": "address",
+                    "value": {"type": "account", "ed25519": "00" * 31},
+                },
+                "an ed25519 account key is 32 bytes, got 31",
+            ),
+            (
+                "contract id",
+                {
+                    "type": "address",
+                    "value": {"type": "contract", "contract_id": "11" * 31},
+                },
+                "a contract id is 32 bytes, got 31",
+            ),
+            (
+                "claimable balance hash",
+                {
+                    "type": "address",
+                    "value": {
+                        "type": "claimable-balance",
+                        "balance_id": {"type": "v0", "hash": "22" * 31},
+                    },
+                },
+                "a claimable balance v0 hash is 32 bytes, got 31",
+            ),
+        ]
+        for name, document, message in cases:
+            with self.subTest(case=name):
+                with self.assertRaisesRegex(XdrEncodeError, message):
+                    scval_xdr.encode(scval_xdr.from_json(document))
+
 
 class CollectionCountGuardTests(unittest.TestCase):
     """OOM-resistance bounds on collection counts (issue #742)."""
@@ -636,6 +768,7 @@ class CollectionCountGuardTests(unittest.TestCase):
         message = str(caught.exception)
         self.assertIn("SCContractInstance.storage length prefix 4294967295", message)
         self.assertIn("remaining", message)
+
 
 
 if __name__ == "__main__":

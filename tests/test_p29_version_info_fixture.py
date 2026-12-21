@@ -70,6 +70,21 @@ class Protocol29VersionInfoFixtureTests(unittest.TestCase):
         sha = capture["response"]["result"]["commitHash"]
         self.assertRegex(sha, r"^[0-9a-f]{40}$")
 
+    def test_readme_documents_fixture_placeholders_and_historical_status(self) -> None:
+        readme = (REPO_ROOT / "protocol-29" / "README.md").read_text(
+            encoding="utf-8"
+        )
+        for expected in (
+            "p29-rpc-version-info-protocol-29",
+            "xdr/",
+            "soroban/",
+            "Protocol 30",
+            "protocol29-live-evidence.yml",
+            "workflow_dispatch",
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, readme)
+
     def test_malformed_commit_hashes_are_rejected(self) -> None:
         for bad in ("0" * 39, "0" * 41, "G" * 40, "055dc9c7a9a9e038c6807a555c09bd94b85c9e2", ""):
             with self.subTest(hash=bad):

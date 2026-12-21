@@ -8,14 +8,13 @@ a Testnet and Futurenet matrix leg independently and uploads each leg's raw
 captures, verification records and command log as an artifact. It does not
 write to the repository.
 
-## Testnet evidence is historical after the Protocol 30 upgrade
+## Testnet and Futurenet evidence is historical after the Protocol 30 upgrade
 
-Added 2026-11-23. Testnet activated Protocol 30 on 2026-11-03. Any Protocol 29
-Testnet capture, verification record or workflow result produced before that
-upgrade is historical evidence for the endpoint and instant it names; it is not
-current Protocol 29 coverage. Futurenet still reported Protocol 29 when the
-split Action workflow below was prepared, so the Futurenet leg remains the
-current Protocol 29 network check.
+Added 2026-11-23. Testnet activated Protocol 30 on 2026-11-03. Testnet and
+Futurenet have since upgraded to Protocol 30. Any Protocol 29 capture,
+verification record or workflow result is historical evidence for the
+endpoint and instant it names; it is not current Protocol 29 coverage.
+The pack is documented in [`../protocol-29/README.md`](../protocol-29/README.md).
 
 The current Protocol 30 Testnet identity evidence is recorded separately in
 [Protocol 30 Testnet RPC evidence](protocol-30-live-verification.md). The first
