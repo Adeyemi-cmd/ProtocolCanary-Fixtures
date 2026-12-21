@@ -1,0 +1,43 @@
+# Canonical root Python project metadata and consolidated tool configuration.
+# The Python tooling in tools/ and tests/ uses only the Python 3.11+ standard
+# library (no build step or runtime dependencies required).
+#
+# Note: ruff.toml and .coveragerc are retained alongside this file because
+# existing CI workflows and contributor docs reference them directly; keep
+# any settings below in sync with those files.
+
+[project]
+name = "protocolcanary-fixtures"
+version = "0.0.0"
+description = "ProtocolCanary protocol fixture packs, structural validators, and registry tools"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+target-version = "py311"
+line-length = 99
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = []
+
+[tool.ruff.lint.per-file-ignores]
+"tools/validate/validate.py" = ["EXE001"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.coverage.run]
+branch = true
+source = ["tools"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+precision = 2
+include_namespace_packages = true

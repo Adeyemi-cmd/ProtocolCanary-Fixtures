@@ -1,0 +1,60 @@
+# Protocol 28 / LedgerEntry: a `CONFIG_SETTING` entry for `CONFIG_SETTING_CONTRACT_COMPUTE_V0` round-trips
+#
+# What this tests:
+# a `CONFIG_SETTING` ledger entry whose union arm is `CONFIG_SETTING_CONTRACT_COMPUTE_V0`: a struct that mixes three `int64` fields with one `uint32`.
+#
+# Why it matters:
+# `CONFIG_SETTING` was one of the `LedgerEntryType` arms the pack had no evidence for, and its union has 21 arms of very different shapes. A decoder that reads the setting id and then assumes one struct layout misreads every other arm; this fixture pins one of the shapes (the full set of arms is covered by tests/vectors/config_setting/all_arms.json).
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `union ConfigSettingEntry` — Stellar-contract-config-setting.x lines 398-442;
+#     `enum ConfigSettingID` — lines 373-396 (21 arms, 0-20); the structs each arm names are in the same file;
+#   * `struct LedgerEntry` — Stellar-ledger-entries.x lines 548-586.
+#
+# Expected result and where it comes from: kind = "roundtrip" means a
+# decoder must accept this value and re-encoding it must reproduce
+# value_base64 byte for byte, not merely an equal value. The payload was
+# produced by a program that builds the typed value with the official
+# `stellar-xdr 28.0.1` crate and serialises it with
+# to_xdr_base64(Limits::none()), never hand-assembled. Generation
+# expression, recorded verbatim:
+#
+#   cs(ConfigSettingEntry::ContractComputeV0(ConfigSettingContractComputeV0 { ledger_max_instructions: 500_000_000, tx_max_instructions: 100_000_000, fee_rate_per_instructions_increment: 25, tx_memory_limit: 40_000_000 }))
+#
+#   (helpers: acct(b) = an AccountId filled with byte b; usd(b) = a USD alphanum4 asset issued by acct(b);
+#    claimant(b, p) = a V0 Claimant for acct(b) with predicate p; entry(data) = a LedgerEntry with
+#    last_modified_ledger_seq 1_234_567 and ext V0; cb(claimants, ext) = a CLAIMABLE_BALANCE entry with
+#    balance id 0x55.., asset usd(0x44) and amount 5_000_000; cs(v) = a CONFIG_SETTING entry)
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694).
+# The same program asserted the crate's own round trip: from_xdr_base64
+# returned Ok and re-encoding the decoded value reproduced the encoding
+# exactly. The encoding is 44 bytes.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger or network object: the 0x11, 0x22 and 0x44 filled accounts and
+# issuers, the 0x55 and 0x66 filled ids, the 0x77 source account, the 0x88
+# signature, the 0x99 and 0xaa signer keys, the 0xab and 0xcd contract ids,
+# the 0x42 salt, the symbols, and every number are fixed placeholders. No
+# secret key is used or represented anywhere and nothing here was observed on
+# a network. The numbers in the configuration-setting fixtures are arbitrary
+# and are not the network's real settings.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract-config-setting.x
+
+id = "p28-xdr-ledger-entry-config-setting-contract-compute"
+protocol = 28
+surface = "xdr"
+category = "ledger-entry"
+description = "A `CONFIG_SETTING` `LedgerEntry` for `CONFIG_SETTING_CONTRACT_COMPUTE_V0` round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract-config-setting.x"
+
+type = "LedgerEntry"
+kind = "roundtrip"
+value_base64 = "ABLWhwAAAAgAAAABAAAAAB3NZQAAAAAABfXhAAAAAAAAAAAZAmJaAAAAAAA="

@@ -1,0 +1,62 @@
+# Protocol 28 / RPC getFeeStats response shape.
+#
+# Calls the real Stellar RPC `getFeeStats` method and checks the stable response
+# shape: both inclusion-fee distributions are objects and `latestLedger` is
+# numeric. Every fee value inside a distribution moves with network load, and
+# `latestLedger` advances with every ledger, so nothing inside them is pinned.
+#
+# Observed live against https://soroban-testnet.stellar.org on 2026-12-20 UTC:
+#
+#   curl -s -X POST https://soroban-testnet.stellar.org \
+#     -H 'Content-Type: application/json' \
+#     -d '{"jsonrpc":"2.0","id":1,"method":"getFeeStats"}'
+#   => {"jsonrpc":"2.0","id":1,"result":{
+#        "sorobanInclusionFee":{
+#          "max":"200","min":"100","mode":"100",
+#          "p10":"100","p20":"100","p30":"100","p40":"100","p50":"100",
+#          "p60":"100","p70":"100","p80":"100","p90":"100","p95":"100",
+#          "p99":"200","transactionCount":"711","ledgerCount":50},
+#        "inclusionFee":{
+#          "max":"200","min":"100","mode":"100",
+#          "p10":"100","p20":"100","p30":"100","p40":"100","p50":"100",
+#          "p60":"100","p70":"100","p80":"100","p90":"100","p95":"100",
+#          "p99":"200","transactionCount":"42","ledgerCount":10},
+#        "latestLedger":6345952}}
+#
+# At observation time the endpoint reported protocol 30 while this pack targets
+# protocol 28; the response shape is still the one canary-rpc's FeeStatsResponse
+# models. See docs/protocol-28.md#live-networks-that-report-a-newer-protocol.
+#
+# Reference: https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getFeeStats
+
+id = "p28-rpc-fee-stats"
+protocol = 28
+surface = "rpc"
+category = "fees"
+description = "getFeeStats reports both inclusion-fee distributions as objects and a numeric latest ledger"
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getFeeStats"
+
+method = "get-fee-stats"
+
+[[assert]]
+kind = "field-exists"
+field = "sorobanInclusionFee"
+
+[[assert]]
+kind = "field-type"
+field = "sorobanInclusionFee"
+expected_type = "object"
+
+[[assert]]
+kind = "field-exists"
+field = "inclusionFee"
+
+[[assert]]
+kind = "field-type"
+field = "inclusionFee"
+expected_type = "object"
+
+[[assert]]
+kind = "field-type"
+field = "latestLedger"
+expected_type = "number"

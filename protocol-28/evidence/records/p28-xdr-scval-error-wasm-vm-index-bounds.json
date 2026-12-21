@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-scval-error-wasm-vm-index-bounds",
+  "fixtureSha256": "7d91c08f672ee8c5ddc1ca5c3e8674d712e76f40cd679d09cd10bbf9a26f355b",
+  "method": "structural",
+  "checkedAt": "2026-12-20T01:50:46Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

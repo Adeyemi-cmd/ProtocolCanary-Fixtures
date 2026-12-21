@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-xdr-cap0088-stellar-value-signed-ms-trailing-bytes-decode-failure",
+  "fixtureSha256": "b28121a10fc1ce29d5f4e03e204cb9db169890eeb9257c0065a05b4794554a93",
+  "method": "structural",
+  "checkedAt": "2026-12-19T21:33:33Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "e1be01fc5985f57abd440b0160966e65c556449e"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

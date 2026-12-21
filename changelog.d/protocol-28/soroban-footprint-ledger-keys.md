@@ -1,0 +1,1 @@
+- Decode and re-encode every `LedgerKey` arm in a Soroban transaction footprint (the independent codec used to refuse any non-empty footprint), with three Protocol 28 round-trip fixtures and five decode-failure fixtures.

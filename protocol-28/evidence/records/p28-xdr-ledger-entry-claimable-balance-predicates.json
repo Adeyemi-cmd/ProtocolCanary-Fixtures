@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-ledger-entry-claimable-balance-predicates",
+  "fixtureSha256": "a0a1fba5a52c2267fbedc93f32a344912a580b4a3be2bd90a0deedef3166d8d6",
+  "method": "structural",
+  "checkedAt": "2026-12-20T11:23:23Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "acd207678993"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

@@ -1,0 +1,52 @@
+# Protocol 28 / TransactionEnvelope: a fee-bump envelope whose innerTx discriminant is undefined is rejected.
+#
+# What this tests:
+# A `FeeBumpTransaction` whose `innerTx` discriminant is 99, a value that is not any EnvelopeType. `innerTx` has exactly one arm, ENVELOPE_TYPE_TX (2).
+#
+# Why it matters: An undefined discriminant is the plain malformed-input case, distinct from the defined-but-not-an-arm case in p28-xdr-fee-bump-inner-tx-nested-fee-bump. A decoder that falls back to the one known arm, or skips the unknown body, would accept bytes the protocol cannot produce.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `struct FeeBumpTransaction` — Stellar-transaction.x lines 975-991;
+#   * `union MuxedAccount` (arms KEY_TYPE_ED25519 and KEY_TYPE_MUXED_ED25519 only) — Stellar-transaction.x lines 20-31;
+#   * `enum CryptoKeyType` — Stellar-types.x lines 29-38;
+#   * `enum EnvelopeType` — Stellar-ledger-entries.x lines 656-669;
+#   * `union TransactionEnvelope` — Stellar-transaction.x lines 1001-1010.
+#
+# Malformation rule (documented, deterministic): this value_base64 is the
+# 328-byte crate-produced encoding in
+# p28-xdr-transaction-envelope-fee-bump-roundtrip.toml with exactly one
+# change: the four bytes at offset 48 (FeeBumpTransaction.innerTx's discriminant) are
+# 0x00000063 (99) instead of 0x00000002 (2). Every other byte, including the
+# length, is unchanged, so the only thing wrong with the value is that
+# discriminant.
+#
+# Expected result and where it comes from: kind = "decode-failure" means the
+# value must not decode. 99 is neither an EnvelopeType nor an arm of the union, so the crate returns the same `Invalid` error.
+# The unmodified 328-byte encoding it was derived from decodes
+# with the same crate (checked on the same date) and round-trips with this
+# repository's independent codec.
+#
+# Generated and checked on 2026-12-19 (UTC) with the official `stellar-xdr`
+# 28.0.1 crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694), rustc 1.99.0 (b940084d7
+# 2026-09-28): TransactionEnvelope::from_xdr_base64(.., Limits::none())
+# returned Err(Invalid) for this input.
+#
+# Is it deterministic: Yes. The mutation is a fixed byte patch of a fixed value.
+#
+# Every byte is a synthetic structural value, not a capture of a real network
+# object. Nothing here was observed on a network, and no key is used.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x
+
+id = "p28-xdr-fee-bump-inner-tx-unknown-discriminant"
+protocol = 28
+surface = "xdr"
+category = "transaction-envelope"
+description = "A fee-bump `TransactionEnvelope` whose innerTx discriminant is the undefined value 99 is correctly rejected"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x"
+
+type = "TransactionEnvelope"
+kind = "decode-failure"
+value_base64 = "AAAABQAAAADMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzAAAAAAAAw1AAAAAYwAAAACZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmQABhqAAAAAAAEWzUgAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAAAAAAAAAAAAAAu4AAAAAAAAAAG7u7u7AAAAQLu7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7sAAAAAAAAAAd3d3d0AAABA3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3Q=="

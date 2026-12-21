@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-scval-error-auth-unexpected-size",
+  "fixtureSha256": "086fbfe2f9eb748d35f6a83a3341dd22e3a7fa1790f5b271d20807bf28e7987d",
+  "method": "structural",
+  "checkedAt": "2026-12-20T01:50:46Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

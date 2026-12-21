@@ -10,10 +10,17 @@ references the capture it was made from.
 What it does:
 
 * calls only the read-only methods CF-04 section 8 names
-  (``getNetwork``, ``getLatestLedger``, ``getVersionInfo``) -- a name that is
-  not on that list is refused before a request is made, so a write call
+  (``getNetwork``, ``getLatestLedger``, ``getVersionInfo``, ``getHealth``,
+  ``getFeeStats``) and the two paged reads ``getLedgers`` and
+  ``getTransactions`` -- a name that is not on that list is refused before a
+  request is made, so a write call
   (``submitTransaction`` and friends) cannot be configured, by accident or on
   purpose;
+* sends parameters only for the two paged reads, only from the fixture's own
+  validated ``[request]`` table, and never asks for more than
+  ``MAX_PAGE_LIMIT`` records. A request outside those bounds is refused before
+  any call is made, never silently reduced: a capture of a different request
+  would not be evidence for the fixture;
 * uses no credentials: the requests carry no token, no secret header and no
   query string, and the endpoint is a public host name;
 * saves each capture in this repository's capture envelope
@@ -56,6 +63,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -71,6 +79,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.common.atomic_write import write_bytes_atomic
+from tools.common.json_strict import JSONInputError, load_json
 from tools.validate import validate
 
 # The verifier that performed the check. CF-04 section 3 asks for the exact
@@ -79,11 +89,41 @@ from tools.validate import validate
 VERIFIER_NAME = "protocolcanary-fixtures-capture-live"
 
 # The complete set of JSON-RPC methods this tool may ever call: the read-only
-# methods CF-04 section 8 names. Nothing else is called -- a method that is
-# not in this tuple is refused before a request is made, so a write call can
-# never be configured. The committed corpus in
-# protocol-29/evidence/testnet/ holds exactly these three calls.
-READ_ONLY_METHODS = ("getNetwork", "getLatestLedger", "getVersionInfo")
+# methods CF-04 section 8 names, plus getHealth and getFeeStats, which the
+# Stellar RPC reference defines as parameterless reads. Nothing else is called
+# -- a method that is not in this tuple is refused before a request is made, so
+# a write call can never be configured.
+# https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getHealth
+# https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getFeeStats
+READ_ONLY_METHODS = (
+    "getNetwork",
+    "getLatestLedger",
+    "getVersionInfo",
+    "getHealth",
+    "getFeeStats",
+)
+
+# The paged read-only methods, and the result field that lists a page's
+# records. They need parameters, so they are called only for a fixture that
+# carries them and are not available through --capture-method.
+PAGED_METHODS = {"getLedgers": "ledgers", "getTransactions": "transactions"}
+
+# Everything capture_method() may call.
+ALLOWED_METHODS = (*READ_ONLY_METHODS, *PAGED_METHODS)
+
+# The most records one capture may ask for. The fixture format allows up to 50
+# (decision D-06); evidence that is committed to the repository stays smaller.
+MAX_PAGE_LIMIT = 10
+
+# The largest startLedger and cursor each paged method can represent upstream.
+# getLedgers reads its cursor as a uint32 ledger sequence and starts at the
+# next one, so the largest usable cursor is 2^32 - 2. getTransactions reads an
+# int64 operation ID whose ledger part is an int32.
+# https://github.com/stellar/stellar-rpc/blob/v30.0.1/cmd/stellar-rpc/internal/methods/get_ledgers.go
+# https://github.com/stellar/stellar-rpc/blob/v30.0.1/cmd/stellar-rpc/internal/methods/get_transactions.go
+MAX_START_LEDGER = {"getLedgers": 2**32 - 1, "getTransactions": 2**31 - 1}
+MAX_CURSOR = {"getLedgers": 2**32 - 2, "getTransactions": 2**63 - 1}
+CURSOR_PATTERN = re.compile(r"(?:0|[1-9][0-9]{0,18})")
 
 # The fixture `method` values (canary-rpc's vocabulary) and the live JSON-RPC
 # method each one calls.
@@ -91,13 +131,23 @@ FIXTURE_METHODS = {
     "get-network": "getNetwork",
     "get-latest-ledger": "getLatestLedger",
     "get-version-info": "getVersionInfo",
+    "get-health": "getHealth",
+    "get-fee-stats": "getFeeStats",
+    "get-ledgers": "getLedgers",
+    "get-transactions": "getTransactions",
 }
 
-# The file name each capture is saved under, matching the hand-taken corpus.
+# The file name each capture is saved under, matching the hand-taken corpus. A
+# paged capture answers one fixture's request, so its name also carries the
+# fixture id (see capture_name()).
 CAPTURE_FILE_NAMES = {
     "getNetwork": "get-network",
     "getLatestLedger": "get-latest-ledger",
     "getVersionInfo": "get-version-info",
+    "getHealth": "get-health",
+    "getFeeStats": "get-fee-stats",
+    "getLedgers": "get-ledgers",
+    "getTransactions": "get-transactions",
 }
 
 # Official Stellar SDK network defaults:
@@ -256,22 +306,117 @@ def resolve_endpoint(endpoint: str | None, local_endpoint: str | None) -> Endpoi
     )
 
 
-def capture_method(url: str, method: str, request_id: int, timeout: float) -> dict:
+def _is_integer(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_cursor(value: object) -> bool:
+    return isinstance(value, str) and CURSOR_PATTERN.fullmatch(value) is not None
+
+
+def page_request_problems(method: str, params: object) -> list[str]:
+    """Why ``params`` is not a bounded request for a paged method.
+
+    Stricter than the fixture format on purpose: a live request needs an
+    explicit small limit and exactly one starting point, a ledger or a cursor.
+    """
+    if not isinstance(params, dict):
+        return ["a [request] table with an explicit [request.pagination] limit is required"]
+    problems: list[str] = []
+    unknown = sorted(set(params) - {"startLedger", "pagination", "xdrFormat"})
+    if unknown:
+        problems.append(f"unknown request parameter(s) {unknown}")
+    if params.get("xdrFormat", "base64") != "base64":
+        problems.append("xdrFormat must be 'base64'")
+
+    pagination = params.get("pagination")
+    if not isinstance(pagination, dict):
+        problems.append("a pagination table with an explicit limit is required")
+        pagination = {}
+    unknown = sorted(set(pagination) - {"cursor", "limit"})
+    if unknown:
+        problems.append(f"unknown pagination parameter(s) {unknown}")
+    limit = pagination.get("limit")
+    limit_ok = _is_integer(limit) and 1 <= limit <= MAX_PAGE_LIMIT
+    if "pagination" in params and not limit_ok:
+        problems.append(
+            f"pagination.limit must be an explicit integer in 1..={MAX_PAGE_LIMIT} "
+            f"for a live capture, got {limit!r}"
+        )
+
+    has_start = "startLedger" in params
+    has_cursor = "cursor" in pagination
+    if has_start == has_cursor:
+        problems.append("exactly one of startLedger and pagination.cursor is required")
+    if has_start:
+        start = params["startLedger"]
+        maximum = MAX_START_LEDGER[method]
+        if not _is_integer(start) or not 1 <= start <= maximum:
+            problems.append(f"startLedger must be an integer in 1..={maximum}, got {start!r}")
+        elif limit_ok and start + limit - 1 > maximum:
+            problems.append(
+                f"the ledger range {start}..={start + limit - 1} ends past the last "
+                f"possible ledger {maximum}"
+            )
+    if has_cursor:
+        cursor = pagination["cursor"]
+        if not _is_cursor(cursor) or int(cursor) > MAX_CURSOR[method]:
+            problems.append(
+                f"pagination.cursor must be a decimal string in 0..={MAX_CURSOR[method]}, "
+                f"got {cursor!r}"
+            )
+    return problems
+
+
+def page_result_problems(method: str, params: dict, result: object) -> list[str]:
+    """Why ``result`` is not one page of at most the requested size."""
+    if not isinstance(result, dict):
+        return ["the result is not an object"]
+    listing = PAGED_METHODS[method]
+    records = result.get(listing)
+    problems: list[str] = []
+    if not isinstance(records, list):
+        problems.append(f"{listing!r} is {json_type_name(records)}, not an array")
+    else:
+        limit = params["pagination"]["limit"]
+        if len(records) > limit:
+            problems.append(f"{listing!r} has {len(records)} records, more than the limit {limit}")
+        if not all(isinstance(record, dict) for record in records):
+            problems.append(f"{listing!r} holds a record that is not an object")
+    if not _is_cursor(result.get("cursor")):
+        problems.append("'cursor' is not a decimal string")
+    return problems
+
+
+def capture_name(method: str, fixture_id: str) -> str:
+    """The capture file name, without its extension, for a fixture's call."""
+    name = CAPTURE_FILE_NAMES[method]
+    return f"{name}.{fixture_id}" if method in PAGED_METHODS else name
+
+
+def capture_method(
+    url: str, method: str, request_id: int, timeout: float, params: dict | None = None
+) -> dict:
     """Call one read-only method and return the result it answered with.
 
     Raises :class:`CaptureError` for every failure: the method is not on the
-    read-only list, the transport failed, the answer was not JSON, or the
-    answer was a JSON-RPC error. The caller writes no capture and no record
-    when this raises.
+    read-only list, its parameters are outside the bounds, the transport
+    failed, the answer was not JSON, the answer was a JSON-RPC error, or a
+    paged method did not answer with one bounded page. The caller writes no
+    capture and no record when this raises.
     """
-    if method not in READ_ONLY_METHODS:
+    if method not in ALLOWED_METHODS:
         raise CaptureError(
             f"{method!r} is not a read-only method; this tool only calls "
-            f"{list(READ_ONLY_METHODS)}"
+            f"{list(ALLOWED_METHODS)}"
         )
-    payload = json.dumps(
-        {"jsonrpc": "2.0", "id": request_id, "method": method}
-    ).encode("utf-8")
+    if method in PAGED_METHODS:
+        problems = page_request_problems(method, params)
+        if problems:
+            raise CaptureError(f"{method}: the request is refused: " + "; ".join(problems))
+    elif params is not None:
+        raise CaptureError(f"{method}: the request is refused: the method takes no parameters")
+    payload = json.dumps(request_body(method, request_id, params)).encode("utf-8")
     request = urllib.request.Request(
         url,
         data=payload,
@@ -325,8 +470,8 @@ def capture_method(url: str, method: str, request_id: int, timeout: float) -> di
             f"{method}: the answer is larger than the {MAX_RESPONSE_BYTES} byte limit"
         )
     try:
-        answer = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        answer = load_json(body.decode("utf-8"), method)
+    except (UnicodeDecodeError, JSONInputError) as error:
         raise CaptureError(f"{method}: the answer was not JSON ({error})") from None
     if not isinstance(answer, dict):
         raise CaptureError(f"{method}: the answer was not a JSON-RPC object")
@@ -340,15 +485,35 @@ def capture_method(url: str, method: str, request_id: int, timeout: float) -> di
             f"{method}: the answer's id {answer.get('id')!r} does not match the "
             f"request's id {request_id!r}"
         )
-    return answer["result"]
+    result = answer["result"]
+    if method in PAGED_METHODS:
+        problems = page_result_problems(method, params, result)
+        if problems:
+            raise CaptureError(f"{method}: the answer is not a valid page: " + "; ".join(problems))
+    return result
 
 
-def build_capture(captured_at: str, host: str, method: str, request_id: int, result: object) -> dict:
+def request_body(method: str, request_id: int, params: dict | None = None) -> dict:
+    """The JSON-RPC request, as it is sent and as the capture preserves it."""
+    body: dict = {"jsonrpc": "2.0", "id": request_id, "method": method}
+    if params is not None:
+        body["params"] = params
+    return body
+
+
+def build_capture(
+    captured_at: str,
+    host: str,
+    method: str,
+    request_id: int,
+    result: object,
+    params: dict | None = None,
+) -> dict:
     """The capture envelope: the request, the answer, the instant, the host."""
     return {
         "capturedAt": captured_at,
         "endpointHost": host,
-        "request": {"jsonrpc": "2.0", "id": request_id, "method": method},
+        "request": request_body(method, request_id, params),
         "response": {"jsonrpc": "2.0", "id": request_id, "result": result},
     }
 
@@ -522,11 +687,31 @@ def load_rpc_fixtures(pack: Path) -> list[dict]:
         if not fixture_id:
             raise CaptureError(f"{path} has no usable id")
         method = data.get("method")
+        # getEvents is a Protocol 28 request/response vector that is intentionally
+        # structural-only in the live-capture workflow. Its pagination and event
+        # shape are tested offline by the focused RPC suites.
+        if method == "get-events":
+            continue
         if method not in FIXTURE_METHODS:
             raise CaptureError(
                 f"{fixture_id}: the method {method!r} has no read-only live "
                 f"counterpart; this tool can only check {sorted(FIXTURE_METHODS)}"
             )
+        live_method = FIXTURE_METHODS[method]
+        params = None
+        if live_method in PAGED_METHODS:
+            params = data.get("request")
+            validate.validate_rpc_request(method, data, path, scratch)
+            problems = scratch.errors + page_request_problems(live_method, params)
+            if problems:
+                raise CaptureError(
+                    f"{fixture_id}: the request is refused before any call: "
+                    + "; ".join(problems)
+                )
+        elif data.get("request"):
+            # The other methods are called without parameters; a fixture that
+            # asks for some would be checked against a different request.
+            raise CaptureError(f"{fixture_id}: {method} takes no [request] parameters")
         fixtures.append(
             {
                 "id": fixture_id,
@@ -534,7 +719,9 @@ def load_rpc_fixtures(pack: Path) -> list[dict]:
                 "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                 "protocol": data.get("protocol"),
                 "method": method,
-                "live_method": FIXTURE_METHODS[method],
+                "live_method": live_method,
+                "params": params,
+                "capture": capture_name(live_method, fixture_id),
                 "asserts": data.get("assert", []),
             }
         )
@@ -597,7 +784,7 @@ def write_documents(documents: list[tuple[Path, dict]]) -> list[Path]:
     for path, document in documents:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(render_json(document).encode("utf-8"))
+            write_bytes_atomic(path, render_json(document).encode("utf-8"))
         except OSError as error:
             raise CaptureError(f"could not write {path}: {error}") from None
         written.append(path)
@@ -620,6 +807,11 @@ def run(
 
     extra = list(capture_methods or [])
     for method in extra:
+        if method in PAGED_METHODS:
+            raise CaptureError(
+                f"{method!r} needs bounded request parameters, so it is only called for "
+                "a fixture that carries them"
+            )
         if method not in READ_ONLY_METHODS:
             raise CaptureError(
                 f"{method!r} is not a read-only method; this tool only calls "
@@ -628,33 +820,35 @@ def run(
 
     # The calls this run makes: the network facts are always needed, every
     # fixture's own method is needed, and the extra methods are captured on
-    # request. Nothing outside the read-only list is ever called.
-    methods: list[str] = []
-    for method in ["getNetwork"] + [f["live_method"] for f in fixtures] + extra:
-        if method not in methods:
-            methods.append(method)
+    # request. Nothing outside the read-only list is ever called. A call is
+    # keyed by its capture name: parameterless methods are called once, a paged
+    # method once for each fixture.
+    calls: dict[str, tuple[str, dict | None]] = {
+        CAPTURE_FILE_NAMES["getNetwork"]: ("getNetwork", None)
+    }
+    for fixture in fixtures:
+        calls.setdefault(fixture["capture"], (fixture["live_method"], fixture["params"]))
+    for method in extra:
+        calls.setdefault(CAPTURE_FILE_NAMES[method], (method, None))
 
     target_dir = output_dir if output_dir is not None else pack / OUTPUT_DIRNAME
     summary = Summary(endpoint=target, fixture_count=len(fixtures))
 
     captures: dict[str, tuple[dict, object]] = {}
-    for request_id, method in enumerate(methods, start=1):
+    for request_id, (name, (method, params)) in enumerate(calls.items(), start=1):
         try:
-            result = capture_method(target.url, method, request_id, timeout)
+            result = capture_method(target.url, method, request_id, timeout, params)
         except CaptureError as error:
             summary.failures.append((method, str(error)))
             continue
         captured_at = utc_now()
-        capture = build_capture(captured_at, target.host, method, request_id, result)
-        captures[method] = (capture, result)
-        summary.captures.append(target_dir / "captures" / f"{CAPTURE_FILE_NAMES[method]}.json")
+        capture = build_capture(captured_at, target.host, method, request_id, result, params)
+        captures[name] = (capture, result)
+        summary.captures.append(target_dir / "captures" / f"{name}.json")
 
     capture_documents = [
-        (
-            target_dir / "captures" / f"{CAPTURE_FILE_NAMES[method]}.json",
-            capture,
-        )
-        for method, (capture, _result) in captures.items()
+        (target_dir / "captures" / f"{name}.json", capture)
+        for name, (capture, _result) in captures.items()
     ]
 
     def preserve_captures() -> None:
@@ -664,7 +858,8 @@ def run(
         if not dry_run:
             write_documents(capture_documents)
 
-    if "getNetwork" not in captures:
+    network_name = CAPTURE_FILE_NAMES["getNetwork"]
+    if network_name not in captures:
         preserve_captures()
         reason = "; ".join(message for _, message in summary.failures)
         raise CaptureError(
@@ -672,7 +867,7 @@ def run(
             f"record was written ({reason})"
         )
 
-    network_result = captures["getNetwork"][1]
+    network_result = captures[network_name][1]
     if not isinstance(network_result, dict):
         preserve_captures()
         raise CaptureError("the getNetwork answer is not an object, so no record was written")
@@ -704,22 +899,21 @@ def run(
         "observedProtocol": observed,
     }
 
-    verifier_version = version if version else git_revision(REPO_ROOT)
-    documents: list[tuple[Path, dict]] = []
-    for method in methods:
-        if method not in captures:
-            continue
-        documents.append(
-            (target_dir / "captures" / f"{CAPTURE_FILE_NAMES[method]}.json", captures[method][0])
-        )
+    if version is not None:
+        if not version.strip():
+            raise CaptureError("--verifier-version must not be blank")
+        verifier_version = version
+    else:
+        verifier_version = git_revision(REPO_ROOT)
+    documents: list[tuple[Path, dict]] = list(capture_documents)
 
     for fixture in fixtures:
-        method = fixture["live_method"]
-        if method not in captures:
+        name = fixture["capture"]
+        if name not in captures:
             # The capture failed: no record is written for this fixture, and
             # the failure is already in the summary.
             continue
-        capture, result = captures[method]
+        capture, result = captures[name]
         problems = evaluate_asserts(fixture["asserts"], result)
         protocol = fixture["protocol"]
         if isinstance(protocol, int) and protocol != observed:
@@ -729,9 +923,7 @@ def run(
             )
         outcome = "matched" if not problems else "mismatched"
         checked_at = capture["capturedAt"]
-        reference = evidence_reference(
-            target_dir / "captures" / f"{CAPTURE_FILE_NAMES[method]}.json", target_dir
-        )
+        reference = evidence_reference(target_dir / "captures" / f"{name}.json", target_dir)
         record = build_record(
             fixture["id"],
             fixture["sha256"],

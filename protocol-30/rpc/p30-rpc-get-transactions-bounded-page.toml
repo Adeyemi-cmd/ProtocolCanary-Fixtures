@@ -1,0 +1,64 @@
+# getTransactions response shape on Testnet, for one bounded, reproducible request.
+#
+# The request resumes from a cursor past the chain tip, as a client that has
+# read everything does. stellar-rpc v30.0.1 answers it with an empty page that
+# echoes the cursor:
+# https://github.com/stellar/stellar-rpc/blob/v30.0.1/cmd/stellar-rpc/internal/methods/get_transactions.go
+# The cursor is an operation ID; 9223372032559808512 is ledger 2147483647 << 32.
+#
+# A fixed startLedger is not used: Testnet keeps about 120960 ledgers (seven
+# days), after which the same request is an error, so the fixture would expire
+# and fail the weekly live check.
+#
+# The assertions name field types and the echoed request cursor. No ledger or
+# transaction value is pinned. An empty page says nothing about the shape of
+# the records in a non-empty one; those are covered only against the local mock
+# in tests/test_capture_live.py. This is a response-shape check, not
+# evidence of Protocol 30 compatibility.
+id = "p30-rpc-get-transactions-bounded-page"
+protocol = 30
+surface = "rpc"
+category = "pagination"
+description = "get-transactions answers a bounded caught-up request with a well-formed page that echoes the cursor."
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getTransactions"
+
+method = "get-transactions"
+
+[request.pagination]
+cursor = "9223372032559808512"
+limit = 2
+
+[[assert]]
+kind = "field-type"
+field = "transactions"
+expected_type = "array"
+
+[[assert]]
+kind = "field-type"
+field = "latestLedger"
+expected_type = "integer"
+
+[[assert]]
+kind = "field-type"
+field = "latestLedgerCloseTimestamp"
+expected_type = "integer"
+
+[[assert]]
+kind = "field-type"
+field = "oldestLedger"
+expected_type = "integer"
+
+[[assert]]
+kind = "field-type"
+field = "oldestLedgerCloseTimestamp"
+expected_type = "integer"
+
+[[assert]]
+kind = "field-type"
+field = "cursor"
+expected_type = "string"
+
+[[assert]]
+kind = "field-equals"
+field = "cursor"
+value = "9223372032559808512"

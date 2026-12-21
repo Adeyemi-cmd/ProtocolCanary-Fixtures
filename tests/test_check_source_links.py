@@ -28,6 +28,7 @@ from tools.validate.check_source_links import (
     DEFAULT_MAX_REDIRECTS,
     AddressPolicy,
     CheckResult,
+    _PinnedHTTPSConnection,
     check_link,
     clean_comment_url,
     extract_links_from_file,
@@ -320,6 +321,17 @@ source_reference = "https://example.com/source-ref"
                     "https://example.com/source-ref",
                 ],
             )
+        finally:
+            temp_path.unlink()
+
+    def test_extract_links_from_file_strips_utf8_bom(self) -> None:
+        fixture_content = "\ufeff# Header comment with https://example.com/bom-link.\n\nid = \"p28-test\"\n"
+        with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False, encoding="utf-8") as fp:
+            fp.write(fixture_content)
+            temp_path = Path(fp.name)
+        try:
+            links = extract_links_from_file(temp_path)
+            self.assertEqual(links, ["https://example.com/bom-link"])
         finally:
             temp_path.unlink()
 
@@ -657,6 +669,42 @@ source_reference = "ftp://example.com/spec.txt"
                 self.assertEqual(result.status, "Failed")
                 opener.open.assert_not_called()
 
+    def test_redirect_hop_to_friendbot_is_not_probed(self) -> None:
+        redirect = Mock(status=302, headers={"Location": "https://friendbot.stellar.org/?addr=GABC"})
+        redirect.close = Mock()
+        opener = Mock()
+        opener.open.return_value = redirect
+        result = check_link(
+            "https://example.com/start",
+            opener=opener,
+            policy=FAKE_PUBLIC_POLICY,
+        )
+        self.assertEqual(result.status, "Failed")
+        self.assertIn("Friendbot", result.formatted())
+        self.assertEqual(opener.open.call_count, 1)
+        redirect.close.assert_called_once()
+
+    def test_redirect_hop_to_rpc_service_is_checked(self) -> None:
+        redirect = Mock(status=302, headers={"Location": "https://soroban-testnet.stellar.org"})
+        redirect.close = Mock()
+        rpc_response = Mock(status=200)
+        rpc_response.read.return_value = (
+            b'{"jsonrpc":"2.0","id":1,"result":{"passphrase":"Test SDF Network ; September 2015","protocolVersion":20}}'
+        )
+        rpc_response.close = Mock()
+        opener = Mock()
+        opener.open.side_effect = [redirect, rpc_response]
+        result = check_link(
+            "https://example.com/start",
+            opener=opener,
+            policy=FAKE_PUBLIC_POLICY,
+        )
+        self.assertEqual(result, CheckResult("OK"))
+        self.assertEqual(opener.open.call_count, 2)
+        self.assertEqual(opener.open.call_args.args[0].get_method(), "POST")
+        redirect.close.assert_called_once()
+        rpc_response.close.assert_called_once()
+
     def test_documentation_urls_use_get_and_a_405_is_a_failure(self) -> None:
         url = "https://developers.stellar.org/docs/rpc"
         opener = Mock()
@@ -975,6 +1023,33 @@ class NonPublicDestinationTests(unittest.TestCase):
                 exit_code = main([tmp_dir])
         self.assertEqual(exit_code, 1)
         self.assertIn("refused: non-public address", stdout_buf.getvalue())
+
+    def test_https_pinned_connection_tunnels_and_sets_nodelay(self) -> None:
+        class FakeSocket:
+            def __init__(self) -> None:
+                self.options: list[tuple[int, int, object]] = []
+
+            def setsockopt(self, level: int, optname: int, value: object) -> None:
+                self.options.append((level, optname, value))
+
+        fake_sock = FakeSocket()
+        wrapped_sock = object()
+        context = Mock()
+        context.wrap_socket.return_value = wrapped_sock
+        policy = Mock()
+        policy.validated_address.return_value = "93.184.216.34"
+        conn = _PinnedHTTPSConnection("example.com", policy=policy, context=context)
+        conn._tunnel_host = "proxy.internal"
+        conn._tunnel = Mock()
+
+        with patch("tools.validate.check_source_links.socket.create_connection", return_value=fake_sock) as create_conn:
+            conn.connect()
+
+        create_conn.assert_called_once_with(("93.184.216.34", 443), conn.timeout, conn.source_address)
+        self.assertIn((socket.IPPROTO_TCP, socket.TCP_NODELAY, 1), fake_sock.options)
+        conn._tunnel.assert_called_once_with()
+        context.wrap_socket.assert_called_once_with(fake_sock, server_hostname="proxy.internal")
+        self.assertIs(conn.sock, wrapped_sock)
 
 
 class MarkdownTableEscapingTests(unittest.TestCase):

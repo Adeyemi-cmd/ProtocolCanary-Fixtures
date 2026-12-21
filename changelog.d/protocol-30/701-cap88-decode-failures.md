@@ -1,0 +1,1 @@
+- Add four CAP-88 `StellarValue` `decode-failure` vectors: unassigned discriminant, truncated `SignedMs` and `EmptyTxSetMs` payloads, and trailing bytes (#701).

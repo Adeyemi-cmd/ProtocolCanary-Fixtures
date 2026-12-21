@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-soroban-sim-args-vec-map-bytes",
+  "fixtureSha256": "8c88b09c644f83edfbda69e2ec221525cf1975327ddf019263a40b2622bc1f38",
+  "method": "structural",
+  "checkedAt": "2026-12-20T08:26:40Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "2389e007bf5326fea92c7a5ff92c52e971e85394"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

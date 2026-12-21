@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-fee-bump-fee-source-preauth-tx-discriminant",
+  "fixtureSha256": "bd2a6f86545c413ec1102b2ee4fe60d0ace6ea4f1e80d5277a38c6f095bc596d",
+  "method": "structural",
+  "checkedAt": "2026-12-19T22:42:25Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

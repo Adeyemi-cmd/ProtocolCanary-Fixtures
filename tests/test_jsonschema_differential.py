@@ -81,6 +81,7 @@ IN_SCOPE_SCHEMAS = {
     ),
     "run-record-v1": REPO_ROOT / "schemas" / "run-record-v1.schema.json",
     "validator-report-v1": REPO_ROOT / "schemas" / "validator-report-v1.schema.json",
+    "cap87-ml-dsa-corpus-v1": REPO_ROOT / "schemas" / "cap87-ml-dsa-corpus-v1.schema.json",
 }
 
 

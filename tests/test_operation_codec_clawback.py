@@ -135,8 +135,9 @@ class ClawbackOperationCodecTests(unittest.TestCase):
         with self.assertRaisesRegex(xdr_codec.XdrCodecError, "CryptoKeyType discriminant"):
             decode_operation(bytes(bad_account))
 
+        # 27 is the first value past RESTORE_FOOTPRINT (26); every defined arm is supported now.
         unsupported_operation = native.copy()
-        unsupported_operation[4:8] = (18).to_bytes(4, "big")
+        unsupported_operation[4:8] = (27).to_bytes(4, "big")
         with self.assertRaisesRegex(xdr_codec.XdrCodecError, "unsupported OperationType arm"):
             decode_operation(bytes(unsupported_operation))
 

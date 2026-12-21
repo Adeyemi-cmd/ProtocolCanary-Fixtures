@@ -285,6 +285,92 @@ class CorpusDocumentationTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("fixture(s)", result.stdout)
 
+    def test_file_dir_collision_raises_archive_error(self) -> None:
+        """File-vs-directory collisions raise ArchiveError (exit 1), not UnreadableArchive."""
+        import io
+        import tarfile
+
+        from tools.pack import verify_archive
+
+        with tempfile.TemporaryDirectory(prefix="canary-collision-") as directory:
+            dest = Path(directory) / "out"
+            dest.mkdir()
+            for label, entries in (
+                ("file-then-dir", [("a", b"x"), ("a/b.toml", b"y")]),
+                ("dir-then-file", [("a/b.toml", b"y"), ("a", b"x")]),
+            ):
+                with self.subTest(case=label):
+                    archive = Path(directory) / f"{label}.tar.gz"
+                    with tarfile.open(archive, "w:gz") as tf:
+                        for name, data in entries:
+                            info = tarfile.TarInfo(name)
+                            info.size = len(data)
+                            tf.addfile(info, io.BytesIO(data))
+                    sub_dest = dest / label
+                    sub_dest.mkdir()
+                    with self.assertRaises(verify_archive.ArchiveError) as ctx:
+                        verify_archive.extract_safely(archive, sub_dest)
+                    self.assertNotIsInstance(ctx.exception, verify_archive.UnreadableArchive)
+
+    def test_negative_size_and_truncated_stream(self) -> None:
+        """Negative member.size raises ArchiveError; truncated stream raises UnreadableArchive."""
+        import gzip
+        import io
+        import tarfile
+
+        from tools.pack import verify_archive
+
+        with tempfile.TemporaryDirectory(prefix="canary-trunc-") as directory:
+            dest = Path(directory) / "out"
+            dest.mkdir()
+
+            # Negative member.size: craft a tar header with negative size or mock TarInfo.
+            neg_archive = Path(directory) / "neg.tar.gz"
+            with tarfile.open(neg_archive, "w:gz") as tf:
+                info = tarfile.TarInfo("a.toml")
+                info.size = 1
+                tf.addfile(info, io.BytesIO(b"x"))
+
+            # Patch the TarInfo size in-flight by testing extract_safely with a tar
+            # whose member.size is negative via a minimal mocked tarfile.open.
+            class _FakeStream:
+                def __init__(self, member: tarfile.TarInfo) -> None:
+                    self._member = member
+
+                def __enter__(self) -> _FakeStream:
+                    return self
+
+                def __exit__(self, *args: object) -> None:
+                    return None
+
+                def __iter__(self):
+                    yield self._member
+
+            neg_member = tarfile.TarInfo("a.toml")
+            neg_member.size = -1
+            orig_open = tarfile.open
+            try:
+                tarfile.open = lambda *a, **kw: _FakeStream(neg_member)  # type: ignore[assignment]
+                with self.assertRaises(verify_archive.ArchiveError) as ctx:
+                    verify_archive.extract_safely(neg_archive, dest)
+                self.assertNotIsInstance(ctx.exception, verify_archive.UnreadableArchive)
+            finally:
+                tarfile.open = orig_open
+
+            # Truncated tar stream: write valid tar.gz, then truncate the uncompressed tar.
+            raw_buf = io.BytesIO()
+            with tarfile.open(fileobj=raw_buf, mode="w") as tf:
+                info = tarfile.TarInfo("a.toml")
+                info.size = 100
+                tf.addfile(info, io.BytesIO(b"x" * 100))
+            truncated_tar = raw_buf.getvalue()[:512 + 20]
+            trunc_archive = Path(directory) / "trunc.tar.gz"
+            trunc_archive.write_bytes(gzip.compress(truncated_tar))
+            trunc_dest = dest / "trunc"
+            trunc_dest.mkdir()
+            with self.assertRaises(verify_archive.UnreadableArchive):
+                verify_archive.extract_safely(trunc_archive, trunc_dest)
+
 
 if __name__ == "__main__":
     unittest.main()

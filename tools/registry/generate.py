@@ -375,6 +375,10 @@ def build_registry(
                     f"{path}: field 'required_capabilities' must be an array of "
                     "non-empty strings"
                 )
+            if len(set(capabilities)) != len(capabilities):
+                raise PackError(
+                    f"{path}: field 'required_capabilities' must not contain duplicates"
+                )
             entry["requiredCapabilities"] = list(capabilities)
         entry["payloads"] = [
             {"path": p, "sha256": payloads[p]} for p in sorted(payloads, key=_utf8_key)
@@ -444,6 +448,7 @@ def generate(
     *,
     allow_empty: bool = False,
     protocol: int | None = None,
+    scanned: dict[str, bytes] | None = None,
 ) -> str:
     """Return the rendered registry for ``pack``, or raise PackError."""
     if allow_empty:
@@ -451,7 +456,8 @@ def generate(
             raise PackError("--allow-empty requires --protocol N")
         if isinstance(protocol, bool) or not isinstance(protocol, int) or protocol <= 0:
             raise PackError(f"--protocol must be a positive integer, got {protocol!r}")
-    scanned = scan_pack(pack)
+    if scanned is None:
+        scanned = scan_pack(pack)
     registry = build_registry(
         scanned,
         allow_empty=allow_empty,
@@ -553,10 +559,12 @@ def main(argv: list[str]) -> int:
             return 1
 
     try:
+        scanned = scan_pack(args.pack)
         text = generate(
             args.pack,
             allow_empty=args.allow_empty,
             protocol=protocol_num,
+            scanned=scanned,
         )
     except PackError as error:
         print(f"error: {error}", file=sys.stderr)
@@ -587,7 +595,6 @@ def main(argv: list[str]) -> int:
             pass
         else:
             raise ValueError("registry output must be outside the pack directory")
-        scanned = scan_pack(args.pack)
         protected = collect_pack_protected_inputs(args.pack, scanned)
         paths.check_target_safety(output, protected)
     except ValueError as error:

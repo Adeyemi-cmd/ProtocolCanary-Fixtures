@@ -1,0 +1,14 @@
+{
+  "staged": true,
+  "kind": "simulation-restore-preamble",
+  "method": "simulateTransaction",
+  "source_reference": "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/simulateTransaction",
+  "xdr_reference": "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x",
+  "note": "Staged structural vector, not a live capture. The restored footprint is one SorobanTransactionData whose bytes the offline suite decodes byte-exactly. A separate RestoreFootprint transaction must use the restorePreamble.minResourceFee and restorePreamble.transactionData before the InvokeHostFunction operation is submitted; canary-soroban has no assertion kind for restorePreamble, so this stays outside protocol-28/.",
+  "response": {
+    "restorePreamble": {
+      "minResourceFee": "6151",
+      "transactionData": "AAAAAAAAAAEAAAAGAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAFAAAAAEAAAAAAAHGpgAAAAAAAAAAAAAAAAAAGAc="
+    }
+  }
+}

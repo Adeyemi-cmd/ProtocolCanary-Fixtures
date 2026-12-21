@@ -1,0 +1,65 @@
+# Protocol 28 / TransactionEnvelope: a v1 envelope with `PRECOND_V2` and every field set round-trips
+#
+# What this tests:
+# a v1 Soroban envelope whose preconditions are `PRECOND_V2` with every field
+# present: time bounds, ledger bounds (max ledger 0, meaning none), a minimum
+# sequence number, a minimum sequence age of 3_600, a minimum sequence ledger
+# gap of 5, and two extra signers (a plain ed25519 key and an ed25519 signed
+# payload of five bytes, so three padding bytes follow it).
+#
+# Why it matters:
+# `PreconditionsV2` has three optional pointers, two plain fields and a bounded array of a four-arm union, and the codec used to reject the whole arm. A decoder that reads a pointer as a plain value, or reads the signed-payload signer as a bare key, shifts every field after it.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `struct PreconditionsV2` — Stellar-transaction.x lines 799-830; `union Preconditions` — lines 839-847;
+#     `enum PreconditionType` — lines 832-837; `struct LedgerBounds` — lines 793-797; `struct TimeBounds` — lines 787-791;
+#   * `union SignerKey` — Stellar-types.x lines 59-77; `enum SignerKeyType` — Stellar-types.x lines 45-51;
+#   * `union TransactionEnvelope` — Stellar-transaction.x lines 1002-1010.
+#
+# Expected result and where it comes from: kind = "roundtrip" means a
+# decoder must accept this value and re-encoding it must reproduce
+# value_base64 byte for byte, not merely an equal value. The payload was
+# produced by a program that builds the typed value with the official
+# `stellar-xdr 28.0.1` crate and serialises it with
+# to_xdr_base64(Limits::none()), never hand-assembled. Generation
+# expression, recorded verbatim:
+#
+#   envelope(Preconditions::V2(PreconditionsV2 { time_bounds: Some(TimeBounds { min_time: TimePoint(1_000), max_time: TimePoint(2_000_000_000) }), ledger_bounds: Some(LedgerBounds { min_ledger: 10, max_ledger: 0 }), min_seq_num: Some(SequenceNumber(3_456_788)), min_seq_age: Duration(3_600), min_seq_ledger_gap: 5, extra_signers: vec![SignerKey::Ed25519(Uint256([0x99; 32])), SignerKey::Ed25519SignedPayload(SignerKeyEd25519SignedPayload { ed25519: Uint256([0xaa; 32]), payload: [0x01, 0x02, 0x03, 0x04, 0x05] })] }), hello())
+#
+#   (helpers: envelope(cond, host_function) = the v1 Soroban envelope of fixture
+#    p28-xdr-transaction-envelope-soroban-invoke-roundtrip with that precondition and that one
+#    INVOKE_HOST_FUNCTION operation (empty auth); hello() = the InvokeContract call of `hello` on
+#    contract 0xab.. with no arguments; acct(b), usd(b) as in the ledger-entry fixtures)
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694).
+# The same program asserted the crate's own round trip: from_xdr_base64
+# returned Ok and re-encoding the decoded value reproduced the encoding
+# exactly. The encoding is 388 bytes.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger or network object: the 0x11, 0x22 and 0x44 filled accounts and
+# issuers, the 0x55 and 0x66 filled ids, the 0x77 source account, the 0x88
+# signature, the 0x99 and 0xaa signer keys, the 0xab and 0xcd contract ids,
+# the 0x42 salt, the symbols, and every number are fixed placeholders. No
+# secret key is used or represented anywhere and nothing here was observed on
+# a network. The numbers in the configuration-setting fixtures are arbitrary
+# and are not the network's real settings.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x
+
+id = "p28-xdr-transaction-envelope-precond-v2-all-fields"
+protocol = 28
+surface = "xdr"
+category = "transaction-envelope"
+description = "A v1 `TransactionEnvelope` with `PRECOND_V2` and every field set round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x"
+
+type = "TransactionEnvelope"
+kind = "roundtrip"
+value_base64 = "AAAAAgAAAAB3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dwADDUAAAAAAADS/FQAAAAIAAAABAAAAAAAAA+gAAAAAdzWUAAAAAAEAAAAKAAAAAAAAAAEAAAAAADS/FAAAAAAAAA4QAAAABQAAAAIAAAAAmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZkAAAADqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqoAAAAFAQIDBAUAAAAAAAAAAAAAAQAAAAAAAAAYAAAAAAAAAAGrq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqwAAAAVoZWxsbwAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAA+gAAABkAAAAZAAAAAAAAAPoAAAAAYiIiIgAAABAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiA=="

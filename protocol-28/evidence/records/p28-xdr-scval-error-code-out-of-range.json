@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-scval-error-code-out-of-range",
+  "fixtureSha256": "03a8b8794c8327f94ef7ca7b7b1d36050b3d24787fa8159e36b3f08da4dde6d4",
+  "method": "structural",
+  "checkedAt": "2026-12-20T01:50:46Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

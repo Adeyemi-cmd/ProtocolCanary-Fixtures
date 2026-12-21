@@ -29,6 +29,8 @@ on:
       - ".github/workflows/archive-baseline.yml"
       - "tools/pack/**"
       - "protocol-28/**"
+      - "protocol-29/**"
+      - "protocol-30/**"
       - "tests/test_archive_digests.py"
       - "docs/archive-reproducibility.md"
   push:
@@ -37,6 +39,8 @@ on:
       - ".github/workflows/archive-baseline.yml"
       - "tools/pack/**"
       - "protocol-28/**"
+      - "protocol-29/**"
+      - "protocol-30/**"
       - "tests/test_archive_digests.py"
       - "docs/archive-reproducibility.md"
 
@@ -44,6 +48,12 @@ on:
 # to the repository.
 permissions:
   contents: read
+
+# Superseded pull request runs are cancelled, but pushes to main and manual
+# runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # The cells the comparison job expects. It names the same cells as the
@@ -57,17 +67,22 @@ env:
 
 jobs:
   digests:
-    name: digests (${{ matrix.os }}, python ${{ matrix.python-version }})
+    name: digests (${{ matrix.pack }}, ${{ matrix.os }}, python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    # Bounded so a stuck archive build cannot hold a runner for the 360-minute default.
+    timeout-minutes: 20
     strategy:
       # One failing cell must not hide the digests of the other cells.
       fail-fast: false
       matrix:
-        # The same cells as ARCHIVE_MATRIX above.
+        pack: ["protocol-28", "protocol-29", "protocol-30"]
+        # The same cells as ARCHIVE_MATRIX above, independently for each pack.
         os: ["ubuntu-latest", "macos-latest", "windows-latest"]
         python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -87,7 +102,7 @@ jobs:
             PY=python
           fi
           "$PY" tools/pack/archive_digests.py build \
-            --pack protocol-28 \
+            --pack "${{ matrix.pack }}" \
             --version 0.0.0 \
             --cell "${{ matrix.os }}-py${{ matrix.python-version }}" \
             --output digests.json \
@@ -98,7 +113,7 @@ jobs:
         with:
           # One artifact per cell; the name carries the cell so the comparison
           # job can report which cell produced what.
-          name: digests-${{ matrix.os }}-py${{ matrix.python-version }}
+          name: digests-${{ matrix.pack }}-${{ matrix.os }}-py${{ matrix.python-version }}
           path: |
             digests.json
             stream.tar
@@ -106,19 +121,27 @@ jobs:
           retention-days: 30
 
   compare:
-    name: compare the cells
+    name: compare the cells (${{ matrix.pack }})
     # The comparison runs even when a cell failed, so a cell that could not
     # build is reported as a cell failure instead of silently disappearing.
     if: always()
     needs: digests
     runs-on: ubuntu-latest
+    # Bounded so a stuck comparison cannot hold a runner for the 360-minute default.
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        pack: ["protocol-28", "protocol-29", "protocol-30"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Download the digests of every cell
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: digests-*
+          pattern: digests-${{ matrix.pack }}-*
           path: artifacts
           merge-multiple: false
 

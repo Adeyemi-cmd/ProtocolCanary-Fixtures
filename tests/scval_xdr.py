@@ -196,6 +196,24 @@ class _Reader:
     def u32(self) -> int:
         return int.from_bytes(self.take(4), "big")
 
+    def collection_count(self, label: str, minimum_element_bytes: int = 4) -> int:
+        """Read a collection count and bound it against the bytes remaining.
+
+        A collection element needs at least a 4-byte XDR discriminant (or a
+        4-byte present flag on a nested optional), so a count greater than
+        ``remaining // 4`` cannot possibly be satisfied by the buffer. Reject
+        it before any allocation or loop so a corrupt length prefix cannot
+        trigger an out-of-memory condition.
+        """
+        count = self.u32()
+        remaining = self.remaining
+        if count > remaining // minimum_element_bytes:
+            raise XdrDecodeError(
+                f"{label} length prefix {count} exceeds the {remaining} byte(s) remaining "
+                f"(at least {minimum_element_bytes} bytes per element)"
+            )
+        return count
+
     def i32(self) -> int:
         return int.from_bytes(self.take(4), "big", signed=True)
 
@@ -692,7 +710,7 @@ def _decode_sc_error(r: _Reader) -> dict:
     code = r.u32()
     if name != "contract" and code > SC_ERROR_CODE_MAX:
         raise XdrDecodeError(
-            f"SCError code {code} is not a valid SCErrorCode (0-{SC_ERROR_CODE_MAX})"
+            f"SCError code {code} is not a valid SCErrorCode discriminant (0-{SC_ERROR_CODE_MAX})"
         )
     return {"type": name, "code": code}
 
@@ -732,7 +750,7 @@ def _decode_contract_instance(r: _Reader) -> dict:
     if not flag:
         storage = None
     else:
-        count = r.u32()
+        count = r.collection_count("SCContractInstance.storage")
         storage = [
             (_decode_scval(r), _decode_scval(r)) for _ in range(count)
         ]
@@ -819,14 +837,14 @@ def _decode_scval(
     if kind == "vec":
         if not _read_present_flag(r, "SCVec"):
             return kind, None
-        count = r.u32()
+        count = r.collection_count("SCVec")
         return kind, [
             _decode_scval(r, depth + 1, max_container_depth) for _ in range(count)
         ]
     if kind == "map":
         if not _read_present_flag(r, "SCMap"):
             return kind, None
-        count = r.u32()
+        count = r.collection_count("SCMap")
         return kind, [
             (
                 _decode_scval(r, depth + 1, max_container_depth),
@@ -868,6 +886,23 @@ def decode(data: bytes, max_container_depth: int | None = None) -> tuple[str, An
     if r.remaining:
         raise XdrDecodeError(f"{r.remaining} trailing byte(s) after a complete ScVal")
     return scval
+
+
+def decode_prefix(
+    data: bytes, offset: int = 0, max_container_depth: int | None = None
+) -> tuple[tuple[str, Any], int]:
+    """Decode one ``ScVal`` that starts at ``offset`` inside a larger stream.
+
+    Returns the value and the offset just past it, so a caller that is walking a
+    structure (a ``ContractDataEntry``, a ``LedgerKey``) can carry on from there.
+    Bytes after the value are left alone; ``decode`` is the strict whole-buffer form.
+    """
+    if offset < 0 or offset > len(data):
+        raise XdrDecodeError(f"offset {offset} is outside the {len(data)}-byte buffer")
+    r = _Reader(data)
+    r.pos = offset
+    scval = _decode_scval(r, 0, max_container_depth)
+    return scval, r.pos
 
 
 def decode_base64(

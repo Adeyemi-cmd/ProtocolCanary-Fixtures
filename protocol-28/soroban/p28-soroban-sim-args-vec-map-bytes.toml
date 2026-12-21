@@ -1,0 +1,66 @@
+# Protocol 28 Soroban simulation fixture exercising vec, map and bytes [[args]].
+#
+# Builds and simulates a real, unsigned InvokeHostFunction transaction whose
+# three SCVal arguments cover the container and opaque argument kinds: a
+# non-empty `vec` (u32 + string elements), a non-empty `map` (symbol keys with
+# u32 and bytes values), and a base64 `bytes` payload. This exercises
+# canary-soroban's [[args]] parser and XDR builder for kinds the four
+# p28-soroban-sim-error-* fixtures do not use.
+#
+# Expected result: `simulateTransaction` reports a host error. The call is
+# SEP-41 `transfer` on the reserved native-asset Stellar Asset Contract, which
+# expects (address, address, i128); the first argument is a vec, so the host
+# rejects it with the typed error below. This is the same host check the
+# existing p28-soroban-sim-error-arg-type fixture observes for symbol arguments.
+#
+# Observed live against https://soroban-testnet.stellar.org on 2026-12-20 UTC
+# using the same unsigned all-zero-source envelope method described in
+# docs/protocol-28.md ("How the observations were made"). The argument XDR was
+# built with the same SCVal encodings as stellar-xdr v28.0, the endpoint
+# returned in `result.error`:
+#   HostError: Error(Value, UnexpectedType)
+# SCE_VALUE (=8) and SCEC_UNEXPECTED_TYPE (=8) in Stellar-contract.x, rendered
+# in the stable `Error(<type>, <code>)` form that message_contains pins. The
+# endpoint reported protocol 30 at observation time while this pack targets
+# protocol 28; see docs/protocol-28.md#live-networks-that-report-a-newer-protocol.
+#
+# Deterministic. No state is read and nothing is deployed: the contract is
+# reserved and always present, the call comes from the all-zero unfunded source
+# account, and the outcome depends only on the exported function's fixed
+# parameter types. No transfer can occur.
+#
+# Reference: https://github.com/stellar/stellar-protocol/blob/4db3e802b2929c865a27bd43f2544c979150137d/ecosystem/sep-0041.md
+
+id = "p28-soroban-sim-args-vec-map-bytes"
+protocol = 28
+surface = "soroban"
+category = "args-encoding"
+description = "simulateTransaction encodes non-empty vec, map and bytes contract-call arguments and reports the transfer() type mismatch"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/4db3e802b2929c865a27bd43f2544c979150137d/ecosystem/sep-0041.md"
+
+source_account = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+contract_id = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+function = "transfer"
+sequence_number = 1
+
+[[args]]
+kind = "vec"
+value = [
+  { kind = "u32", value = 1 },
+  { kind = "string", value = "two" },
+]
+
+[[args]]
+kind = "map"
+value = [
+  { key = { kind = "symbol", value = "a" }, value = { kind = "u32", value = 1 } },
+  { key = { kind = "symbol", value = "b" }, value = { kind = "bytes", value = "AQIDBA==" } },
+]
+
+[[args]]
+kind = "bytes"
+value = "AQIDBA=="
+
+[expect]
+kind = "simulation-error"
+message_contains = "Error(Value, UnexpectedType)"

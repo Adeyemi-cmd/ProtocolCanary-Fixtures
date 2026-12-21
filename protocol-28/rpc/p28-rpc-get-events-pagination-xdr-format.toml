@@ -1,0 +1,54 @@
+# Protocol 28 / RPC get-events pagination and xdrFormat.
+#
+# Exercises the D-06 getEvents request shape: an inclusive ledger window,
+# pagination limit 50, two approved filters, and canonical base64 XDR encoding.
+# Values are protocol-level request bounds; result assertions use type checks
+# because ledger and cursor values advance over time.
+#
+# Reference: https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getEvents
+
+id = "p28-rpc-get-events-pagination-xdr-format"
+protocol = 28
+surface = "rpc"
+category = "pagination"
+description = "getEvents paginates an inclusive ledger window with base64 XDR format"
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getEvents"
+
+method = "get-events"
+
+[request]
+startLedger = 4919600
+endLedger = 4919600
+xdrFormat = "base64"
+
+[request.pagination]
+limit = 10
+
+[[request.filters]]
+type = "contract"
+contractIds = ["CADR3ZIARTBJDBDMNBXCKEVMSAETCPCJK3NPOHUQBOMF5LWPODMQU5RQ"]
+topics = [["AAAADwAAAA9uZXdfYmxvY2tfZXZlbnQA"]]
+
+[[request.filters]]
+type = "contract"
+topics = [["AAAADwAAAAh0cmFuc2Zlcg==", "*", "*"]]
+
+[[assert]]
+kind = "field-type"
+field = "events"
+expected_type = "array"
+
+[[assert]]
+kind = "field-type"
+field = "latestLedger"
+expected_type = "number"
+
+[[assert]]
+kind = "field-type"
+field = "oldestLedger"
+expected_type = "number"
+
+[[assert]]
+kind = "field-type"
+field = "cursor"
+expected_type = "string"

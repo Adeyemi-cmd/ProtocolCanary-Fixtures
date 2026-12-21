@@ -268,7 +268,7 @@ Per-surface body (everything else in the file):
 
 | Surface | Fields |
 |---|---|
-| `xdr` | `type` (currently `"ContractExecutable"`, `"LedgerEntry"`, `"ScVal"`, `"StellarValue"` or `"TransactionEnvelope"`), `kind` (`"decode-success"` \| `"decode-failure"` \| `"roundtrip"` \| `"encode-equals"`), `value_base64`, `expected_base64` (only for `encode-equals`) |
+| `xdr` | `type` (currently `"ContractExecutable"`, `"LedgerEntry"`, `"ScVal"`, `"StellarValue"`, `"TransactionEnvelope"`, `"LedgerHeader"` or `"LedgerCloseMeta"`), `kind` (`"decode-success"` \| `"decode-failure"` \| `"roundtrip"` \| `"encode-equals"`), `value_base64`, `expected_base64` (only for `encode-equals`) |
 | `rpc` | `method` (`"get-network"` \| `"get-latest-ledger"` \| `"get-health"` \| `"get-version-info"` \| `"get-fee-stats"` \| `"get-ledger-entries"` \| `"get-transaction"` \| `"get-ledgers"` \| `"get-transactions"` \| `"get-events"`), one or more `[[assert]]` tables (`{kind, field, value?, expected_type?, values?, min?, max?}`), optional `[request]` table |
 | `soroban` | `source_account`, `contract_id`, `function`, `sequence_number`, optional `[[args]]` tables (`{kind, value?}`; kinds `"bool"`, `"u32"`, `"i32"`, `"u64"`, `"i64"`, `"i128"`, `"u128"`, `"i256"`, `"u256"`, `"void"`, `"duration"`, `"timepoint"`, `"symbol"`, `"string"`, `"bytes"`, `"address"`, `"vec"`, `"map"`; `void` omits `value`, `vec`/`map` nest at most 8 levels), `[expect]` (`{kind = "simulation-success"}` or `{kind = "simulation-error", message_contains?}`) |
 
@@ -449,7 +449,7 @@ Quick reference for what contributors hit most often. Each line is the error as
 | Need an empty registry example | Protocol 27 is currently an intentionally empty pack. To inspect its schema-valid empty registry, run `python3 tools/registry/generate.py protocol-27 --allow-empty --protocol 27 --stdout`. This command does not add or verify any Protocol 27 fixture behavior. |
 | `missing required field '...'` with no obvious cause | Historically a typo'd duplicate of the intended field (e.g. `soure_reference`). Unknown keys are now rejected outright and named — see [Unknown top-level fields](#unknown-top-level-fields). |
 
-`make check` runs these in CI's order (`validate` → `registry-check` → `test`) and
+`make check` runs these in CI's order (`lint` → `validate` → `registry-check` → `test`) and
 stops at the first failure, so fix and re-run after each change rather than
 chasing several reported errors at once.
 
@@ -525,8 +525,13 @@ Python 3.11+ standard library (`tomllib`), so there is nothing to install.
 
 For convenience, a `Makefile` wraps the commands CI runs:
 
+- `make lint` — Ruff linting (`ruff check .`).
+- `make format-check` — Ruff formatting check (`ruff format --check .`).
 - `make validate` — structural fixture validation.
 - `make test` — the repository test suite.
+- `make ml-dsa-verify` — verify CAP-87 ML-DSA vectors with the Rust verifier.
+- `make ml-dsa-test` — run the CAP-87 ML-DSA verifier unit and Python tests.
+- `make records-all` — refresh structural verification records for `protocol-28` and `protocol-30`.
 - `make check-changelog` — verify a new changelog fragment is present for governed changes.
 - `make check-links` — check fixture source reference links across all packs.
 - `make coverage` — the test suite under branch coverage of `tools/`, failing

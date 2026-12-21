@@ -59,6 +59,8 @@ METHODS = (
     "getVersionInfo",
     "getHealth",
     "getFeeStats",
+    "getLedgerEntries",
+    "getEvents",
 )
 METHOD_BY_FILENAME = {
     "get-fee-stats.json": "getFeeStats",
@@ -66,6 +68,8 @@ METHOD_BY_FILENAME = {
     "get-latest-ledger.json": "getLatestLedger",
     "get-network.json": "getNetwork",
     "get-version-info.json": "getVersionInfo",
+    "get-ledger-entries.json": "getLedgerEntries",
+    "get-events.json": "getEvents",
 }
 CAPTURE_FIELDS = ("capturedAt", "endpointHost", "request", "response")
 ALLOWED_HOST = "soroban-testnet.stellar.org"
@@ -214,6 +218,127 @@ def _check_result(method: str, result: object, problems: list[str]) -> None:
                 problems.append(f"getFeeStats.result.{fee_name}.ledgerCount must be a non-negative integer")
         if not _is_int(data.get("latestLedger")) or data["latestLedger"] < 1:
             problems.append("getFeeStats.result.latestLedger must be a positive integer")
+        return
+
+    if method == "getLedgerEntries":
+        data = _require_keys(
+            result,
+            {"entries", "latestLedger"},
+            "getLedgerEntries.result",
+            problems,
+        )
+        entries = data.get("entries")
+        if not isinstance(entries, list):
+            problems.append("getLedgerEntries.result.entries must be an array")
+        else:
+            for index, entry in enumerate(entries):
+                entry_data = _require_keys(
+                    entry,
+                    {"key", "xdr"},
+                    f"getLedgerEntries.result.entries[{index}]",
+                    problems,
+                )
+                if not _is_nonempty_string(entry_data.get("key")):
+                    problems.append(
+                        f"getLedgerEntries.result.entries[{index}].key must be a non-empty string"
+                    )
+                _check_xdr_string(
+                    entry_data.get("xdr"),
+                    f"getLedgerEntries.result.entries[{index}].xdr",
+                    problems,
+                )
+        if not _is_int(data.get("latestLedger")) or data["latestLedger"] < 1:
+            problems.append(
+                "getLedgerEntries.result.latestLedger must be a positive integer"
+            )
+        return
+
+    if method == "getEvents":
+        data = _require_keys(
+            result,
+            {
+                "events",
+                "cursor",
+                "latestLedger",
+                "oldestLedger",
+                "latestLedgerCloseTime",
+                "oldestLedgerCloseTime",
+            },
+            "getEvents.result",
+            problems,
+        )
+        events = data.get("events")
+        if not isinstance(events, list):
+            problems.append("getEvents.result.events must be an array")
+        else:
+            for index, event in enumerate(events):
+                event_data = _require_keys(
+                    event,
+                    {
+                        "type",
+                        "ledger",
+                        "ledgerClosedAt",
+                        "contractId",
+                        "id",
+                        "operationIndex",
+                        "transactionIndex",
+                        "txHash",
+                        "topic",
+                        "value",
+                    },
+                    f"getEvents.result.events[{index}]",
+                    problems,
+                )
+                if event_data.get("type") not in {"contract", "system", "diagnostic"}:
+                    problems.append(
+                        f"getEvents.result.events[{index}].type must be contract, system, or diagnostic"
+                    )
+                for key in ("ledger",):
+                    if not _is_int(event_data.get(key)) or event_data[key] < 1:
+                        problems.append(
+                            f"getEvents.result.events[{index}].{key} must be a positive integer"
+                        )
+                for key in ("operationIndex", "transactionIndex"):
+                    if not _is_int(event_data.get(key)) or event_data[key] < 0:
+                        problems.append(
+                            f"getEvents.result.events[{index}].{key} must be a non-negative integer"
+                        )
+                for key in ("ledgerClosedAt", "contractId", "id", "txHash", "value"):
+                    if not _is_nonempty_string(event_data.get(key)):
+                        problems.append(
+                            f"getEvents.result.events[{index}].{key} must be a non-empty string"
+                        )
+                if not HEX64_RE.fullmatch(event_data.get("txHash", "")):
+                    problems.append(
+                        f"getEvents.result.events[{index}].txHash must be 64 lowercase hex characters"
+                    )
+                topic = event_data.get("topic")
+                if not isinstance(topic, list) or not topic:
+                    problems.append(
+                        f"getEvents.result.events[{index}].topic must be a non-empty array"
+                    )
+                elif not all(_is_nonempty_string(segment) for segment in topic):
+                    problems.append(
+                        f"getEvents.result.events[{index}].topic must contain only strings"
+                    )
+                _check_xdr_string(
+                    event_data.get("value"),
+                    f"getEvents.result.events[{index}].value",
+                    problems,
+                )
+        if not _is_nonempty_string(data.get("cursor")):
+            problems.append("getEvents.result.cursor must be a non-empty string")
+        for key in ("latestLedger", "oldestLedger"):
+            minimum = 1 if key == "latestLedger" else 0
+            if not _is_int(data.get(key)) or data[key] < minimum:
+                problems.append(
+                    f"getEvents.result.{key} must be an integer at least {minimum}"
+                )
+        for key in ("latestLedgerCloseTime", "oldestLedgerCloseTime"):
+            if not _is_nonempty_string(data.get(key)):
+                problems.append(
+                    f"getEvents.result.{key} must be a non-empty string"
+                )
 
 
 def capture_problems(capture: object, expected_method: str | None = None) -> list[str]:
@@ -262,13 +387,15 @@ class RpcResponseVectorTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.captures = load_captures()
 
-    def test_corpus_covers_exactly_the_five_supported_methods(self) -> None:
+    def test_corpus_covers_exactly_the_seven_supported_methods(self) -> None:
         self.assertEqual(
             sorted(self.captures),
             [
+                "get-events.json",
                 "get-fee-stats.json",
                 "get-health.json",
                 "get-latest-ledger.json",
+                "get-ledger-entries.json",
                 "get-network.json",
                 "get-version-info.json",
             ],
@@ -312,6 +439,28 @@ class RpcResponseVectorTests(unittest.TestCase):
         problems = capture_problems(mutated, "getNetwork")
         self.assertTrue(any("does not match" in problem for problem in problems), problems)
         self.assertTrue(any("response.jsonrpc" in problem for problem in problems), problems)
+
+    def test_mutated_get_ledger_entries_is_rejected(self) -> None:
+        mutated = copy.deepcopy(self.captures["get-ledger-entries.json"])
+        mutated["response"]["result"]["latestLedger"] = "5469717"
+        problems = capture_problems(mutated, "getLedgerEntries")
+        self.assertTrue(any("latestLedger" in problem for problem in problems), problems)
+
+        mutated = copy.deepcopy(self.captures["get-ledger-entries.json"])
+        mutated["response"]["result"]["entries"][0]["xdr"] = "not base64!"
+        problems = capture_problems(mutated, "getLedgerEntries")
+        self.assertTrue(any("xdr" in problem for problem in problems), problems)
+
+    def test_mutated_get_events_is_rejected(self) -> None:
+        mutated = copy.deepcopy(self.captures["get-events.json"])
+        mutated["response"]["result"]["events"][0]["ledger"] = "5349248"
+        problems = capture_problems(mutated, "getEvents")
+        self.assertTrue(any("ledger" in problem for problem in problems), problems)
+
+        mutated = copy.deepcopy(self.captures["get-events.json"])
+        mutated["response"]["result"]["events"][0].pop("topic")
+        problems = capture_problems(mutated, "getEvents")
+        self.assertTrue(any("topic" in problem for problem in problems), problems)
 
 
 # ---------------------------------------------------------------------------
