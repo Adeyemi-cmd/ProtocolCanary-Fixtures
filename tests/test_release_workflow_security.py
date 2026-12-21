@@ -344,5 +344,39 @@ class LeastPrivilegeAndActionPinningTests(unittest.TestCase):
         self.assertIn("--output \"$MANIFEST\"", build)
 
 
+WORKFLOWS = ROOT / ".github" / "workflows"
+PR_WORKFLOWS = ("validate.yml", "archive-baseline.yml", "pack-engine-compat.yml")
+
+
+class WorkflowConcurrencyAndTimeoutTests(unittest.TestCase):
+    """PR concurrency cancellation and explicit job timeouts (issues #765, #766)."""
+
+    def test_pr_workflows_cancel_only_superseded_pull_request_runs(self) -> None:
+        for filename in PR_WORKFLOWS:
+            with self.subTest(workflow=filename):
+                workflow = (WORKFLOWS / filename).read_text(encoding="utf-8")
+                self.assertIn("pull_request:", workflow)
+                self.assertRegex(
+                    workflow,
+                    r"(?m)^concurrency:\n"
+                    r"  group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n"
+                    r"  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$",
+                )
+                self.assertNotIn("cancel-in-progress: true", workflow)
+
+    def test_every_job_in_every_workflow_declares_timeout_minutes(self) -> None:
+        checked = 0
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            workflow = path.read_text(encoding="utf-8")
+            names = job_names(workflow)
+            self.assertTrue(names, f"workflow {path.name} has no jobs")
+            for name in names:
+                with self.subTest(workflow=path.name, job=name):
+                    block = job_block(workflow, name)
+                    self.assertRegex(block, r"(?m)^    timeout-minutes: [1-9][0-9]*$")
+                    checked += 1
+        self.assertGreater(checked, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
