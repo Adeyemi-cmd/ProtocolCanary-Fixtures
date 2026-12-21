@@ -572,6 +572,89 @@ class ScValNegativeTests(unittest.TestCase):
         with self.assertRaises(XdrDecodeError):
             scval_xdr.decode_base64("!!!not base64!!!")
 
+    def test_from_json_rejects_malformed_hex_and_odd_lengths(self) -> None:
+        cases = [
+            (
+                "bytes with non-hex characters",
+                {"type": "bytes", "value": "not-hex"},
+            ),
+            (
+                "bytes with an odd number of hex digits",
+                {"type": "bytes", "value": "abc"},
+            ),
+            (
+                "account address with non-hex key",
+                {
+                    "type": "address",
+                    "value": {"type": "account", "ed25519": "zz" * 32},
+                },
+            ),
+        ]
+        for name, document in cases:
+            with self.subTest(case=name):
+                with self.assertRaisesRegex(ValueError, r"fromhex\(\) arg"):
+                    scval_xdr.from_json(document)
+
+    def test_from_json_rejects_missing_required_keys(self) -> None:
+        cases = [
+            ("top-level type", {"value": 1}, "'type'"),
+            ("top-level value", {"type": "u32"}, "'value'"),
+            (
+                "address type",
+                {"type": "address", "value": {}},
+                "'type'",
+            ),
+            (
+                "account ed25519 key",
+                {"type": "address", "value": {"type": "account"}},
+                "'ed25519'",
+            ),
+            (
+                "map entry value",
+                {"type": "map", "value": [{"key": {"type": "u32", "value": 1}}]},
+                "'val'",
+            ),
+        ]
+        for name, document, missing_key in cases:
+            with self.subTest(case=name):
+                with self.assertRaisesRegex(KeyError, missing_key):
+                    scval_xdr.from_json(document)
+
+    def test_from_json_fixed_width_values_report_wrong_lengths(self) -> None:
+        cases = [
+            (
+                "account ed25519 key",
+                {
+                    "type": "address",
+                    "value": {"type": "account", "ed25519": "00" * 31},
+                },
+                "an ed25519 account key is 32 bytes, got 31",
+            ),
+            (
+                "contract id",
+                {
+                    "type": "address",
+                    "value": {"type": "contract", "contract_id": "11" * 31},
+                },
+                "a contract id is 32 bytes, got 31",
+            ),
+            (
+                "claimable balance hash",
+                {
+                    "type": "address",
+                    "value": {
+                        "type": "claimable-balance",
+                        "balance_id": {"type": "v0", "hash": "22" * 31},
+                    },
+                },
+                "a claimable balance v0 hash is 32 bytes, got 31",
+            ),
+        ]
+        for name, document, message in cases:
+            with self.subTest(case=name):
+                with self.assertRaisesRegex(XdrEncodeError, message):
+                    scval_xdr.encode(scval_xdr.from_json(document))
+
 
 class CollectionCountGuardTests(unittest.TestCase):
     """OOM-resistance bounds on collection counts (issue #742)."""
