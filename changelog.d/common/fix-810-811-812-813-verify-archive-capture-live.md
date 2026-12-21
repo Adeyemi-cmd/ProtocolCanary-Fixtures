@@ -1,0 +1,1 @@
+- Harden `tools/pack/verify_archive.py` and `tools/evidence/capture_live.py`: file-versus-directory collisions and negative member sizes raise `ArchiveError`, truncated tar members raise `UnreadableArchive`, captured RPC answers are parsed with the strict JSON loader, evidence documents are written atomically, and a blank `--verifier-version` is rejected (#810, #811, #812, #813).

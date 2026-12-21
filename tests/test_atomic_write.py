@@ -9,10 +9,14 @@ Run with: python3 -m unittest discover tests
 
 from __future__ import annotations
 
+import gzip
 import hashlib
+import io
+import json
 import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import unittest
@@ -29,6 +33,12 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 # A full 40-character lowercase git commit hash: tools/release/manifest.py
 # requires one, and rejects anything shorter.
 REVISION = "0123456789abcdef0123456789abcdef01234567"
+
+# The protocol-28 release artifacts built by BaselineHashTest (F-081).
+ARCHIVE_NAME = "protocolcanary-fixtures-1.0.0.tar.gz"
+MANIFEST_NAME = "protocolcanary-fixtures-1.0.0.manifest.json"
+CHECKSUM_NAME = "protocolcanary-fixtures-1.0.0.tar.gz.sha256"
+REGISTRY_NAME = "registry-v1.json"
 
 
 def _temp_files(directory: str) -> list[str]:
@@ -313,6 +323,73 @@ class TempFileLocationTest(unittest.TestCase):
         self.assertEqual(_temp_files(self.dir), [])
 
 
+def _windows_error(winerror: int) -> PermissionError:
+    """A PermissionError carrying the Windows error code os.replace would raise."""
+    error = PermissionError(13, "Access is denied")
+    error.winerror = winerror
+    return error
+
+
+class WindowsReplaceRetryTest(unittest.TestCase):
+    """Transient Windows sharing violations are retried; real errors are not."""
+
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+        self.dir = self._tmpdir.name
+
+    def test_transient_sharing_violation_is_retried(self) -> None:
+        """A temporary sharing violation does not fail the write."""
+        path = Path(self.dir) / "transient.txt"
+        real_replace = os.replace
+        calls = 0
+
+        def flaky_replace(source, destination) -> None:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise _windows_error(32)
+            real_replace(source, destination)
+
+        with (
+            mock.patch(
+                "tools.common.atomic_write.os.replace", side_effect=flaky_replace
+            ),
+            mock.patch("tools.common.atomic_write.time.sleep") as sleep,
+        ):
+            write_bytes_atomic(path, b"content")
+
+        self.assertEqual(calls, 2)
+        sleep.assert_called_once()
+        self.assertEqual(path.read_bytes(), b"content")
+        self.assertEqual(_temp_files(self.dir), [])
+
+    def test_persistent_sharing_violation_raises_and_cleans_up(self) -> None:
+        """A persistent sharing violation is reported after bounded retries."""
+        path = Path(self.dir) / "persistent.txt"
+        write_bytes_atomic(path, b"original")
+        calls = 0
+
+        def denied_replace(source, destination) -> None:
+            nonlocal calls
+            calls += 1
+            raise _windows_error(5)
+
+        with (
+            mock.patch(
+                "tools.common.atomic_write.os.replace", side_effect=denied_replace
+            ),
+            mock.patch("tools.common.atomic_write.time.sleep") as sleep,
+        ):
+            with self.assertRaises(PermissionError):
+                write_bytes_atomic(path, b"new content")
+
+        self.assertGreater(calls, 1)
+        self.assertEqual(sleep.call_count, calls - 1)
+        self.assertEqual(path.read_bytes(), b"original")
+        self.assertEqual(_temp_files(self.dir), [])
+
+
 class ToolOutputConsistencyTest(unittest.TestCase):
     """Integration: verify the three tools still produce identical output."""
 
@@ -392,14 +469,26 @@ class ToolOutputConsistencyTest(unittest.TestCase):
 class BaselineHashTest(unittest.TestCase):
     """The release artifacts must stay byte-for-byte identical (F-081).
 
-    These are the SHA-256 hashes the four protocol-28 release artifacts had
-    *before* the atomic-write change. The atomic write must not alter a
-    single byte of any of them: it changes how the bytes reach the disk, not
+    These are the SHA-256 hashes the protocol-28 release content had *before*
+    the atomic-write change. The atomic write must not alter a
+    single byte of any of it: it changes how the bytes reach the disk, not
     which bytes they are. A change here is a release-integrity regression --
     a consumer pinning these hashes would break, and a consumer verifying a
     checksum against a half-written archive would be defeated.
 
-    The values were recorded by building the same four artifacts from
+    Only the bytes this repository's own code produces are pinned: the tar
+    stream inside the gzip wrapper (sorted entries, fixed metadata, mtime 0),
+    the generated registry, and the pack digest they carry. The .tar.gz, the
+    manifest and the .sha256 file also depend on the zlib implementation of
+    the Python build that wrote them (docs/archive-reproducibility.md, "What
+    is enforced, and what is not"), so pinning their own bytes would fail on a
+    runner whose deflate stream differs even though nothing in the repository
+    changed -- that is why the archive-baseline workflow reports the
+    compressed digest and never enforces it. Those three artifacts are checked
+    against the archive that was just built instead, which is the property
+    that has to hold on every platform.
+
+    The values were recorded by building the same artifacts from
     upstream/main at ec10f95, before this branch changed any tool, and
     re-recorded on 2026-11-20 when the Protocol 28 ScVal schema, null-map,
     scalar-endpoint and wide-integer fixtures (issues #503-#506) changed the
@@ -422,8 +511,13 @@ class BaselineHashTest(unittest.TestCase):
     (issues #510-#513), and for the operation arms, footprint arms,
     StellarValue closeTime boundaries, and V1 integer boundaries fixtures
     (issues #547, #548, #559, #560), and for the CLAWBACK and
-    SET_TRUST_LINE_FLAGS operation fixtures (issues #551, #552): a content change
-    legitimately moves all four hashes,
+    SET_TRUST_LINE_FLAGS operation fixtures (issues #551, #552), and on
+    2026-11-26 when merging main brought in the #674 fixtures and this branch
+    added the signature-count, time-bounds, fee-bump muxed-source and CAP-0085
+    ExternalRef fixtures (issues #533, #535, #536, #537), and for the Protocol 30
+    CAP-88 and Protocol 28 AccountEntry, signer and trustline boundary fixtures
+    (issues #517, #524, #525, #527), and for the Protocol 28 StellarValue padding and signature fixtures (issue #727), and for the Protocol 28 SCV_ERROR variant fixtures (issue #726): a content change
+    legitimately moves every pinned hash,
     while the property being pinned stays the same -- the atomic write
     reproduces whatever bytes the tools produce.
 
@@ -434,17 +528,24 @@ class BaselineHashTest(unittest.TestCase):
             --output D/protocolcanary-fixtures-1.0.0.manifest.json \
             --sha256-file D/protocolcanary-fixtures-1.0.0.tar.gz.sha256
         python3 tools/registry/generate.py protocol-28 --output D/registry-v1.json
+    The tar-stream value is the SHA-256 of that archive decompressed:
+        python3 -c "import gzip,hashlib,sys;print(hashlib.sha256(
+            gzip.decompress(open(sys.argv[1],'rb').read())).hexdigest())" \
+            D/protocolcanary-fixtures-1.0.0.tar.gz
+    The pack digest is the ``packDigest`` the manifest records.
     """
 
+    # Content, not compression: these are the bytes this repository's tools
+    # produce, so every platform and Python version in the CI matrix produces
+    # them too (the archive-baseline workflow enforces the tar-stream digest
+    # across the whole matrix).
     BASELINE = {
-        "protocolcanary-fixtures-1.0.0.tar.gz":
-            "0df9665bada197fb5967572373152e2ef6ad29e71eea5fe03c26c3c0d4f03e47",
-        "protocolcanary-fixtures-1.0.0.manifest.json":
-            "9fbf30939c209040529c0af37cdde31d0cad4b62b3451ca5f8c26d916b786ee3",
-        "protocolcanary-fixtures-1.0.0.tar.gz.sha256":
-            "333926ccd0a0bf25ceecc93e79c86310697e9eee0c4fa0d6a9e021230b40be04",
+        "tar-stream":
+            "20072a1c9748433d41b61c6532aff76350608f713bc4be7878d3f81e54359b07",
         "registry-v1.json":
-            "75f65affd1bc61172aacb4ae93b71c30bdf18be6b68758a5f8660428dfa1a70b",
+            "8126fbd3482f9db75d86139887b0f2b5a56c46325db48ac1d6223eb1a858510b",
+        "pack-digest":
+            "sha256:2d41cabaa6fbd62695c90c7075275e5f7270186c0a55d55f5a37289c5cd64db3",
     }
 
     def setUp(self) -> None:
@@ -481,29 +582,60 @@ class BaselineHashTest(unittest.TestCase):
             "--output", str(self.dist / "registry-v1.json"),
         )
 
-    def test_the_release_artifacts_match_the_baseline_hashes(self) -> None:
-        """Every protocol-28 release artifact keeps its pre-change SHA-256."""
-        self.build_artifacts()
+    def archive_bytes(self) -> bytes:
+        """The archive that was just built, or a failure naming the tool."""
+        path = self.dist / ARCHIVE_NAME
+        self.assertTrue(path.is_file(), f"{ARCHIVE_NAME} was not produced")
+        return path.read_bytes()
 
-        for name, expected in self.BASELINE.items():
+    def test_the_release_content_matches_the_baseline_hashes(self) -> None:
+        """The bytes this repository's tools produce keep their SHA-256."""
+        self.build_artifacts()
+        stream = gzip.decompress(self.archive_bytes())
+        produced = (
+            ("tar-stream", stream),
+            (REGISTRY_NAME, (self.dist / REGISTRY_NAME).read_bytes()),
+        )
+
+        for name, content in produced:
             with self.subTest(artifact=name):
-                path = self.dist / name
-                self.assertTrue(path.is_file(), f"{name} was not produced")
-                actual = hashlib.sha256(path.read_bytes()).hexdigest()
                 self.assertEqual(
-                    actual, expected,
+                    hashlib.sha256(content).hexdigest(), self.BASELINE[name],
                     f"{name} changed: the atomic write must not alter any byte",
                 )
+
+        manifest = json.loads((self.dist / MANIFEST_NAME).read_text(encoding="utf-8"))
+        self.assertEqual(
+            manifest["packDigest"], self.BASELINE["pack-digest"],
+            "the pack digest changed: a fixture or the atomic write altered a byte",
+        )
         self.assertEqual(_temp_files(str(self.dist)), [])
 
     def test_the_checksum_file_names_the_archive_hash(self) -> None:
-        """The manifest checksum file pins the archive's own SHA-256."""
+        """The checksum file pins the hash of the archive that was built."""
         self.build_artifacts()
-        expected = self.BASELINE["protocolcanary-fixtures-1.0.0.tar.gz"]
-        line = (self.dist / "protocolcanary-fixtures-1.0.0.tar.gz.sha256").read_text(
-            encoding="utf-8"
+        archive_hash = hashlib.sha256(self.archive_bytes()).hexdigest()
+        line = (self.dist / CHECKSUM_NAME).read_text(encoding="utf-8")
+        self.assertIn(archive_hash, line)
+
+    def test_the_manifest_describes_the_archive_it_names(self) -> None:
+        """The manifest's archive block matches the archive it was built from."""
+        self.build_artifacts()
+        archive = self.archive_bytes()
+        manifest = json.loads((self.dist / MANIFEST_NAME).read_text(encoding="utf-8"))
+
+        self.assertEqual(manifest["archive"]["file"], ARCHIVE_NAME)
+        self.assertEqual(
+            manifest["archive"]["sha256"], hashlib.sha256(archive).hexdigest()
         )
-        self.assertIn(expected, line)
+        self.assertEqual(manifest["archive"]["bytes"], len(archive))
+        with tarfile.open(fileobj=io.BytesIO(gzip.decompress(archive))) as tar:
+            members = tar.getmembers()
+        self.assertEqual(manifest["archive"]["entries"], len(members))
+        self.assertEqual(
+            manifest["archive"]["uncompressedBytes"],
+            sum(member.size for member in members if member.isreg()),
+        )
 
 
 if __name__ == "__main__":

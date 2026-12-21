@@ -1,0 +1,22 @@
+{
+  "capturedAt": "2026-10-30T14:58:29Z",
+  "endpointHost": "soroban-testnet.stellar.org",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "method": "getLedgerEntries"
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "result": {
+      "entries": [
+        {
+          "key": "AAAAAAAAAADk9ktTswqgsgEiA3ZlQ5Rpr6sFhq0wAf8MsPWF3M2K9g==",
+          "xdr": "ABLWhwAAAAAAAAAAEREREREREREREREREREREREREREREREREREREREREREAAAAABfXhAAAAAAAAAAAqAAAAAAAAAAAAAAAAAAAADGV4YW1wbGUudGVzdAEAAAAAAAAAAAAAAAAAAAA="
+        }
+      ],
+      "latestLedger": 5469717
+    }
+  }
+}

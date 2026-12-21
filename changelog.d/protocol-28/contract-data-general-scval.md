@@ -1,0 +1,1 @@
+- Decode and re-encode any `SCVal` arm as a `ContractDataEntry` key or value (through `scval_xdr`, no longer only `u32` and `symbol`), with five Protocol 28 round-trip fixtures and three decode-failure fixtures.

@@ -1,0 +1,1 @@
+- Add live Testnet `getLedgers` and `getTransactions` response-shape fixtures with matched evidence, and accept them in the Protocol 30 release gate (#700).

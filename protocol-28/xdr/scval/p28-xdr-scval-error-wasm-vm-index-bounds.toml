@@ -1,0 +1,47 @@
+# Protocol 28 / ScVal: an `SCV_ERROR` of a non-contract type carries an `SCErrorCode`, not a uint32.
+#
+# What this tests:
+# the `SCV_ERROR` arm carrying `SCE_WASM_VM` (discriminant 1) with `SCEC_INDEX_BOUNDS` (1). Complements
+# p28-xdr-scval-error-value.toml, which covers only `SCE_CONTRACT`: every other SCErrorType selects
+# an SCErrorCode enum arm instead of the contract's own uint32 code.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `enum SCErrorType` -- Stellar-contract.x lines 106-117 (SCE_CONTRACT = 0 ... SCE_AUTH = 9);
+#     `enum SCErrorCode` -- lines 119-130 (SCEC_ARITH_DOMAIN = 0 ... SCEC_UNEXPECTED_SIZE = 9);
+#     `union SCError` -- lines 134-154: SCE_CONTRACT carries a uint32 contractCode, every other
+#     SCErrorType carries an SCErrorCode.
+#   * `enum SCValType` -- Stellar-contract.x lines 26-81; `union SCVal` -- lines 254-316.
+#
+# Why it matters:
+# A decoder that reads the payload as a uint32 for every SCErrorType would still consume four bytes,
+# so only a fixture for a non-contract arm distinguishes "an enum bounded to 0-9" from "any uint32".
+#
+# Expected result and where it comes from: kind = "roundtrip" means a decoder must accept this
+# value and re-encoding it must reproduce value_base64 byte for byte. The payload was produced by a
+# program that builds the typed value with the official `stellar-xdr` crate and serialises it with
+# to_xdr_base64(Limits::none()), never hand-assembled. Generation expression, recorded verbatim:
+#
+#   ScVal::Error(ScError::WasmVm(ScErrorCode::IndexBounds))
+#
+# Crate: official `stellar-xdr` 28.0.0 (features base64 and std); rustc 1.98.1 (48a229cea 2026-09-01); checked 2026-12-20 (UTC). Protocol-Canary's canary-xdr pins 28.0.1 for Protocol 28, which was not available offline when this was written, so the check ran against 28.0.0. The same program asserted the crate's own round trip: from_xdr_base64 returned Ok and
+# re-encoding the decoded value reproduced the encoding exactly.
+#
+# Is it deterministic: Yes. No randomness, clock or network; the same expression always yields
+# the same 12 bytes (discriminant 2, SCErrorType, SCErrorCode), quoted in full below.
+#
+# Every byte is a synthetic structural value, not a capture of a real network object, and nothing
+# here was observed on a network or accepted by a host.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract.x
+
+id = "p28-xdr-scval-error-wasm-vm-index-bounds"
+protocol = 28
+surface = "xdr"
+category = "scval"
+description = "`ScVal::Error(ScError::WasmVm(ScErrorCode::IndexBounds))` round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract.x"
+
+type = "ScVal"
+kind = "roundtrip"
+value_base64 = "AAAAAgAAAAEAAAAB"

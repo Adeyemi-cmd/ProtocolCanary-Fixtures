@@ -1,0 +1,54 @@
+# Protocol 28 / LedgerEntry: a `CLAIMABLE_BALANCE` entry whose claim predicate discriminant is 6 is rejected
+#
+# What this tests:
+# the crate-produced `ledger-entry-claimable-balance-predicates` value with the second claimant's predicate discriminant (`CLAIM_PREDICATE_AND`, 1) replaced by 6, the first number after the last `ClaimPredicateType` arm (5).
+#
+# Why it matters:
+# An unknown predicate arm has no defined payload, so a decoder cannot skip it. 6 is the closest undefined number to a real arm, so it catches an arm table that is one entry too long.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `struct LedgerEntry` (data arm CLAIMABLE_BALANCE) — Stellar-ledger-entries.x lines 548-586;
+#   * `struct ClaimableBalanceEntry` — lines 432-455; `struct ClaimableBalanceEntryExtensionV1` — lines 420-430;
+#   * `union Claimant` — lines 401-409; `union ClaimPredicate` — lines 379-394; `enum ClaimPredicateType` — lines 369-377;
+#   * `union Asset` — lines 32-41;
+#   * `union ClaimableBalanceID` — Stellar-types.x lines 147-151; `enum ClaimableBalanceIDType` — Stellar-types.x lines 142-145.
+#
+# Malformation rule (documented, deterministic): this value_base64 is the
+# crate-produced encoding in p28-xdr-ledger-entry-claimable-balance-predicates.toml
+# (232 bytes) with exactly one change: the four bytes at offset 132
+# (the predicate discriminant of the second claimant (`CLAIM_PREDICATE_AND`)) are 0x00000006 instead of 0x00000001.
+#
+# Expected result: kind = "decode-failure" means a decoder must reject this
+# value; the official crate's from_xdr_base64 does.
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694).
+# LedgerEntry::from_xdr_base64(.., Limits::none()) returned Err(Invalid) for this
+# input, and Ok for the unmodified encoding it was derived from.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger or network object: the 0x11, 0x22 and 0x44 filled accounts and
+# issuers, the 0x55 and 0x66 filled ids, the 0x77 source account, the 0x88
+# signature, the 0x99 and 0xaa signer keys, the 0xab and 0xcd contract ids,
+# the 0x42 salt, the symbols, and every number are fixed placeholders. No
+# secret key is used or represented anywhere and nothing here was observed on
+# a network. The numbers in the configuration-setting fixtures are arbitrary
+# and are not the network's real settings.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x
+
+id = "p28-xdr-ledger-entry-claimable-balance-predicate-unknown-discriminant"
+protocol = 28
+surface = "xdr"
+category = "ledger-entry"
+description = "A `CLAIMABLE_BALANCE` `LedgerEntry` whose claim predicate discriminant is the undefined value 6 is correctly rejected"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x"
+
+type = "LedgerEntry"
+kind = "decode-failure"
+value_base64 = "ABLWhwAAAAQAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUAAAACAAAAAAAAAAAREREREREREREREREREREREREREREREREREREREREREQAAAAAAAAAAAAAAACIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiAAAABgAAAAIAAAAEAAAAAGtJ0gAAAAADAAAAAQAAAAUAAAAAAAFRgAAAAAFVU0QAAAAAAEREREREREREREREREREREREREREREREREREREREREREAAAAAABMS0AAAAAAAAAAAA=="

@@ -1,0 +1,1 @@
+- Retry transient Windows sharing violations in the atomic write helper so concurrent writers to one output path do not fail with `PermissionError`.

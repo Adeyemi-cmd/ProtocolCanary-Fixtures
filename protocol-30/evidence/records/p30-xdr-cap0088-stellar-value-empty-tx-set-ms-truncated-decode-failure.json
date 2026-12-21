@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-xdr-cap0088-stellar-value-empty-tx-set-ms-truncated-decode-failure",
+  "fixtureSha256": "0a632b2de763e7c91d26e671af777261498b7f33020bb0d954308728fb8fff2a",
+  "method": "structural",
+  "checkedAt": "2026-12-19T21:33:33Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "e1be01fc5985f57abd440b0160966e65c556449e"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

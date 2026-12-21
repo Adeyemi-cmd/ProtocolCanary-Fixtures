@@ -1,0 +1,64 @@
+# getLedgers response shape on Testnet, for one bounded, reproducible request.
+#
+# The request resumes from a cursor past the chain tip, as a client that has
+# read everything does. stellar-rpc v30.0.1 answers it with an empty page that
+# echoes the cursor:
+# https://github.com/stellar/stellar-rpc/blob/v30.0.1/cmd/stellar-rpc/internal/methods/get_ledgers.go
+# The cursor is a ledger sequence; 4294967294 is the largest one accepted.
+#
+# A fixed startLedger is not used: Testnet keeps about 120960 ledgers (seven
+# days), after which the same request is an error, so the fixture would expire
+# and fail the weekly live check.
+#
+# The assertions name field types and the echoed request cursor. No ledger or
+# transaction value is pinned. An empty page says nothing about the shape of
+# the records in a non-empty one; those are covered only against the local mock
+# in tests/test_capture_live.py. This is a response-shape check, not
+# evidence of Protocol 30 compatibility.
+id = "p30-rpc-get-ledgers-bounded-page"
+protocol = 30
+surface = "rpc"
+category = "pagination"
+description = "get-ledgers answers a bounded caught-up request with a well-formed page that echoes the cursor."
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getLedgers"
+
+method = "get-ledgers"
+
+[request.pagination]
+cursor = "4294967294"
+limit = 2
+
+[[assert]]
+kind = "field-type"
+field = "ledgers"
+expected_type = "array"
+
+[[assert]]
+kind = "field-type"
+field = "latestLedger"
+expected_type = "integer"
+
+[[assert]]
+kind = "field-type"
+field = "latestLedgerCloseTime"
+expected_type = "integer"
+
+[[assert]]
+kind = "field-type"
+field = "oldestLedger"
+expected_type = "integer"
+
+[[assert]]
+kind = "field-type"
+field = "oldestLedgerCloseTime"
+expected_type = "integer"
+
+[[assert]]
+kind = "field-type"
+field = "cursor"
+expected_type = "string"
+
+[[assert]]
+kind = "field-equals"
+field = "cursor"
+value = "4294967294"

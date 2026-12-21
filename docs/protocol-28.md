@@ -386,6 +386,20 @@ method's response does not report `friendbotUrl` — a `getNetwork` field.
 Verified live against `https://soroban-testnet.stellar.org` on
 2026-09-28 UTC with `stellar-canary 0.1.1`.
 
+Three further fixtures cover the remaining `canary-rpc` methods issue #734
+names, each asserting only the stable response shape modeled by `canary-rpc`:
+`rpc/p28-rpc-health.toml` (`getHealth.status = "healthy"` with numeric
+`latestLedger`, `oldestLedger` and `ledgerRetentionWindow`),
+`rpc/p28-rpc-fee-stats.toml` (`sorobanInclusionFee` and `inclusionFee` as
+objects plus a numeric `latestLedger`), and `rpc/p28-rpc-version-info.toml`
+(string `version`, `commitHash` and `buildTimestamp`, numeric
+`protocolVersion`, and the pack's Protocol 28 identity assertion). Their field
+names and types were observed live against
+`https://soroban-testnet.stellar.org` on 2026-12-20 UTC; at that time the
+endpoint reported protocol 30, so the observation proves the shape, not a
+`protocolVersion = 28` pass. No ledger number, fee value, release string or
+timestamp is pinned by value.
+
 **Surface.** RPC.
 
 **One caveat that shapes what an RPC fixture can assert.** `canary-rpc`
@@ -433,6 +447,13 @@ error or as a silent success.
 | `p28-soroban-sim-error-missing-contract` | valid CONTRACT strkey with no stored instance | `HostError: Error(Storage, MissingValue)` |
 | `p28-soroban-sim-error-arg-count` | `transfer()` with zero arguments instead of three | `HostError: Error(Context, UnexpectedSize)` |
 | `p28-soroban-sim-error-arg-type` | `transfer()` with symbols in both address positions | `HostError: Error(Value, UnexpectedType)` |
+| `p28-soroban-sim-args-vec-map-bytes` | `transfer()` with non-empty `vec`, `map` and `bytes` arguments (issue #733) | `HostError: Error(Value, UnexpectedType)` |
+
+The last row is the `[[args]]` encoding fixture added for issue #733. It is not
+part of the four-fixture baseline error suite: it exists to exercise the `vec`,
+`map` and `bytes` argument kinds (including nested elements and map entries)
+through `canary-soroban`'s parser and XDR builder, and it records the same typed
+type-mismatch error the host returns for the first argument's position.
 
 Each `(type, code)` pair is a real `SCErrorType`/`SCErrorCode` member from
 `Stellar-contract.x` at `stellar/stellar-xdr` `v28.0`, rendered the way
@@ -494,8 +515,10 @@ fixtures exactly as it does to the existing ones.
   reserved SAC and needs a deployed contract. See [Soroban simulation auth and
   resource estimation](#soroban-simulation-auth-and-resource-estimation) below:
   the resource-estimation *fields* a successful simulation returns do have
-  fixtures, staged because the loader cannot yet assert on them, but a budget
-  exhaustion is neither staged nor shippable.
+  fixtures, staged because the loader cannot yet assert on them. A structural
+  `Error(Budget, ExceededLimit)` vector and a `restorePreamble` response vector
+  are also staged under `tests/vectors/resource_estimation/` (added for issue
+  #732), but neither is a live observation and neither ships in `protocol-28/`.
 
 ## Soroban simulation auth and resource estimation
 
@@ -588,6 +611,17 @@ shipped fixture:
 | `p28-soroban-sim-resource-fee-matches-transaction-data` | `decimals()` | `SorobanTransactionData.resourceFee` inside `transactionData` equals the same response's `minResourceFee`. |
 | `p28-soroban-sim-resource-pure-read-footprint` | `symbol()` | A read-only accessor is estimated as read-only: one-entry `readOnly` footprint naming the invoked contract, empty `readWrite`, zero `diskReadBytes` and `writeBytes`. |
 
+Two structural JSON vectors sit beside them for `simulateTransaction` response
+shapes the loader cannot assert yet (issue #732):
+`p28-soroban-sim-restore-preamble.json` pins the documented
+`restorePreamble { minResourceFee, transactionData }` shape and decodes the
+restore footprint byte-exactly, and
+`p28-soroban-sim-error-budget-exceeded.json` pins the stable host error pair
+`Error(Budget, ExceededLimit)` (`SCE_BUDGET`/`SCEC_EXCEEDED_LIMIT`). Both are
+clearly marked as staged structural vectors, not live captures, and are
+verified offline by `tests/test_sim_resource_fixtures.py` and
+`tests/test_sim_error_fixtures.py`.
+
 They live under `tests/vectors/` rather than `protocol-28/soroban/` because
 `tools/validate/validate.py` discovers packs by globbing `protocol-*/` only,
 so nothing there is parsed as a fixture or handed to the loader. That is the same arrangement
@@ -621,12 +655,15 @@ longer returned, so the instruction estimate has to be read from
 `SorobanResources.instructions` inside `transactionData`, which is what the
 staged fixtures do.
 
-**What is deliberately not staged.** An `SCE_BUDGET` fixture. Exhausting an
-instruction or memory footprint limit needs a call the reserved SAC cannot
-provide, and the resource *limits* themselves are a host-configuration matter
-rather than something a `simulateTransaction` response exposes. Staging a file
-for it would be staging a guess, so there is none; see [What this suite does not
-cover, and why](#what-this-suite-does-not-cover-and-why) above.
+**What is deliberately not shipped as a live fixture.** An `SCE_BUDGET`
+observation. Exhausting an instruction or memory footprint limit needs a call
+the reserved SAC cannot provide, and the resource *limits* themselves are a
+host-configuration matter rather than something a `simulateTransaction`
+response exposes. Issue #732 adds only a staged structural vector for the
+stable `Error(Budget, ExceededLimit)` pair (and one for `restorePreamble`); no
+live observation is claimed, so neither is placed in `protocol-28/soroban/`.
+See [What this suite does not cover, and why](#what-this-suite-does-not-cover-and-why)
+above.
 
 **What closes the gap.** For `auth`, upstream
 [#517](https://github.com/StellarCanary/Protocol-Canary/issues/517) landing and

@@ -1,0 +1,1 @@
+- Add Protocol 28 `getEvents` and `getLedgers` pagination fixtures with `xdrFormat = "base64"` (#735).

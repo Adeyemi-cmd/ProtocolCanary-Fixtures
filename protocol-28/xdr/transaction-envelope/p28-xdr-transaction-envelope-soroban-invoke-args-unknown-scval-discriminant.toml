@@ -1,0 +1,57 @@
+# Protocol 28 / TransactionEnvelope: an `InvokeContract` envelope whose first argument has the undefined ScVal discriminant 23 is rejected
+#
+# What this tests:
+# the crate-produced `invoke-args` envelope with the first argument's `SCVal`
+# discriminant (an `SCV_ADDRESS`, 18) replaced by 23, the first number after
+# the last `SCValType` arm (22).
+#
+# Why it matters:
+# Arguments are now read with the full ScVal rules, so an undefined discriminant inside the vector has to fail the whole envelope. 23 is the closest undefined number to a real arm, so it catches a decoder whose arm table is one entry too long.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `union TransactionEnvelope` — Stellar-transaction.x lines 1001-1010;
+#   * `struct InvokeHostFunctionOp` — lines 618-629 (`auth` is `SorobanAuthorizationEntry auth<>`);
+#   * `struct InvokeContractArgs` — lines 515-519 (`args` is `SCVal args<>`);
+#   * `struct SorobanAuthorizationEntry` — lines 610-614; `union SorobanCredentials` — lines 593-603;
+#     `enum SorobanCredentialsType` — lines 585-591; `struct SorobanAddressCredentials` — lines 564-570;
+#   * `struct SorobanAuthorizedInvocation` — lines 558-562; `union SorobanAuthorizedFunction` — lines 540-556;
+#   * `union SCVal` — Stellar-contract.x lines 254-316; `union SCAddress` — Stellar-contract.x lines 206-222.
+#
+# Malformation rule (documented, deterministic): this value_base64 is the
+# crate-produced encoding in p28-xdr-transaction-envelope-soroban-invoke-args.toml
+# (368 bytes) with exactly one change: the four bytes at offset 128
+# (the `SCVal` discriminant of the first argument) are 0x00000017 instead of 0x00000012.
+#
+# Expected result: kind = "decode-failure" means a decoder must reject this
+# value; the official crate's from_xdr_base64 does.
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694).
+# TransactionEnvelope::from_xdr_base64(.., Limits::none()) returned Err(Invalid) for
+# this input, and Ok for the unmodified encoding it was derived from.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# network object: the 0x77-filled source account, the 0xab, 0xcd and 0x33
+# filled contract ids, the 0x11-filled account, the 0x66 and 0x99 filled
+# "public key" and "signature" bytes, the 0x88 filled transaction signature,
+# the symbols and every number are fixed placeholders. No secret key is used
+# or represented anywhere and nothing here was observed on a network. The
+# authorization signatures do not sign anything.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x
+
+id = "p28-xdr-transaction-envelope-soroban-invoke-args-unknown-scval-discriminant"
+protocol = 28
+surface = "xdr"
+category = "transaction-envelope"
+description = "A Soroban `TransactionEnvelope` whose first call argument has the undefined SCVal discriminant 23 is correctly rejected"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-transaction.x"
+
+type = "TransactionEnvelope"
+kind = "decode-failure"
+value_base64 = "AAAAAgAAAAB3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dwADDUAAAAAAADS/FQAAAAAAAAAAAAAAAQAAAAAAAAAYAAAAAAAAAAGrq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqwAAAAh0cmFuc2ZlcgAAAAUAAAAXAAAAAAAAAAAREREREREREREREREREREREREREREREREREREREREREQAAABIAAAABMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMAAAAKAAAAAAAAAAAAAAAAAA9CQAAAAA0AAAAF3q2+7wEAAAAAAAABAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAPoAAAAZAAAAGQAAAAAAAAD6AAAAAGIiIiIAAAAQIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg="

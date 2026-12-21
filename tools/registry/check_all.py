@@ -19,6 +19,21 @@ def run(command: list[str]) -> None:
         raise RuntimeError(f"command failed with exit code {result.returncode}: {command}")
 
 
+def _has_pack_fixtures(pack: Path) -> bool:
+    """Return True if ``pack`` contains at least one non-symlink ``*.toml`` outside ``.git``."""
+    for path in pack.rglob("*.toml"):
+        rel = path.relative_to(pack)
+        if ".git" in rel.parts:
+            continue
+        if path.is_symlink() or any(
+            (pack / parent).is_symlink() for parent in rel.parents if parent != Path(".")
+        ):
+            continue
+        if path.is_file():
+            return True
+    return False
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
@@ -36,13 +51,15 @@ def main(argv: list[str] | None = None) -> int:
     packs = args.packs or sorted(path for path in ROOT.glob("protocol-*") if path.is_dir())
 
     try:
+        if not packs:
+            raise RuntimeError("no protocol pack directories found")
         with tempfile.TemporaryDirectory(prefix="canary-registry-check-") as temp_name:
             temp = Path(temp_name)
             for pack_arg in packs:
                 pack = pack_arg if pack_arg.is_absolute() else ROOT / pack_arg
                 if not pack.is_dir():
                     raise RuntimeError(f"{pack_arg}: not a protocol pack directory")
-                if not any(path.is_file() for path in pack.rglob("*.toml")):
+                if not _has_pack_fixtures(pack):
                     print(f"SKIP: {pack.name}: no fixtures and no release registry is required")
                     continue
                 first = temp / f"{pack.name}-first-registry-v1.json"

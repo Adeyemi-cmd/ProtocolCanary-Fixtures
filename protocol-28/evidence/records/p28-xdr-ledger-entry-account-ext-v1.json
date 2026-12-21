@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-ledger-entry-account-ext-v1",
+  "fixtureSha256": "620173550d7575a1aa2ceca2a2d5e6c1a5351912e97f9b912c1989d2da9216ef",
+  "method": "structural",
+  "checkedAt": "2026-12-19T22:50:01Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

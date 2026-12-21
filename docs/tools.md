@@ -410,7 +410,7 @@ Without arguments the tool performs the sync check.
 
 ## `tools/evidence/capture_live.py`
 
-Captures live read-only RPC evidence from an approved endpoint and writes one CF-04 verification record per RPC fixture of a pack. Only the read-only methods CF-04 section 8 names are called, public network passphrases are checked, no credentials are used, and a record is written only for a capture that actually happened. See [`docs/live-verification.md`](live-verification.md) and [`docs/protocol-29-live-verification.md`](protocol-29-live-verification.md).
+Captures live read-only RPC evidence from an approved endpoint and writes one CF-04 verification record per RPC fixture of a pack. Only the read-only methods CF-04 section 8 names and bounded `getLedgers` and `getTransactions` pages (at most 10 records, with parameters taken from the fixture) are called, public network passphrases are checked, no credentials are used, and a record is written only for a capture that actually happened. See [`docs/live-verification.md`](live-verification.md) and [`docs/protocol-29-live-verification.md`](protocol-29-live-verification.md).
 
 ### Synopsis
 
@@ -427,7 +427,7 @@ python3 tools/evidence/capture_live.py PACK [--output-dir DIR] [--endpoint HOST]
 - `--output-dir DIR`: where to write the captures and the records (default: `PACK/evidence/live`)
 - `--endpoint HOST`: the approved endpoint to call (default: `soroban-testnet.stellar.org`)
 - `--local-endpoint URL`: a loopback mock endpoint to call instead of an approved one, for the tests and for a dry run on a fork
-- `--capture-method METHOD`: an extra read-only method to capture, on top of the ones the pack's fixtures need (repeatable)
+- `--capture-method METHOD`: an extra parameterless read-only method to capture, on top of the ones the pack's fixtures need (repeatable)
 - `--timeout SECONDS`: how long one call may take before it is a failure (default: 30)
 - `--verifier-version VERSION`: the version to record for the verifier (default: the commit the script was read from)
 - `--dry-run`: make the calls and print what would be written, but write nothing
@@ -438,7 +438,7 @@ python3 tools/evidence/capture_live.py PACK [--output-dir DIR] [--endpoint HOST]
 | Exit Code | Meaning |
 |---|---|
 | `0` | Success: every capture succeeded; the captures and the records were written (or printed, in a dry run). |
-| `1` | Capture error: a call failed, timed out or answered with something that is not a JSON-RPC result; no record was written for it. The same code is used for a refused method, endpoint or local endpoint. |
+| `1` | Capture error: a call failed, timed out or answered with something that is not a JSON-RPC result; no record was written for it. The same code is used for a refused method, request, endpoint or local endpoint. |
 | `2` | Command-line syntax error: missing the `PACK` argument, or an unknown option. |
 
 ### Output Streams
@@ -485,9 +485,7 @@ The following behaviors are recorded as observations of current implementations,
 
 1. **Legacy `tools/badge/badge.py` cannot update the current root README**:
    The script uses `argparse`, but the current root `README.md` has no fixture-badge marker pair. A valid write or `--check` invocation therefore exits 1 before writing. `--help` exits 0 and unknown arguments exit 2. This legacy utility is not part of fixture contribution or CI workflows.
-2. **`tools/validate/schema_sync.py --help`**:
-   `schema_sync.py` does not parse `--help`. If any arguments are provided (`if argv:`), it immediately prints a one-line usage to stderr and exits with status 2.
-3. **Nonexistent input path exit codes**:
+2. **Nonexistent input path exit codes**:
    When passed a nonexistent path argument, the tools diverge in exit codes:
    - `tools/validate/validate.py`: exits `1` (treated as validation failure).
    - `tools/registry/generate.py`: exits `1` (treated as pack load failure).

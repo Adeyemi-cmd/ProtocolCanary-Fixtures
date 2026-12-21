@@ -1,10 +1,8 @@
 # Test vector: `get-ledgers` with `pagination.limit = 50`, the largest page, the D-06 ceiling of 50 (F-038, issue #295).
 #
 # This is a request-shape vector, kept under `tests/fixtures/rpc/` rather than in
-# a protocol pack, for the same reason as `get-health.toml` (F-017): a pack's
-# RPC fixtures must all be capturable by `tools/evidence/capture_live.py`,
-# whose allowlist is the three read-only methods CF-04 section 8 names, and
-# `getLedgers` is not one of them. It is exercised by
+# a protocol pack, because its `startLedger` ages out (see below), so
+# `tools/evidence/capture_live.py` could not keep capturing it. It is exercised by
 # `tests/test_rpc_pagination_fixtures.py`, which runs it through
 # `tools/validate/validate.py` and mutates it to prove the D-06 bound.
 #

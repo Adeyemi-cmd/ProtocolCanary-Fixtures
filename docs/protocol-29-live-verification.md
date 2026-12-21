@@ -1,11 +1,12 @@
 # Protocol 29 live verification
 
-Protocol 29 uses a separate read-only scheduled workflow, leaving the
+Protocol 29 uses a separate read-only manual workflow, leaving the
 Protocol 28 schedule and evidence workflow unchanged:
 [`.github/workflows/protocol29-live-evidence.yml`](../.github/workflows/protocol29-live-evidence.yml).
-The workflow runs a Testnet and Futurenet matrix leg independently and uploads
-each leg's raw captures, verification records and command log as an artifact.
-It does not write to the repository.
+The workflow is `workflow_dispatch`-only and has no scheduled trigger. It runs
+a Testnet and Futurenet matrix leg independently and uploads each leg's raw
+captures, verification records and command log as an artifact. It does not
+write to the repository.
 
 ## Testnet evidence is historical after the Protocol 30 upgrade
 
@@ -23,10 +24,11 @@ post-upgrade [Action run
 passed both the Protocol 30 Testnet and Protocol 29 Futurenet legs on
 2026-11-05.
 
-This note does not alter the schedule, capture files, checksums or validation
-thresholds in this document, and it does not silence a workflow alarm: a leg
-that reports a protocol version other than the one its fixture pins still
-fails. No Protocol 29 Testnet capture is presented here as current coverage.
+This note does not alter the workflow trigger, capture files, checksums or
+validation thresholds in this document, and it does not silence a workflow
+alarm: a leg that reports a protocol version other than the one its fixture
+pins still fails. No Protocol 29 Testnet capture is presented here as current
+coverage.
 
 ## Endpoints and network identity
 
@@ -85,5 +87,6 @@ A live verification record links to the `getVersionInfo` capture, records the
 capture timestamp, endpoint host, observed passphrase and protocol version,
 fixture SHA-256, verifier commit and evidence reference.
 
-The schedule is weekly on Monday at 07:42 UTC and can also be run manually.
+The workflow is `workflow_dispatch`-only: it has no scheduled trigger, and
+maintainers can run it manually to inspect historical Protocol 29 behavior.
 The workflow has read-only repository permissions and publishes no release.

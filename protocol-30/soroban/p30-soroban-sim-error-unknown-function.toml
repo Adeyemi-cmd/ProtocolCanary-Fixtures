@@ -1,0 +1,54 @@
+# Protocol 30 Soroban simulation error fixture: unexported function name.
+#
+# What this tests. Invoking a function the contract does not export must surface as a simulation
+# failure carrying a host error code, not as a silent success and not as a transport-level
+# JSON-RPC error. The target is the native-asset Stellar Asset Contract (CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC).
+# SEP-41 defines its exported interface (name, symbol, decimals, balance, transfer, ...);
+# `canary_nonexistent_function` is deliberately not part of it.
+#
+# Why it matters. A consumer that renames or misspells a contract function across a protocol
+# upgrade must get a typed, diagnosable failure from simulateTransaction.
+#
+# Where the expectation comes from. Observed, not guessed. `result.error` was
+#   HostError: Error(Value, InvalidInput)
+# That pair is SCE_VALUE (8) and SCEC_INVALID_INPUT (2) from the SCErrorType/SCErrorCode taxonomy in
+# Stellar-contract.x (https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract.x). message_contains pins only that stable
+# `Error(<type>, <code>)` form; diagnostic wording is a host-internal detail and is not asserted.
+# The same fixture at Protocol 28 (protocol-28/soroban/p28-soroban-sim-error-unknown-function.toml)
+# observed the same error.
+#
+# How it was observed. On 2026-12-20 (UTC) a short standard-library script built an unsigned
+# InvokeHostFunction envelope for exactly this fixture (MuxedAccount::Ed25519 source, fee 100,
+# the fixture's sequence_number, Preconditions::None, Memo::None, one Operation with no operation
+# source and an InvokeContract host function, an empty auth vector, TransactionExt::V0, envelope
+# type ENVELOPE_TYPE_TX, no signatures) and posted it to simulateTransaction at
+# https://soroban-testnet.stellar.org. Nothing was signed or submitted. The same endpoint's
+# getVersionInfo reported protocolVersion 30 (version 30.0.1, stellar-core 30.0.0) at that time.
+# stellar-canary was not built on the authoring machine, so this was not run through the
+# Protocol-Canary check; the envelope construction follows canary-soroban as described in
+# ../../docs/protocol-30-live-verification.md, "Soroban simulation fixtures".
+#
+# Positive control. In the same run, the same script invoking `name()` on the native asset
+# contract returned `error: null` with results[0].xdr of AAAADgAAAAZuYXRpdmUAAA== (the ScVal
+# string "native"), and `decimals()` returned AAAAAwAAAAc= (the ScVal u32 7). Those are the values
+# protocol-28/soroban/p28-soroban-native-asset-name.toml records, so the envelope is evidence of
+# the invocation and not of a malformed request.
+#
+# Deterministic. Nothing is deployed and no ledger state is read: the outcome depends only on the
+# contract's exported symbol table. Live-network observation, as noted in the smoke fixture.
+
+id = "p30-soroban-sim-error-unknown-function"
+protocol = 30
+surface = "soroban"
+category = "simulation-error"
+description = "simulateTransaction fails with host error Error(Value, InvalidInput) when invoking a function the Stellar Asset Contract does not export"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/4db3e802b2929c865a27bd43f2544c979150137d/ecosystem/sep-0041.md"
+
+source_account = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+contract_id = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+function = "canary_nonexistent_function"
+sequence_number = 1
+
+[expect]
+kind = "simulation-error"
+message_contains = "Error(Value, InvalidInput)"

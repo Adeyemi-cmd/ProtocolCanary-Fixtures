@@ -309,19 +309,29 @@ class LeastPrivilegeAndActionPinningTests(unittest.TestCase):
                 self.assertIn("name: release-candidate", step)
 
     def test_artifact_hashes_are_compared_across_two_clean_builds(self) -> None:
-        self.assertIn('cmp "/tmp/build1/$ARCHIVE" "/tmp/build2/$ARCHIVE"', self.workflow)
-        self.assertIn('HASH1=$(sha256sum "/tmp/build1/$ARCHIVE" | awk \'{print $1}\')', self.workflow)
-        self.assertIn('HASH2=$(sha256sum "/tmp/build2/$ARCHIVE" | awk \'{print $1}\')', self.workflow)
+        self.assertIn('cmp "$RUNNER_TEMP/build1/$ARCHIVE" "$RUNNER_TEMP/build2/$ARCHIVE"', self.workflow)
+        self.assertIn('HASH1=$(sha256sum "$RUNNER_TEMP/build1/$ARCHIVE" | awk \'{print $1}\')', self.workflow)
+        self.assertIn('HASH2=$(sha256sum "$RUNNER_TEMP/build2/$ARCHIVE" | awk \'{print $1}\')', self.workflow)
         self.assertIn("Release build is not reproducible", self.workflow)
         self.assertIn('if [ "$HASH1" != "$HASH2" ]', self.workflow)
         self.assertIn("--sha256-file", self.workflow)
-        self.assertIn('(cd /tmp/build1 && sha256sum -c', self.workflow)
+        self.assertIn('(cd "$RUNNER_TEMP/build1" && sha256sum -c', self.workflow)
+
+    def test_every_job_is_bounded_and_scratch_files_stay_under_runner_temp(self) -> None:
+        self.assertNotIn("/tmp", self.workflow)
+        for name in self.names:
+            with self.subTest(job=name):
+                self.assertRegex(self.jobs[name], r"(?m)^    timeout-minutes: [1-9][0-9]*$")
+        self.assertIn("$RUNNER_TEMP/build1", self.workflow)
+        self.assertIn("$RUNNER_TEMP/build2", self.workflow)
+        self.assertIn("$RUNNER_TEMP/release-changelog.md", self.workflow)
+        self.assertIn("${{ runner.temp }}/build1/", self.workflow)
 
     def test_the_published_artifact_is_reverified_before_upload(self) -> None:
         publish = self.jobs["publish"]
         self.assertIn('(cd dist && sha256sum -c', publish)
         self.assertIn('verify_archive.py "$ARCHIVE" --manifest "$MANIFEST"', publish)
-        self.assertIn("cmp /tmp/release-changelog.md", publish)
+        self.assertIn('cmp "$RUNNER_TEMP/release-changelog.md"', publish)
         self.assertIn("gh release upload", publish)
         for artifact in (".tar.gz", ".manifest.json", ".sha256", ".changelog.md"):
             with self.subTest(artifact=artifact):
@@ -332,6 +342,40 @@ class LeastPrivilegeAndActionPinningTests(unittest.TestCase):
         self.assertIn("REVISION: ${{ github.sha }}", build)
         self.assertIn('--revision "$REVISION"', build)
         self.assertIn("--output \"$MANIFEST\"", build)
+
+
+WORKFLOWS = ROOT / ".github" / "workflows"
+PR_WORKFLOWS = ("validate.yml", "archive-baseline.yml", "pack-engine-compat.yml")
+
+
+class WorkflowConcurrencyAndTimeoutTests(unittest.TestCase):
+    """PR concurrency cancellation and explicit job timeouts (issues #765, #766)."""
+
+    def test_pr_workflows_cancel_only_superseded_pull_request_runs(self) -> None:
+        for filename in PR_WORKFLOWS:
+            with self.subTest(workflow=filename):
+                workflow = (WORKFLOWS / filename).read_text(encoding="utf-8")
+                self.assertIn("pull_request:", workflow)
+                self.assertRegex(
+                    workflow,
+                    r"(?m)^concurrency:\n"
+                    r"  group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n"
+                    r"  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$",
+                )
+                self.assertNotIn("cancel-in-progress: true", workflow)
+
+    def test_every_job_in_every_workflow_declares_timeout_minutes(self) -> None:
+        checked = 0
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            workflow = path.read_text(encoding="utf-8")
+            names = job_names(workflow)
+            self.assertTrue(names, f"workflow {path.name} has no jobs")
+            for name in names:
+                with self.subTest(workflow=path.name, job=name):
+                    block = job_block(workflow, name)
+                    self.assertRegex(block, r"(?m)^    timeout-minutes: [1-9][0-9]*$")
+                    checked += 1
+        self.assertGreater(checked, 0)
 
 
 if __name__ == "__main__":

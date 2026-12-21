@@ -1,0 +1,58 @@
+# Protocol 28 / LedgerEntry: an `ACCOUNT` entry with the full V1, V2 and V3 extension chain round-trips
+#
+# What this tests:
+# an `ACCOUNT` ledger entry whose `AccountEntry.ext` is V1, whose nested ext is
+# V2 and whose next ext is the V3 arm: an `ExtensionPoint` V0, `seqLedger`
+# 1_234_000 and `seqTime` 1_790_000_000, with empty signer and sponsorship vectors.
+#
+# Why it matters:
+# V3 is three unions deep, and ends in a 64-bit time point. A decoder that stops at an earlier level, or
+# reads `seqTime` as 32 bits, would accept the entry and misread its end.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `struct AccountEntry` — Stellar-ledger-entries.x lines 190-217, with its inline ext union (case 1 is `AccountEntryExtensionV1`);
+#   * `struct AccountEntryExtensionV1` — lines 168-180; `struct AccountEntryExtensionV2` — lines 152-166;
+#     `struct AccountEntryExtensionV3` — lines 139-150;
+#   * `struct Liabilities` — lines 76-80; `typedef AccountID* SponsorshipDescriptor` — line 137;
+#   * `struct LedgerEntry` — lines 548-586.
+#
+# Expected result and where it comes from: kind = "roundtrip" means a
+# decoder must accept this entry and re-encoding it must reproduce
+# value_base64 byte for byte, not merely an equal value. The payload was
+# produced by a program that builds the typed value with the official
+# `stellar-xdr 28.0.1` crate and serialises it with
+# to_xdr_base64(Limits::none()), never hand-assembled. Generation
+# expression, recorded verbatim:
+#
+#   LedgerEntry { last_modified_ledger_seq: 1_234_571, data: LedgerEntryData::Account(AccountEntry { account_id: AccountId(PublicKey::PublicKeyTypeEd25519(Uint256([0x11; 32]))), balance: 100_000_000, seq_num: SequenceNumber(42), num_sub_entries: 0, inflation_dest: None, flags: 0, home_domain: String32::try_from(b"example.test".to_vec()).unwrap(), thresholds: Thresholds([1, 0, 0, 0]), signers: VecM::try_from(Vec::<Signer>::new()).unwrap(), ext: AccountEntryExt::V1(AccountEntryExtensionV1 { liabilities: Liabilities { buying: 1_000_000, selling: 2_000_000 }, ext: AccountEntryExtensionV1Ext::V2(AccountEntryExtensionV2 { num_sponsored: 0, num_sponsoring: 0, signer_sponsoring_i_ds: VecM::try_from(Vec::<SponsorshipDescriptor>::new()).unwrap(), ext: AccountEntryExtensionV2Ext::V3(AccountEntryExtensionV3 { ext: ExtensionPoint::V0, seq_ledger: 1_234_000, seq_time: TimePoint(1_790_000_000) }) }) }) }), ext: LedgerEntryExt::V0 }
+
+#
+# Generated and checked on 2026-12-19 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694), rustc 1.99.0 (b940084d7 2026-09-28).
+# The same program asserted the crate's own round trip: from_xdr_base64
+# returned Ok and re-encoding the decoded value reproduced the encoding
+# exactly.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger entry: the 0x11-, 0x33-, 0x44-, 0x55-, 0x56-, 0x66- and 0x77-filled
+# keys are fixed placeholders, no secret key is used or represented anywhere,
+# and the balances, liabilities, sequence numbers and ledger numbers are
+# arbitrary constants. Nothing here was observed on a network.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x
+
+id = "p28-xdr-ledger-entry-account-ext-v3"
+protocol = 28
+surface = "xdr"
+category = "ledger-entry"
+description = "An `ACCOUNT` `LedgerEntry` with the full AccountEntry V1, V2 and V3 ext chain round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x"
+
+type = "LedgerEntry"
+kind = "roundtrip"
+value_base64 = "ABLWiwAAAAAAAAAAEREREREREREREREREREREREREREREREREREREREREREAAAAABfXhAAAAAAAAAAAqAAAAAAAAAAAAAAAAAAAADGV4YW1wbGUudGVzdAEAAAAAAAAAAAAAAQAAAAAAD0JAAAAAAAAehIAAAAACAAAAAAAAAAAAAAAAAAAAAwAAAAAAEtRQAAAAAGqxO4AAAAAA"

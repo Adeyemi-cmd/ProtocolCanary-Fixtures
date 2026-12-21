@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-transaction-envelope-soroban-invoke-args-unknown-scval-discriminant",
+  "fixtureSha256": "330364f5d95c3c29b83f21f35a7f428cecbb395d0ac38cc69e9bdf76e63c64c8",
+  "method": "structural",
+  "checkedAt": "2026-12-20T10:54:59Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "acd207678993"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

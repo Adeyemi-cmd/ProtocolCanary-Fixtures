@@ -1,0 +1,1 @@
+- Support `get-ledgers` and `get-transactions` fixtures in `tools/evidence/capture_live.py`: one page of at most 10 records per fixture, with the request validated before any call and preserved in the capture (#699).
