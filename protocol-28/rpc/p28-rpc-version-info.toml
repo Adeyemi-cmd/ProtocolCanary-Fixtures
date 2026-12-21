@@ -1,0 +1,64 @@
+# Protocol 28 / RPC getVersionInfo identity and response shape.
+#
+# Calls the real Stellar RPC `getVersionInfo` method and checks the stable
+# response shape (release string, commit hash, build timestamp) and the
+# Protocol 28 identity this pack targets, in the same way p28-rpc-network and
+# p28-rpc-latest-ledger assert `protocolVersion = 28`.
+#
+# Observed live against https://soroban-testnet.stellar.org on 2026-12-20 UTC:
+#
+#   curl -s -X POST https://soroban-testnet.stellar.org \
+#     -H 'Content-Type: application/json' \
+#     -d '{"jsonrpc":"2.0","id":1,"method":"getVersionInfo"}'
+#   => {"jsonrpc":"2.0","id":1,"result":{
+#        "version":"30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d",
+#        "commitHash":"6b6ec60c8bde5a93984b6290065d3882d384b25d",
+#        "buildTimestamp":"2026-11-11T20:15:56",
+#        "captiveCoreVersion":"stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+#        "protocolVersion":30}}
+#
+# The endpoint reported protocol 30 at observation time while this pack targets
+# protocol 28, so the observed response proves the field names and types, not a
+# `protocolVersion = 28` pass. `captiveCoreVersion` is optional in canary-rpc's
+# VersionInfoResponse and is deliberately not asserted. See
+# docs/protocol-28.md#live-networks-that-report-a-newer-protocol.
+#
+# Reference: https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getVersionInfo
+
+id = "p28-rpc-version-info"
+protocol = 28
+surface = "rpc"
+category = "version"
+description = "getVersionInfo reports a release string, commit hash, build timestamp and numeric protocol version"
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getVersionInfo"
+
+method = "get-version-info"
+
+[[assert]]
+kind = "field-exists"
+field = "version"
+
+[[assert]]
+kind = "field-type"
+field = "version"
+expected_type = "string"
+
+[[assert]]
+kind = "field-type"
+field = "commitHash"
+expected_type = "string"
+
+[[assert]]
+kind = "field-type"
+field = "buildTimestamp"
+expected_type = "string"
+
+[[assert]]
+kind = "field-type"
+field = "protocolVersion"
+expected_type = "number"
+
+[[assert]]
+kind = "field-equals"
+field = "protocolVersion"
+value = 28

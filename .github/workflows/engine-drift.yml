@@ -1,5 +1,5 @@
 # Weekly engine-drift canary (#331): build StellarCanary/Protocol-Canary's
-# `main` and run this repository's protocol-28 pack against it, so a change on
+# `main` and run the selected pack (protocol 28 by default) against it, so a change on
 # the engine side that starts rejecting or reinterpreting the fixtures is
 # noticed in the week it merges rather than at release time.
 #
@@ -29,6 +29,12 @@ on:
         description: "Protocol-Canary branch or tag to build (default: main)"
         required: false
         default: main
+      protocol:
+        description: "Fixture protocol (scheduled runs use 28)"
+        required: false
+        type: choice
+        default: "28"
+        options: ["28", "30"]
 
 permissions:
   contents: read
@@ -42,11 +48,20 @@ jobs:
     # `main` there and to the dispatch input on a manual run.
     env:
       ENGINE_REF: ${{ inputs.engine_ref || 'main' }}
+      PROTOCOL: ${{ inputs.protocol || '28' }}
     steps:
       - name: Check out the fixture pack
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Validate the selected protocol
+        run: |
+          set -euo pipefail
+          case "$PROTOCOL" in
+            28|30) ;;
+            *) echo "::error::Unsupported protocol: expected 28 or 30"; exit 1 ;;
+          esac
 
       - name: Resolve the engine ref
         # Resolve the ref before checking it out so a ref that does not exist
@@ -83,18 +98,29 @@ jobs:
             echo
             echo "- Engine: \`StellarCanary/Protocol-Canary\`, ref \`$ENGINE_REF\`"
             echo "- Engine commit: \`$commit\`"
+            echo "- Selected protocol: $PROTOCOL"
             echo "- Fixture pack commit: \`${GITHUB_SHA}\`"
             echo
             echo "### Commands run"
             echo
             echo '```'
             echo 'cargo build --release --locked'
-            echo 'stellar-canary fixtures --fixtures-dir protocol-28 --protocol 28'
-            echo 'stellar-canary check --fixtures-dir protocol-28 --protocol 28 --json --no-cache'
+            echo "stellar-canary fixtures --fixtures-dir protocol-$PROTOCOL --protocol $PROTOCOL"
+            echo "stellar-canary check --fixtures-dir protocol-$PROTOCOL --protocol $PROTOCOL --json --no-cache"
             echo '# run from a throwaway project whose .stellar-canary.toml enables'
             echo '# only the offline XDR surface: xdr = true, rpc = false, soroban = false'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache Cargo dependencies and engine build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            engine/target
+          key: ${{ runner.os }}-${{ runner.arch }}-engine-drift-${{ steps.context.outputs.commit }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
 
       - name: Build Protocol-Canary
         working-directory: engine
@@ -107,22 +133,22 @@ jobs:
         run: |
           set -euo pipefail
           engine="$GITHUB_WORKSPACE/engine/target/release/stellar-canary"
-          pack="$GITHUB_WORKSPACE/protocol-28"
+          pack="$GITHUB_WORKSPACE/protocol-$PROTOCOL"
           # Throwaway project with only the offline XDR surface enabled --
           # the same setup as the engine's scripts/check-canonical-pack.sh,
           # so nothing here reaches the network and no repository file is
           # written.
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
-          printf 'version = 1\nprotocol = 28\n\n[tests]\nxdr = true\nrpc = false\nsoroban = false\n' > "$work/.stellar-canary.toml"
+          printf 'version = 1\nprotocol = %s\n\n[tests]\nxdr = true\nrpc = false\nsoroban = false\n' "$PROTOCOL" > "$work/.stellar-canary.toml"
           cd "$work"
 
-          echo "+ stellar-canary fixtures --fixtures-dir protocol-28 --protocol 28"
-          "$engine" fixtures --fixtures-dir "$pack" --protocol 28 > listing.txt
+          echo "+ stellar-canary fixtures --fixtures-dir protocol-$PROTOCOL --protocol $PROTOCOL"
+          "$engine" fixtures --fixtures-dir "$pack" --protocol "$PROTOCOL" > listing.txt
           echo "listed $(wc -l < listing.txt) lines"
 
-          echo "+ stellar-canary check --fixtures-dir protocol-28 --protocol 28 --json --no-cache"
-          "$engine" check --fixtures-dir "$pack" --protocol 28 --json --no-cache > report.json
+          echo "+ stellar-canary check --fixtures-dir protocol-$PROTOCOL --protocol $PROTOCOL --json --no-cache"
+          "$engine" check --fixtures-dir "$pack" --protocol "$PROTOCOL" --json --no-cache > report.json
 
           python3 - <<'PY'
           import json
@@ -154,6 +180,7 @@ jobs:
             else
               echo "- Engine commit: unknown (Protocol-Canary was not checked out)"
             fi
+            echo "- Selected protocol: $PROTOCOL"
             echo "- Fixture pack commit: \`${GITHUB_SHA}\`"
             echo "- Failing command: see the failed step's log above."
           } >> "$GITHUB_STEP_SUMMARY"

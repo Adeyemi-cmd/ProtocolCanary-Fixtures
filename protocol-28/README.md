@@ -1,6 +1,6 @@
 # Protocol 28 compatibility pack
 
-This pack contains **93 fixtures**.
+This pack contains **97 fixtures**.
 
 Implemented in Stellar Core 28.0.0, Stellar RPC 28.0.0 (integration-tested
 against Soroban host 28.0.1), and the official `stellar-xdr` 28.0.0 crate.
@@ -110,11 +110,15 @@ the generated registry when a complete machine-readable inventory is needed.
 | [`xdr/scval/p28-xdr-scval-void.toml`](xdr/scval/p28-xdr-scval-void.toml) | xdr | — | `ScVal::Void` round-trips byte-for-byte. |
 | [`rpc/p28-rpc-network.toml`](rpc/p28-rpc-network.toml) | rpc | — | A configured RPC endpoint's `getNetwork` reports protocol 28 with a `passphrase` field. |
 | [`rpc/p28-rpc-latest-ledger.toml`](rpc/p28-rpc-latest-ledger.toml) | rpc | — | The same endpoint's `getLatestLedger` reports protocol 28, a numeric `sequence`, a string ledger `id`, and no `getNetwork`-only fields. |
+| [`rpc/p28-rpc-health.toml`](rpc/p28-rpc-health.toml) | rpc | — | `getHealth` reports `status = "healthy"` with numeric `latestLedger`, `oldestLedger` and `ledgerRetentionWindow`. |
+| [`rpc/p28-rpc-fee-stats.toml`](rpc/p28-rpc-fee-stats.toml) | rpc | — | `getFeeStats` reports `sorobanInclusionFee` and `inclusionFee` as objects and a numeric `latestLedger`. |
+| [`rpc/p28-rpc-version-info.toml`](rpc/p28-rpc-version-info.toml) | rpc | — | `getVersionInfo` reports string release metadata, a numeric `protocolVersion` and Protocol 28 identity. |
 | [`soroban/p28-soroban-native-asset-name.toml`](soroban/p28-soroban-native-asset-name.toml) | soroban | — | The full construct → `simulateTransaction` → result pipeline works against real Protocol 28 infrastructure. |
 | [`soroban/p28-soroban-sim-error-unknown-function.toml`](soroban/p28-soroban-sim-error-unknown-function.toml) | soroban | — | Invoking a function the Stellar Asset Contract does not export fails with `Error(Value, InvalidInput)` in `result.error`. |
 | [`soroban/p28-soroban-sim-error-missing-contract.toml`](soroban/p28-soroban-sim-error-missing-contract.toml) | soroban | — | A well-formed contract id with no stored instance fails with `Error(Storage, MissingValue)` rather than being treated as an empty contract. |
 | [`soroban/p28-soroban-sim-error-arg-count.toml`](soroban/p28-soroban-sim-error-arg-count.toml) | soroban | — | Calling SEP-41 `transfer()` with zero arguments instead of three fails with `Error(Context, UnexpectedSize)`. |
 | [`soroban/p28-soroban-sim-error-arg-type.toml`](soroban/p28-soroban-sim-error-arg-type.toml) | soroban | — | Calling SEP-41 `transfer()` with symbols in both address positions fails with `Error(Value, UnexpectedType)`. |
+| [`soroban/p28-soroban-sim-args-vec-map-bytes.toml`](soroban/p28-soroban-sim-args-vec-map-bytes.toml) | soroban | — | A simulation call with non-empty `vec`, `map` and `bytes` `[[args]]` encodes all three kinds and observes the `transfer()` type mismatch. |
 
 > **Column legend** — *Fixture*: the fixture file, linked to its path inside
 > this pack (the fixture ID is the file's name without the `.toml`
@@ -132,11 +136,13 @@ fixture yet, and why there are no simulation-`auth` fixtures), and source
 provenance for every assertion above.
 
 The fixture count above is the whole pack. Three further resource-estimation
-fixtures are written but **staged** outside it, under
+fixtures and two structural simulation-response vectors are **staged** outside
+it, under
 [`../tests/vectors/resource_estimation/`](../tests/vectors/resource_estimation/),
-because `canary-soroban` has no assertion kind for a resource estimate yet and a
-fixture the loader cannot parse aborts a run rather than being skipped. They are
-not counted here, not validated by `tools/validate/validate.py`, and not
-consumable — see [the staged resource-estimation
+because `canary-soroban` has no assertion kind for a resource estimate,
+`restorePreamble`, or consumed budget yet and a fixture the loader cannot parse
+aborts a run rather than being skipped. They are not counted here, not validated
+by `tools/validate/validate.py`, and not consumable — see [the staged
+resource-estimation
 corpus](../docs/protocol-28.md#the-staged-resource-estimation-corpus) for what
 they assert and what would promote them.

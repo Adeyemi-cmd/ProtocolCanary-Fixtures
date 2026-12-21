@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-xdr-transaction-envelope-soroban-auth-source-account",
+  "fixtureSha256": "d34f2b2c988cf99ff8b69efee8049cc6fc395bae9bde29b612f4ddf5ccbf2375",
+  "method": "structural",
+  "checkedAt": "2026-12-20T10:54:59Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "acd207678993"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

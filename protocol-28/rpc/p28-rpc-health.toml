@@ -1,0 +1,54 @@
+# Protocol 28 / RPC getHealth response shape.
+#
+# Calls the real Stellar RPC `getHealth` method and checks the stable response
+# shape: the endpoint reports `healthy` (a string that does not vary between
+# calls) and the ledger bounds are numeric. Ledger numbers and close times
+# advance with every ledger, so they are asserted by type only, never by value.
+#
+# Observed live against https://soroban-testnet.stellar.org on 2026-12-20 UTC:
+#
+#   curl -s -X POST https://soroban-testnet.stellar.org \
+#     -H 'Content-Type: application/json' \
+#     -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}'
+#   => {"jsonrpc":"2.0","id":1,"result":{
+#        "status":"healthy",
+#        "latestLedger":6345943,
+#        "latestLedgerCloseTime":"1797753371",
+#        "oldestLedger":6224984,
+#        "oldestLedgerCloseTime":"1797148572",
+#        "ledgerRetentionWindow":120960}}
+#
+# At observation time the endpoint reported protocol 30 while this pack targets
+# protocol 28; the response shape is still the one canary-rpc's HealthResponse
+# models. See docs/protocol-28.md#live-networks-that-report-a-newer-protocol.
+#
+# Reference: https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getHealth
+
+id = "p28-rpc-health"
+protocol = 28
+surface = "rpc"
+category = "health"
+description = "getHealth reports status healthy with numeric ledger bounds and retention window"
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getHealth"
+
+method = "get-health"
+
+[[assert]]
+kind = "field-equals"
+field = "status"
+value = "healthy"
+
+[[assert]]
+kind = "field-type"
+field = "latestLedger"
+expected_type = "number"
+
+[[assert]]
+kind = "field-type"
+field = "oldestLedger"
+expected_type = "number"
+
+[[assert]]
+kind = "field-type"
+field = "ledgerRetentionWindow"
+expected_type = "number"

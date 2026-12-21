@@ -1,0 +1,1 @@
+- Add staged structural vectors for `simulateTransaction` `restorePreamble` and `Error(Budget, ExceededLimit)` simulation errors, verified offline by the resource-estimation and simulation-error test suites (#732).

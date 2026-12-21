@@ -1,0 +1,1 @@
+- Add independent codec support and crate-checked tests for the seven remaining `OperationType` arms (`SET_OPTIONS`, `CHANGE_TRUST`, `ALLOW_TRUST`, `CREATE_CLAIMABLE_BALANCE`, `REVOKE_SPONSORSHIP`, `LIQUIDITY_POOL_DEPOSIT`, `LIQUIDITY_POOL_WITHDRAW`), so all 27 defined operation types decode and encode (#717).

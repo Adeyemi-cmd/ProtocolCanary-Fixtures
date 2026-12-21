@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-rpc-get-events-pagination-xdr-format",
+  "fixtureSha256": "6d920c64e5db14975720097a0bd2b2d496b4231af6408c74e9aa90a3b7f139f4",
+  "method": "structural",
+  "checkedAt": "2026-12-20T02:22:22Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "8031707"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

@@ -1,0 +1,54 @@
+# Protocol 30 Soroban simulation error fixture: contract with no instance.
+#
+# What this tests. Invoking a well-formed contract address that has no stored contract instance
+# must fail with a storage-subsystem host error rather than being treated as a call to an empty
+# contract. CBKPSY6IA5QBMJP5FKMKSSCGQQ6NAIQ4RX3HETMJFJ4VQUKEJTKG2ZSM is a valid strkey CONTRACT
+# encoding of the 32-byte hash SHA-256("protocol-canary-nonexistent-contract") (checked on
+# 2026-12-20 UTC by decoding the strkey and hashing that string); `name` is a real SEP-41 entry
+# point, so the only thing wrong with the invocation is that no contract exists at that id.
+#
+# Why it matters. Contract ids are computed, not looked up, so a consumer that derives an id from
+# the wrong preimage produces a syntactically perfect id that names nothing. It must fail typed.
+#
+# Where the expectation comes from. Observed, not guessed. `result.error` was
+#   HostError: Error(Storage, MissingValue)
+# That pair is SCE_STORAGE (3) and SCEC_MISSING_VALUE (3) from Stellar-contract.x
+# (https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract.x). message_contains pins only that stable form.
+# The same fixture at Protocol 28 (protocol-28/soroban/p28-soroban-sim-error-missing-contract.toml)
+# observed the same error.
+#
+# How it was observed. On 2026-12-20 (UTC) a short standard-library script built an unsigned
+# InvokeHostFunction envelope for exactly this fixture (MuxedAccount::Ed25519 source, fee 100,
+# the fixture's sequence_number, Preconditions::None, Memo::None, one Operation with no operation
+# source and an InvokeContract host function, an empty auth vector, TransactionExt::V0, envelope
+# type ENVELOPE_TYPE_TX, no signatures) and posted it to simulateTransaction at
+# https://soroban-testnet.stellar.org. Nothing was signed or submitted. The same endpoint's
+# getVersionInfo reported protocolVersion 30 (version 30.0.1, stellar-core 30.0.0) at that time.
+# stellar-canary was not built on the authoring machine, so this was not run through the
+# Protocol-Canary check; the envelope construction follows canary-soroban as described in
+# ../../docs/protocol-30-live-verification.md, "Soroban simulation fixtures".
+#
+# Positive control. In the same run, the same script invoking `name()` on the native asset
+# contract returned `error: null` with results[0].xdr of AAAADgAAAAZuYXRpdmUAAA== (the ScVal
+# string "native"), and `decimals()` returned AAAAAwAAAAc= (the ScVal u32 7). Those are the values
+# protocol-28/soroban/p28-soroban-native-asset-name.toml records, so the envelope is evidence of
+# the invocation and not of a malformed request.
+#
+# Deterministic. Deploying at this id would require inverting SHA-256, so "no instance here" is
+# stable state. Live-network observation, as noted in the smoke fixture.
+
+id = "p30-soroban-sim-error-missing-contract"
+protocol = 30
+surface = "soroban"
+category = "simulation-error"
+description = "simulateTransaction fails with host error Error(Storage, MissingValue) for a well-formed contract id that has no stored contract instance"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract.x"
+
+source_account = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+contract_id = "CBKPSY6IA5QBMJP5FKMKSSCGQQ6NAIQ4RX3HETMJFJ4VQUKEJTKG2ZSM"
+function = "name"
+sequence_number = 1
+
+[expect]
+kind = "simulation-error"
+message_contains = "Error(Storage, MissingValue)"

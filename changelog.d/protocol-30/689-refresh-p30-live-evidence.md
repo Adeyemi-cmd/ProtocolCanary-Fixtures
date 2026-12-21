@@ -1,0 +1,1 @@
+- Refresh Protocol 30 Testnet live read-only evidence captures and record so the 30-day freshness window passes ([PR #689](https://github.com/StellarCanary/ProtocolCanary-Fixtures/pull/689)).

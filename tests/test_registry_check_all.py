@@ -51,6 +51,28 @@ class RegistryCheckAllTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "command failed with exit code 1"):
                 check_all.run(["python", "missing-tool.py"])
 
+    def test_skips_git_and_symlink_toml_files(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pack = Path(tmpdir) / "protocol-99"
+            (pack / ".git").mkdir(parents=True)
+            (pack / ".git" / "config.toml").write_text("id = 'ignored'\n", encoding="utf-8")
+            outside = Path(tmpdir) / "outside.toml"
+            outside.write_text("id = 'outside'\n", encoding="utf-8")
+            (pack / "link.toml").symlink_to(outside)
+            self.assertFalse(check_all._has_pack_fixtures(pack))
+
+    def test_empty_pack_discovery_fails(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with patch.object(check_all, "ROOT", Path(tmpdir)):
+                with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                    code = check_all.main([])
+        self.assertEqual(code, 1)
+        self.assertIn("no protocol pack directories found", stderr.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

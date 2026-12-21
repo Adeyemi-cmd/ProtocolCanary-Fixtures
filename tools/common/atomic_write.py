@@ -12,7 +12,16 @@ persistent on disk.
 """
 
 import os
+import time
 import uuid
+
+# Windows can report ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, or
+# ERROR_LOCK_VIOLATION from MoveFileEx while another writer, reader, or scanner
+# briefly holds the destination. Retry those transient failures with backoff.
+_REPLACE_RETRY_WINERRORS = frozenset({5, 32, 33})
+_REPLACE_RETRY_ATTEMPTS = 20
+_REPLACE_RETRY_INITIAL_DELAY = 0.005
+_REPLACE_RETRY_MAX_DELAY = 0.1
 
 
 def write_bytes_atomic(path: object, data: bytes) -> None:
@@ -26,7 +35,8 @@ def write_bytes_atomic(path: object, data: bytes) -> None:
     filesystem), so ``os.replace`` is atomic even on crash.
 
     On POSIX the containing directory is fsynced after the replace so that a
-    power failure makes the new state persistent.
+    power failure makes the new state persistent. On Windows transient sharing
+    violations from concurrent writers or scanners are retried with backoff.
 
     Parameters
     ----------
@@ -74,7 +84,7 @@ def write_bytes_atomic(path: object, data: bytes) -> None:
 
         # os.replace is atomic within one filesystem: readers see either the
         # previous file or the complete new one.
-        os.replace(tmp_path, target_path)
+        _replace_with_retry(tmp_path, target_path)
 
         # Make the directory entry durable on POSIX. This is best-effort:
         # some platforms do not support opening or fsyncing a directory, and
@@ -91,6 +101,21 @@ def write_bytes_atomic(path: object, data: bytes) -> None:
         except OSError:
             pass
         raise
+
+
+def _replace_with_retry(tmp_path: str, target_path: str) -> None:
+    """Replace *target_path*, retrying transient Windows sharing violations."""
+    delay = _REPLACE_RETRY_INITIAL_DELAY
+    for attempt in range(_REPLACE_RETRY_ATTEMPTS):
+        try:
+            os.replace(tmp_path, target_path)
+            return
+        except OSError as error:
+            transient = getattr(error, "winerror", None) in _REPLACE_RETRY_WINERRORS
+            if not transient or attempt == _REPLACE_RETRY_ATTEMPTS - 1:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, _REPLACE_RETRY_MAX_DELAY)
 
 
 def _fsync_directory(directory: str) -> None:

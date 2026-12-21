@@ -1,0 +1,1 @@
+- Add the `p28-soroban-sim-args-vec-map-bytes` simulation fixture exercising non-empty `vec`, `map` and `bytes` Soroban `[[args]]` encoding against the reserved native-asset contract (#733).

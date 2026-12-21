@@ -61,18 +61,54 @@ The approved endpoint is the public Testnet Soroban RPC endpoint:
 The list lives in the script, in `APPROVED_ENDPOINTS`. A host that is not on
 it is refused: the tool never calls an endpoint that was not approved there.
 
-The methods it may call are the three read-only ones CF-04 section 8 names,
-and no others:
+The methods it may call are these read-only ones (the three CF-04 section 8
+names, plus `getHealth` and `getFeeStats`) and two bounded paged reads, and no
+others:
 
 | Method | Why |
 |---|---|
 | `getNetwork` | the passphrase and the observed protocol of the endpoint |
 | `getLatestLedger` | what `p28-rpc-latest-ledger` asserts against |
 | `getVersionInfo` | the third capture of the hand-taken corpus |
+| `getHealth` | [`get-health`](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getHealth) fixtures |
+| `getFeeStats` | [`get-fee-stats`](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getFeeStats) fixtures |
+| [`getLedgers`](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getLedgers) | one bounded page, for a `get-ledgers` fixture |
+| [`getTransactions`](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getTransactions) | one bounded page, for a `get-transactions` fixture |
+
+The first five are called without parameters, so a fixture for one of them may
+not carry a `[request]` table.
 
 A method that is not on that list is refused *before* a request is made, so a
 write call (`submitTransaction` and friends) cannot be configured, by
 accident or on purpose.
+
+### Bounds on the paged methods
+
+`getLedgers` and `getTransactions` are called only for a fixture, with exactly
+the parameters in its `[request]` table; `--capture-method` refuses them. A
+request that breaks one of these rules fails the run before any call is made:
+
+| Parameter | Rule |
+|---|---|
+| `pagination.limit` | required, 1 to 10. The fixture format allows 50, but a larger limit is refused here, not reduced: a capture of a different request would not be evidence for the fixture |
+| starting point | exactly one of `startLedger` and `pagination.cursor` |
+| `startLedger` | 1 to 4294967295 for `getLedgers`, 1 to 2147483647 for `getTransactions`; the requested range may not end past that ledger |
+| `pagination.cursor` | a decimal string without sign or leading zeros, up to 4294967294 for `getLedgers` and 9223372036854775807 for `getTransactions` |
+| `xdrFormat` | absent or `base64` |
+
+The answer must be one page: an array of at most `limit` objects and a decimal
+string `cursor`. Anything else is a failed capture. The 16 MiB response limit
+and `--timeout` apply as for every other call.
+
+Each paged fixture has its own capture, `captures/<method>.<fixture-id>.json`,
+whose `request.params` is what was sent. To follow a cursor, add a second
+fixture whose `pagination.cursor` is the first page's `cursor`.
+
+Limits of this evidence: one page shows one endpoint's answer to one request at
+one moment, not that a full sequence of pages is complete. A fixed
+`startLedger` stops working when the ledger leaves the endpoint's retention
+window (about seven days on Testnet), so it is not suitable for a fixture that
+is checked on a schedule.
 
 No credentials are used. The request carries a `User-Agent` -- the public
 endpoint's edge refuses Python's default agent -- and nothing else: no
@@ -157,6 +193,8 @@ A capture that did not happen leaves nothing behind:
 | the answer is not JSON | no capture, no record for that method, the run fails |
 | the answer is a JSON-RPC error | no capture, no record for that method, the run fails |
 | the answer carries no `result` | no capture, no record for that method, the run fails |
+| a paged answer is not one page of at most `limit` records | no capture, no record for that fixture, the run fails |
+| a paged fixture's request is out of bounds | no call is made at all, the run fails |
 | the `getNetwork` call failed | no record at all: the passphrase and the observed protocol are unknown, so nothing is written |
 
 A capture that succeeded but does not satisfy the fixture is **not** a
@@ -182,7 +220,7 @@ list of options. The command-line contract is in
 ## A dry run against the local mock
 
 The mock endpoint in [`tests/mock_rpc.py`](../tests/mock_rpc.py) answers the
-same three read-only methods on the loopback interface, so the tool can be
+same read-only methods on the loopback interface, so the tool can be
 exercised without a network:
 
 ```bash

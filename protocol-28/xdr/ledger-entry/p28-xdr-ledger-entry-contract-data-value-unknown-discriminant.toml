@@ -1,0 +1,53 @@
+# Protocol 28 / LedgerEntry: a `CONTRACT_DATA` entry whose value discriminant is 22 is rejected
+#
+# What this tests:
+# a `CONTRACT_DATA` ledger entry with an `SCV_BOOL` value whose discriminant is replaced by 23, the first number after the last `SCValType` arm (22).
+#
+# Why it matters:
+# 23 is the closest undefined number to a real arm, so it catches a decoder whose table is one entry too long.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `struct ContractDataEntry` — Stellar-ledger-entries.x lines 490-497; `enum ContractDataDurability` — lines 485-488;
+#   * `struct LedgerEntry` — lines 548-586;
+#   * `union SCVal` — Stellar-contract.x lines 254-316; `enum SCValType` — lines 26-81; `typedef SCVal SCVec<>` — line 242;
+#     `typedef SCMapEntry SCMap<>` — line 243; `struct SCMapEntry` — lines 318-322; `struct Int128Parts` — lines 149-152;
+#     `typedef opaque SCBytes<>` and `typedef string SCString<>` — lines 9-10; `typedef string SCSymbol<SCSYMBOL_LIMIT>` — line 12
+#     (`SCSYMBOL_LIMIT` = 32, line 11); `union SCAddress` — lines 206-222.
+#
+# Malformation rule (documented, deterministic): this value_base64 is the
+# crate-produced encoding in p28-xdr-ledger-entry-contract-data-bytes-key-bool-value.toml
+# (80 bytes) with exactly one change: the four bytes at offset 68
+# (the value's `SCVal` discriminant) are 0x00000017 (23) instead of 0x00000000 (0). Every other byte is unchanged,
+# so the only thing wrong with the value is that word.
+#
+# Expected result and where it comes from: kind = "decode-failure" means the
+# value must not decode.
+#
+# Generated and checked on 2026-12-19 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694), rustc 1.99.0 (b940084d7 2026-09-28).
+# LedgerEntry::from_xdr_base64(.., Limits::none()) returned Err(Invalid) for this
+# input, and Ok for the unmodified encoding it was derived from.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger entry: the 0x22-filled contract id, the 0x33-filled address key and
+# the arbitrary numbers, strings and byte strings are fixed placeholders, no
+# secret key is used or represented anywhere. Nothing here was observed on a
+# network.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x
+
+id = "p28-xdr-ledger-entry-contract-data-value-unknown-discriminant"
+protocol = 28
+surface = "xdr"
+category = "ledger-entry"
+description = "A `CONTRACT_DATA` `LedgerEntry` whose value has the undefined SCVal discriminant 23 is correctly rejected"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger-entries.x"
+
+type = "LedgerEntry"
+kind = "decode-failure"
+value_base64 = "ABLWlgAAAAYAAAAAAAAAASIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiAAAADQAAAAXerb7vAQAAAAAAAAEAAAAXAAAAAQAAAAA="

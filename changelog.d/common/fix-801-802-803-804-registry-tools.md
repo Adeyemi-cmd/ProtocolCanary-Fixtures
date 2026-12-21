@@ -1,0 +1,1 @@
+- Harden the registry tools: `tools/registry/generate.py` rejects duplicate `required_capabilities` and scans the pack once when writing output, `tools/registry/check_all.py` skips `.git` directories and symlinks and fails when no protocol packs are found, and `tools/registry/diff.py` classifies payload hash or path changes as `changed` (#801, #802, #803, #804).

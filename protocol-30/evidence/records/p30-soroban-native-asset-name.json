@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-soroban-native-asset-name",
+  "fixtureSha256": "7058c48e530002fefccde275c15ce541cd8c0d5e1615d8a9ef9686944398adcb",
+  "method": "structural",
+  "checkedAt": "2026-12-20T02:27:56Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "9b36afa792bc3c658d1f96e8dc3b20613cb1ba53"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

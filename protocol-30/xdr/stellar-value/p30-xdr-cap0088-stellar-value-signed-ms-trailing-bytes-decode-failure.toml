@@ -1,0 +1,32 @@
+# Protocol 30 / StellarValueExt: bytes after a complete
+# STELLAR_VALUE_SIGNED_MS value are rejected.
+#
+# Malformation rule: the complete 160-byte encoding of
+# p30-xdr-cap0088-stellar-value-signed-ms-roundtrip followed by four zero
+# bytes. The value itself is valid and unchanged; only the extra XDR word makes
+# the input malformed. The engine decodes a fixture value strictly, as one
+# complete value with nothing after it, as the Protocol 28 fixture
+# p28-xdr-stellar-value-boundary-trailing-bytes already relies on.
+#
+# The official stellar-xdr 30.0.0 crate's from_xdr_base64 returns Err(Invalid)
+# for this input.
+#
+# Every byte is synthetic. This fixture proves decoder rejection of malformed
+# XDR only: not consensus validity, signature verification or live ledger
+# behavior. It is not a network capture.
+#
+# CAP-88: https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0088.md
+# Generated XDR types at stellar/rs-stellar-xdr tag v30.0.0:
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/stellar_value_ext.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/stellar_value_signed_ms_value.rs
+
+id = "p30-xdr-cap0088-stellar-value-signed-ms-trailing-bytes-decode-failure"
+protocol = 30
+surface = "xdr"
+category = "cap-0088"
+description = "A complete STELLAR_VALUE_SIGNED_MS StellarValue followed by four extra bytes is rejected"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0088.md"
+
+type = "StellarValue"
+kind = "decode-failure"
+value_base64 = "EREREREREREREREREREREREREREREREREREREREREREAAAAAZVPxewAAAAAAAAADAAABi8/nSkAAAAAAZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmYAAABAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQAAAAA="

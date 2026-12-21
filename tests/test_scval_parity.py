@@ -621,6 +621,154 @@ class ScValNegativeTests(unittest.TestCase):
         with self.assertRaises(XdrDecodeError):
             scval_xdr.decode_base64("!!!not base64!!!")
 
+    def test_from_json_rejects_malformed_hex_and_odd_lengths(self) -> None:
+        cases = [
+            (
+                "bytes with non-hex characters",
+                {"type": "bytes", "value": "not-hex"},
+            ),
+            (
+                "bytes with an odd number of hex digits",
+                {"type": "bytes", "value": "abc"},
+            ),
+            (
+                "account address with non-hex key",
+                {
+                    "type": "address",
+                    "value": {"type": "account", "ed25519": "zz" * 32},
+                },
+            ),
+        ]
+        for name, document in cases:
+            with self.subTest(case=name):
+                with self.assertRaisesRegex(ValueError, r"fromhex\(\) arg"):
+                    scval_xdr.from_json(document)
+
+    def test_from_json_rejects_missing_required_keys(self) -> None:
+        cases = [
+            ("top-level type", {"value": 1}, "'type'"),
+            ("top-level value", {"type": "u32"}, "'value'"),
+            (
+                "address type",
+                {"type": "address", "value": {}},
+                "'type'",
+            ),
+            (
+                "account ed25519 key",
+                {"type": "address", "value": {"type": "account"}},
+                "'ed25519'",
+            ),
+            (
+                "map entry value",
+                {"type": "map", "value": [{"key": {"type": "u32", "value": 1}}]},
+                "'val'",
+            ),
+        ]
+        for name, document, missing_key in cases:
+            with self.subTest(case=name):
+                with self.assertRaisesRegex(KeyError, missing_key):
+                    scval_xdr.from_json(document)
+
+    def test_from_json_fixed_width_values_report_wrong_lengths(self) -> None:
+        cases = [
+            (
+                "account ed25519 key",
+                {
+                    "type": "address",
+                    "value": {"type": "account", "ed25519": "00" * 31},
+                },
+                "an ed25519 account key is 32 bytes, got 31",
+            ),
+            (
+                "contract id",
+                {
+                    "type": "address",
+                    "value": {"type": "contract", "contract_id": "11" * 31},
+                },
+                "a contract id is 32 bytes, got 31",
+            ),
+            (
+                "claimable balance hash",
+                {
+                    "type": "address",
+                    "value": {
+                        "type": "claimable-balance",
+                        "balance_id": {"type": "v0", "hash": "22" * 31},
+                    },
+                },
+                "a claimable balance v0 hash is 32 bytes, got 31",
+            ),
+        ]
+        for name, document, message in cases:
+            with self.subTest(case=name):
+                with self.assertRaisesRegex(XdrEncodeError, message):
+                    scval_xdr.encode(scval_xdr.from_json(document))
+
+
+class CollectionCountGuardTests(unittest.TestCase):
+    """OOM-resistance bounds on collection counts (issue #742)."""
+
+    def test_vec_count_exceeding_remaining_bytes_is_rejected_before_looping(self) -> None:
+        raw = (
+            scval_xdr.SCV_VEC.to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + (0xFFFFFFFF).to_bytes(4, "big")
+        )
+        with self.assertRaises(XdrDecodeError) as caught:
+            scval_xdr.decode(raw)
+        message = str(caught.exception)
+        self.assertIn("SCVec length prefix 4294967295", message)
+        self.assertIn("remaining", message)
+
+    def test_vec_count_equal_to_remaining_capacity_is_accepted(self) -> None:
+        element = scval_xdr.SCV_VOID.to_bytes(4, "big")
+        count = 3
+        raw = (
+            scval_xdr.SCV_VEC.to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + count.to_bytes(4, "big")
+            + element * count
+        )
+        self.assertEqual(
+            scval_xdr.decode(raw),
+            ("vec", [("void", None), ("void", None), ("void", None)]),
+        )
+        too_many = (
+            scval_xdr.SCV_VEC.to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + (count + 1).to_bytes(4, "big")
+            + element * count
+        )
+        with self.assertRaises(XdrDecodeError) as caught:
+            scval_xdr.decode(too_many)
+        self.assertIn("SCVec length prefix 4", str(caught.exception))
+
+    def test_map_count_exceeding_remaining_bytes_is_rejected_before_looping(self) -> None:
+        raw = (
+            scval_xdr.SCV_MAP.to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + (0xFFFFFFFF).to_bytes(4, "big")
+            + b"\x00" * 4
+        )
+        with self.assertRaises(XdrDecodeError) as caught:
+            scval_xdr.decode(raw)
+        message = str(caught.exception)
+        self.assertIn("SCMap length prefix 4294967295", message)
+        self.assertIn("remaining", message)
+
+    def test_contract_instance_storage_count_exceeding_remaining_is_rejected(self) -> None:
+        raw = (
+            scval_xdr.SCV_CONTRACT_INSTANCE.to_bytes(4, "big")
+            + scval_xdr.CONTRACT_EXECUTABLE_STELLAR_ASSET.to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + (0xFFFFFFFF).to_bytes(4, "big")
+        )
+        with self.assertRaises(XdrDecodeError) as caught:
+            scval_xdr.decode(raw)
+        message = str(caught.exception)
+        self.assertIn("SCContractInstance.storage length prefix 4294967295", message)
+        self.assertIn("remaining", message)
+
 
 
 if __name__ == "__main__":

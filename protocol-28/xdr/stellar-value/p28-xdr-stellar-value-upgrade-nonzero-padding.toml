@@ -1,0 +1,51 @@
+# Protocol 28 / StellarValue: an `UpgradeType` item whose alignment padding is nonzero is rejected.
+#
+# What this tests: a decoder must reject a variable-length opaque item whose pad bytes are not
+# all zero. Complements p28-xdr-stellar-value-six-upgrades-boundary.toml, whose first item is one
+# byte of data followed by three zero pad bytes; the bytes here are identical except for one pad
+# byte. The bounds fixtures (upgrade-too-long, seven-upgrades) cover lengths; none covers padding.
+#
+# Why it matters: RFC 4506 (sections 4.10 and 4.11) requires the residual bytes that align
+# variable-length data to a 4-byte boundary to be zero. A decoder that ignores them would map
+# two different byte strings to one value, so byte-identity round trips would stop meaning anything.
+#
+# Malformation rule (documented, deterministic, a single byte mutation): start from the
+# crate-produced 104-byte encoding in p28-xdr-stellar-value-six-upgrades-boundary.toml. The first
+# upgrade item starts at byte offset 44 with length 1 (0x00000001), one data byte 0xb1 at offset 48
+# and three pad bytes at offsets 49-51. Set the byte at offset 49 from 0x00 to 0x01. The length, the
+# data, the other five items and the trailing ext discriminant are unchanged, so the only defect is
+# the nonzero pad byte.
+#
+# Definitions (stellar/stellar-xdr tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+# `struct StellarValue` in Stellar-ledger.x declares `UpgradeType upgrades<6>`, and Stellar-types.x
+# declares `typedef opaque UpgradeType<128>`, a variable-length opaque that is zero padded to a
+# multiple of four bytes.
+#
+# Expected result: kind = "decode-failure". Checked on 2026-12-20 (UTC):
+# StellarValue::from_xdr_base64(.., Limits::none()) returns Err ("xdr padding contains non-zero
+# bytes"), while the unmodified source value decodes and re-encodes to the same bytes with the
+# same crate. The independent codec in tests/xdr_codec.py also rejects it, naming the nonzero
+# padding. The rejection is the padding alone: the value is complete and correctly sized.
+#
+# Crate: official `stellar-xdr` 28.0.0 (features base64 and std); rustc 1.98.1 (48a229cea 2026-09-01); checked 2026-12-20 (UTC). Protocol-Canary's canary-xdr pins 28.0.1 for Protocol 28, which was not available offline when this was written, so the check ran against 28.0.0.
+#
+# Is it deterministic: Yes. A fixed value and a fixed single-byte mutation.
+#
+# Structural XDR test only: the opaque upgrade bytes and the signature bytes are arbitrary
+# sentinels. They are not a real LedgerUpgrade or a real signature and say nothing about a
+# protocol-valid ledger. Every byte is a synthetic structural value and nothing here was observed
+# on a network.
+#
+# Definitions: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger.x
+#              https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-types.x
+
+id = "p28-xdr-stellar-value-upgrade-nonzero-padding"
+protocol = 28
+surface = "xdr"
+category = "stellar-value"
+description = "A StellarValue whose first upgrade item has a nonzero pad byte is correctly rejected, not silently accepted"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-ledger.x"
+
+type = "StellarValue"
+kind = "decode-failure"
+value_base64 = "EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAYAAAABsQEAAAAAAAKysgAAAAAAA7OzswAAAAAEtLS0tAAAAAW1tbW1tQAAAAAAAAa2tra2trYAAAAAAAA="

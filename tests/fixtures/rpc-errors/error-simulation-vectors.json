@@ -100,6 +100,40 @@
       }
     },
     {
+      "id": "simulate-transaction-http-429",
+      "summary": "simulateTransaction receives HTTP 429: the transport response is retried and is never mistaken for a JSON-RPC result.",
+      "ca01_row": "HTTP 429",
+      "responses": [
+        {
+          "http_status": 429,
+          "headers": {
+            "Retry-After": "1"
+          },
+          "body_text": "Too Many Requests"
+        }
+      ],
+      "engine": {
+        "class": "transport",
+        "result_status": "error",
+        "exit_code": 3,
+        "attempts": 3,
+        "retried": true,
+        "message_contains": [
+          "rate-limited",
+          "3 attempt(s)"
+        ]
+      },
+      "capture_live": {
+        "outcome": "capture-error",
+        "message_contains": [
+          "HTTP 429"
+        ],
+        "message_excludes": [
+          "JSON-RPC error"
+        ]
+      }
+    },
+    {
       "id": "server-error-exhausted",
       "summary": "HTTP 500 on every attempt: a transport error, retried, then an error.",
       "ca01_row": "Transport error, HTTP 5xx, TLS failure",
@@ -196,6 +230,46 @@
           "JSON-RPC error",
           "-32601",
           "method not found"
+        ],
+        "message_excludes": [
+          "HTTP"
+        ]
+      }
+    },
+    {
+      "id": "simulate-transaction-invalid-params",
+      "summary": "simulateTransaction returns JSON-RPC -32602 invalid params: an application error that is never retried.",
+      "ca01_row": "JSON-RPC error object, any code",
+      "responses": [
+        {
+          "http_status": 200,
+          "body_json": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "error": {
+              "code": -32602,
+              "message": "invalid params"
+            }
+          }
+        }
+      ],
+      "engine": {
+        "class": "application",
+        "result_status": "error",
+        "exit_code": 3,
+        "attempts": 1,
+        "retried": false,
+        "message_contains": [
+          "-32602",
+          "invalid params"
+        ]
+      },
+      "capture_live": {
+        "outcome": "capture-error",
+        "message_contains": [
+          "JSON-RPC error",
+          "-32602",
+          "invalid params"
         ],
         "message_excludes": [
           "HTTP"

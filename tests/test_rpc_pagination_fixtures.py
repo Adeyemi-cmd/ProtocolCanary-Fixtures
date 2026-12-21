@@ -27,6 +27,7 @@ import json
 import re
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -49,6 +50,15 @@ def vector_name(method: str, limit: int) -> str:
 
 
 class PaginationBoundaryVectorTests(unittest.TestCase):
+    def test_the_protocol_pack_get_ledgers_vector_has_pagination_and_xdr_format(self) -> None:
+        path = support.REPO_ROOT / "protocol-28/rpc/p28-rpc-get-ledgers-pagination-xdr-format.toml"
+        text = path.read_text(encoding="utf-8")
+        data = tomllib.loads(text)
+        self.assertEqual(support.run_validation({"a.toml": text}).errors, [])
+        self.assertEqual(data["method"], "get-ledgers")
+        self.assertEqual(data["request"]["xdrFormat"], "base64")
+        self.assertEqual(data["request"]["pagination"]["limit"], 10)
+
     def test_the_four_boundary_vectors_validate_cleanly(self) -> None:
         for method in METHODS:
             for limit in LIMITS:

@@ -259,11 +259,18 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
 
     def connect(self) -> None:
         address = self._dial_address()
-        sock = socket.create_connection(
+        self.sock = socket.create_connection(
             (address, self.port), self.timeout, self.source_address
         )
+        try:
+            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError as exc:
+            if exc.errno != errno.ENOPROTOOPT:
+                raise
+        if self._tunnel_host:
+            self._tunnel()
         server_hostname = self._tunnel_host or self.host
-        self.sock = self._context.wrap_socket(sock, server_hostname=server_hostname)
+        self.sock = self._context.wrap_socket(self.sock, server_hostname=server_hostname)
 
 
 class _PinnedHTTPHandler(urllib.request.HTTPHandler):
@@ -368,7 +375,7 @@ def extract_links_from_file(path: Path) -> list[str]:
     except OSError:
         return []
 
-    text = content.decode("utf-8", errors="replace")
+    text = content.decode("utf-8", errors="replace").lstrip("\ufeff")
     found_urls: set[str] = set()
 
     # 1. Header comments: comments at the top of the file before the first TOML body key.
@@ -561,18 +568,6 @@ def check_link(
     if opener is None:
         opener = _build_opener(policy)
 
-    host = parts.hostname.lower()
-    if host in RPC_SERVICE_PASSPHRASES:
-        return _check_rpc_service(
-            sanitized_url,
-            RPC_SERVICE_PASSPHRASES[host],
-            timeout,
-            opener,
-            policy,
-        )
-    if host in FRIENDBOT_SERVICE_HOSTS:
-        return _check_friendbot_service(sanitized_url)
-
     def apply_policy(request_url: str) -> CheckResult | None:
         """Apply ``policy`` to ``request_url``'s destination.
 
@@ -609,6 +604,22 @@ def check_link(
     redirects_followed = 0
 
     while True:
+        try:
+            current_parts = urlsplit(current_url)
+        except Exception as exc:
+            return CheckResult("Failed", f"invalid URL: {exc}")
+        current_host = (current_parts.hostname or "").lower()
+        if current_host in RPC_SERVICE_PASSPHRASES:
+            return _check_rpc_service(
+                current_url,
+                RPC_SERVICE_PASSPHRASES[current_host],
+                timeout,
+                opener,
+                policy,
+            )
+        if current_host in FRIENDBOT_SERVICE_HOSTS:
+            return _check_friendbot_service(current_url)
+
         refused = apply_policy(current_url)
         if refused is not None:
             return refused

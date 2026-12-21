@@ -1,0 +1,52 @@
+# Protocol 28 / LedgerEntry: a `CONFIG_SETTING` entry whose setting id is 21 is rejected
+#
+# What this tests:
+# the crate-produced `ledger-entry-config-setting-contract-compute` value with the `ConfigSettingID` (`CONFIG_SETTING_CONTRACT_COMPUTE_V0`, 1) replaced by 21, the first number after the last `ConfigSettingID` (20).
+#
+# Why it matters:
+# An unknown setting id has no defined payload, so a decoder cannot skip it. 21 is the closest undefined number to a real arm.
+#
+# Definitions (stellar/stellar-xdr at tag v28.0, commit 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694):
+#
+#   * `union ConfigSettingEntry` — Stellar-contract-config-setting.x lines 398-442;
+#     `enum ConfigSettingID` — lines 373-396 (21 arms, 0-20); the structs each arm names are in the same file;
+#   * `struct LedgerEntry` — Stellar-ledger-entries.x lines 548-586.
+#
+# Malformation rule (documented, deterministic): this value_base64 is the
+# crate-produced encoding in p28-xdr-ledger-entry-config-setting-contract-compute.toml
+# (44 bytes) with exactly one change: the four bytes at offset 8
+# (the `ConfigSettingID` discriminant) are 0x00000015 instead of 0x00000001.
+#
+# Expected result: kind = "decode-failure" means a decoder must reject this
+# value; the official crate's from_xdr_base64 does.
+#
+# Generated and checked on 2026-12-20 (UTC) with the official `stellar-xdr 28.0.1`
+# crate (features base64, alloc and std; XDR definitions at commit
+# 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694).
+# LedgerEntry::from_xdr_base64(.., Limits::none()) returned Err(Invalid) for this
+# input, and Ok for the unmodified encoding it was derived from.
+#
+# Is it deterministic: yes. The generator uses no randomness, clock or
+# network; the same input always yields the same bytes.
+#
+# Every payload byte is a synthetic structural value, not a capture of a real
+# ledger or network object: the 0x11, 0x22 and 0x44 filled accounts and
+# issuers, the 0x55 and 0x66 filled ids, the 0x77 source account, the 0x88
+# signature, the 0x99 and 0xaa signer keys, the 0xab and 0xcd contract ids,
+# the 0x42 salt, the symbols, and every number are fixed placeholders. No
+# secret key is used or represented anywhere and nothing here was observed on
+# a network. The numbers in the configuration-setting fixtures are arbitrary
+# and are not the network's real settings.
+#
+# Definition: https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract-config-setting.x
+
+id = "p28-xdr-ledger-entry-config-setting-unknown-id"
+protocol = 28
+surface = "xdr"
+category = "ledger-entry"
+description = "A `CONFIG_SETTING` `LedgerEntry` whose `ConfigSettingID` is the undefined value 21 is correctly rejected"
+source_reference = "https://github.com/stellar/stellar-xdr/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/Stellar-contract-config-setting.x"
+
+type = "LedgerEntry"
+kind = "decode-failure"
+value_base64 = "ABLWhwAAAAgAAAAVAAAAAB3NZQAAAAAABfXhAAAAAAAAAAAZAmJaAAAAAAA="
