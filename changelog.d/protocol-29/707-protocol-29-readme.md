@@ -1,0 +1,1 @@
+- Document the Protocol 29 pack README, including its RPC version-info fixture, empty `xdr/` and `soroban/` placeholders, and historical evidence status after Testnet and Futurenet upgraded to Protocol 30.
