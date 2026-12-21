@@ -496,6 +496,55 @@ class ScValNegativeTests(unittest.TestCase):
                     with self.assertRaises(XdrDecodeError):
                         scval_xdr.decode(raw)
 
+    def test_contract_instance_storage_flag_boundaries_are_enforced(self) -> None:
+        executable = scval_xdr.CONTRACT_EXECUTABLE_STELLAR_ASSET.to_bytes(4, "big")
+        prefix = scval_xdr.SCV_CONTRACT_INSTANCE.to_bytes(4, "big") + executable
+
+        absent = scval_xdr.decode(prefix + (0).to_bytes(4, "big"))
+        self.assertEqual(
+            absent,
+            (
+                "contract-instance",
+                {"executable": {"type": "stellar-asset"}, "storage": None},
+            ),
+        )
+
+        present_empty = scval_xdr.decode(
+            prefix + (1).to_bytes(4, "big") + (0).to_bytes(4, "big")
+        )
+        self.assertEqual(
+            present_empty,
+            (
+                "contract-instance",
+                {"executable": {"type": "stellar-asset"}, "storage": []},
+            ),
+        )
+
+        for flag in (2, 3, 0x100, 0xFFFFFFFF):
+            with self.subTest(flag=flag):
+                with self.assertRaisesRegex(
+                    XdrDecodeError,
+                    rf"SCContractInstance\.storage present flag must be 0 or 1, got {flag}",
+                ):
+                    scval_xdr.decode(prefix + flag.to_bytes(4, "big"))
+
+    def test_ledger_key_nonce_signed_int64_boundaries_are_enforced(self) -> None:
+        minimum = -(1 << 63)
+        maximum = (1 << 63) - 1
+        for value in (minimum, maximum):
+            with self.subTest(value=value):
+                raw = scval_xdr.encode(("ledger-key-nonce", {"nonce": value}))
+                self.assertEqual(
+                    scval_xdr.decode(raw), ("ledger-key-nonce", {"nonce": value})
+                )
+
+        for value in (minimum - 1, maximum + 1):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(
+                    XdrEncodeError, r"nonce value .* outside the signed 64-bit range"
+                ):
+                    scval_xdr.encode(("ledger-key-nonce", {"nonce": value}))
+
     def test_unsupported_address_type_is_rejected(self) -> None:
         # v28.0 defines account (0), contract (1), muxed-account (2),
         # claimable-balance (3) and liquidity-pool (4). The codec supports
@@ -719,6 +768,7 @@ class CollectionCountGuardTests(unittest.TestCase):
         message = str(caught.exception)
         self.assertIn("SCContractInstance.storage length prefix 4294967295", message)
         self.assertIn("remaining", message)
+
 
 
 if __name__ == "__main__":
