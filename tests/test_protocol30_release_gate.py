@@ -1,4 +1,5 @@
 """Fail-closed Protocol 30 Testnet release gate tests (synthetic mutations)."""
+
 from __future__ import annotations
 
 import datetime
@@ -84,9 +85,12 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
 
     def test_a_paged_record_must_link_its_own_capture(self):
         record = self.record.with_name("p30-rpc-get-ledgers-bounded-page.live-read-only.json")
-        self.mutate(record, lambda r: r.update(
-            evidenceRef="protocol-30/evidence/live/testnet/captures/get-version-info.json"
-        ))
+        self.mutate(
+            record,
+            lambda r: r.update(
+                evidenceRef="protocol-30/evidence/live/testnet/captures/get-version-info.json"
+            ),
+        )
         self.assert_rejected("exact raw capture")
 
     def test_missing_offline_xdr_structural_record_fails(self):
@@ -102,9 +106,13 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
             pack.check_verified_evidence(self.pack_dir)
 
     def test_soroban_simulation_fixtures_cannot_claim_live_evidence(self):
-        record = self.pack_dir / "evidence" / "records" / "p30-soroban-sim-error-unknown-function.json"
+        record = (
+            self.pack_dir / "evidence" / "records" / "p30-soroban-sim-error-unknown-function.json"
+        )
         self.mutate(record, lambda r: r.update(method="live-read-only"))
-        self.assert_rejected("invalid verification evidence|soroban fixture requires structural evidence")
+        self.assert_rejected(
+            "invalid verification evidence|soroban fixture requires structural evidence"
+        )
 
     def test_a_soroban_record_must_sit_under_evidence_records(self):
         records = self.pack_dir / "evidence" / "records"
@@ -124,9 +132,12 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
         self.assert_rejected("live-read-only")
 
     def test_other_network_is_not_accepted(self):
-        self.mutate(self.record, lambda r: r["network"].update(
-            name="futurenet", passphrase="Test SDF Future Network ; October 2022"
-        ))
+        self.mutate(
+            self.record,
+            lambda r: r["network"].update(
+                name="futurenet", passphrase="Test SDF Future Network ; October 2022"
+            ),
+        )
         self.assert_rejected("Testnet identity")
 
     def test_wrong_version_capture_protocol_fails(self):
@@ -134,7 +145,9 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
         self.assert_rejected("incorrect RPC identity")
 
     def test_wrong_network_passphrase_fails(self):
-        self.mutate(self.network, lambda c: c["response"]["result"].update(passphrase="wrong network"))
+        self.mutate(
+            self.network, lambda c: c["response"]["result"].update(passphrase="wrong network")
+        )
         self.assert_rejected("passphrase mismatch")
 
     def test_missing_network_capture_fails(self):
@@ -178,7 +191,12 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
         self.assert_rejected("missing")
 
     def test_wrong_evidence_reference_fails(self):
-        self.mutate(self.record, lambda r: r.update(evidenceRef="protocol-29/evidence/live/testnet/captures/get-version-info.json"))
+        self.mutate(
+            self.record,
+            lambda r: r.update(
+                evidenceRef="protocol-29/evidence/live/testnet/captures/get-version-info.json"
+            ),
+        )
         self.assert_rejected("exact raw capture")
 
 

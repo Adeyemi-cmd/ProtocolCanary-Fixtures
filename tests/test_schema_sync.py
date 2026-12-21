@@ -81,9 +81,7 @@ class SchemaSyncDriftTests(unittest.TestCase):
     def test_enum_drift_reports_missing_and_extra_values(self) -> None:
         schema = copy.deepcopy(schema_sync.load_schema())
         schema["properties"]["surface"]["enum"].remove("rpc")
-        schema["properties"]["required_capabilities"]["items"]["enum"].append(
-            "stale-capability"
-        )
+        schema["properties"]["required_capabilities"]["items"]["enum"].append("stale-capability")
 
         exit_code, stdout, stderr = run_main_with_schema(schema)
 

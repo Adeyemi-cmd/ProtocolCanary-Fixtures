@@ -40,6 +40,7 @@ Usage:
     from jsonschema_lite import validate
     errors = validate(document, schema)   # [] when the document conforms
 """
+
 from __future__ import annotations
 
 import calendar
@@ -328,8 +329,9 @@ def _check(
                 seen.append(item)
         if "items" in schema:
             for index, item in enumerate(value):
-                _check(item, schema["items"], root, f"{path}[{index}]", errors,
-                       f"{schema_path}.items")
+                _check(
+                    item, schema["items"], root, f"{path}[{index}]", errors, f"{schema_path}.items"
+                )
 
     if isinstance(value, dict):
         if "minProperties" in schema and len(value) < schema["minProperties"]:
@@ -347,20 +349,33 @@ def _check(
             matched = False
             if name in properties:
                 matched = True
-                _check(member, properties[name], root, child, errors,
-                       f"{schema_path}.properties.{name}")
+                _check(
+                    member,
+                    properties[name],
+                    root,
+                    child,
+                    errors,
+                    f"{schema_path}.properties.{name}",
+                )
             for pattern, sub in patterns.items():
                 if _compile_pattern(pattern, path).search(name):
                     matched = True
-                    _check(member, sub, root, child, errors,
-                           f"{schema_path}.patternProperties.{pattern}")
+                    _check(
+                        member,
+                        sub,
+                        root,
+                        child,
+                        errors,
+                        f"{schema_path}.patternProperties.{pattern}",
+                    )
             if not matched and "additionalProperties" in schema:
                 extra = schema["additionalProperties"]
                 if extra is False:
                     errors.append(f"{_where(path)}: unexpected property {name!r}")
                 elif extra is not True:
-                    _check(member, extra, root, child, errors,
-                           f"{schema_path}.additionalProperties")
+                    _check(
+                        member, extra, root, child, errors, f"{schema_path}.additionalProperties"
+                    )
 
     if "allOf" in schema:
         subschemas = schema["allOf"]
@@ -414,8 +429,7 @@ def _subschema(candidate: Any, schema_path: str) -> Any:
     """``candidate`` when it is a schema (an object or a boolean)."""
     if not isinstance(candidate, (dict, bool)):
         raise SchemaError(
-            f"a schema must be an object or a boolean at {_where(schema_path)}, "
-            f"got {candidate!r}"
+            f"a schema must be an object or a boolean at {_where(schema_path)}, got {candidate!r}"
         )
     return candidate
 

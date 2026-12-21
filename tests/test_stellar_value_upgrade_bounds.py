@@ -4,6 +4,7 @@
 ``typedef opaque UpgradeType<128>`` bounds each item. These fixtures cover a
 non-empty vector, both accepted maximums and one-above rejection cases.
 """
+
 from __future__ import annotations
 
 import base64
@@ -67,7 +68,9 @@ class StellarValueUpgradeBoundsTests(unittest.TestCase):
         data, raw = load(PREFIX + "upgrade-too-long")
         self.assertEqual(data["kind"], "decode-failure")
         self.assertEqual(source[44:48], (128).to_bytes(4, "big"))
-        expected = source[:44] + (129).to_bytes(4, "big") + b"\xc1" * 129 + b"\x00" * 3 + source[-4:]
+        expected = (
+            source[:44] + (129).to_bytes(4, "big") + b"\xc1" * 129 + b"\x00" * 3 + source[-4:]
+        )
         self.assertEqual(raw, expected)
 
     def test_seven_is_a_single_count_mutation_of_six(self) -> None:
@@ -76,8 +79,12 @@ class StellarValueUpgradeBoundsTests(unittest.TestCase):
         self.assertEqual(data["kind"], "decode-failure")
         self.assertEqual(source[40:44], (6).to_bytes(4, "big"))
         expected = (
-            source[:40] + (7).to_bytes(4, "big") + source[44:-4]
-            + (1).to_bytes(4, "big") + b"\xb7\x00\x00\x00" + source[-4:]
+            source[:40]
+            + (7).to_bytes(4, "big")
+            + source[44:-4]
+            + (1).to_bytes(4, "big")
+            + b"\xb7\x00\x00\x00"
+            + source[-4:]
         )
         self.assertEqual(raw, expected)
 

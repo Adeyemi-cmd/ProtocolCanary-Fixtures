@@ -22,6 +22,7 @@ file only reads READMEs; it never edits them.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import re
@@ -215,16 +216,12 @@ def check_pack(pack_dir: Path) -> PackReport:
     tables = parse_fixture_tables(readme_text)
     if not tables:
         report.status = "skipped"
-        report.reason = (
-            "README.md has no fixture table with Fixture and Surface columns"
-        )
+        report.reason = "README.md has no fixture table with Fixture and Surface columns"
         return report
     table = tables[0]
 
     fixtures = sorted(
-        p.relative_to(pack_dir).as_posix()
-        for p in pack_dir.rglob("*.toml")
-        if p.is_file()
+        p.relative_to(pack_dir).as_posix() for p in pack_dir.rglob("*.toml") if p.is_file()
     )
     report.fixture_count = len(fixtures)
     report.row_count = len(table.rows)
@@ -273,7 +270,7 @@ def check_pack(pack_dir: Path) -> PackReport:
             error(
                 rows[1],
                 target,
-                    f"duplicate rows for the same fixture ({numbers}); "
+                f"duplicate rows for the same fixture ({numbers}); "
                 "each displayed fixture should appear at most once",
             )
 
@@ -326,15 +323,13 @@ def check_pack(pack_dir: Path) -> PackReport:
                 error(
                     row,
                     target,
-                    f"CAP {cap_cell!r} but the fixture is under the "
-                    f"{cap_dir!r} directory",
+                    f"CAP {cap_cell!r} but the fixture is under the {cap_dir!r} directory",
                 )
             elif cap_cell.casefold() != cap_dir.casefold():
                 error(
                     row,
                     target,
-                    f"CAP {cap_cell!r} does not match the fixture's "
-                    f"{cap_dir!r} directory",
+                    f"CAP {cap_cell!r} does not match the fixture's {cap_dir!r} directory",
                 )
 
     return report
@@ -460,9 +455,7 @@ class SyntheticPackReadmeTests(unittest.TestCase):
             )
             write(pack, "xdr/notes.md", "notes\n")
             report = check_pack(pack)
-            self.assertFailed(
-                report, "protocol-99", "row 2", "not a *.toml fixture"
-            )
+            self.assertFailed(report, "protocol-99", "row 2", "not a *.toml fixture")
 
     def test_row_for_missing_file_fails_naming_pack_and_row(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -478,9 +471,7 @@ class SyntheticPackReadmeTests(unittest.TestCase):
                 + "\n",
             )
             report = check_pack(pack)
-            self.assertFailed(
-                report, "protocol-99", "row 2", "xdr/ghost.toml", "does not exist"
-            )
+            self.assertFailed(report, "protocol-99", "row 2", "xdr/ghost.toml", "does not exist")
 
     def test_duplicate_row_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -508,9 +499,7 @@ class SyntheticPackReadmeTests(unittest.TestCase):
                 FIXTURE_HEADER + table_row("xdr/a.toml", "rpc", "—") + "\n",
             )
             report = check_pack(pack)
-            self.assertFailed(
-                report, "protocol-99", "row 1", "Surface 'rpc'", "'xdr'"
-            )
+            self.assertFailed(report, "protocol-99", "row 1", "Surface 'rpc'", "'xdr'")
 
     def test_surface_must_match_the_path_surface_directory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -523,9 +512,7 @@ class SyntheticPackReadmeTests(unittest.TestCase):
                 FIXTURE_HEADER + table_row("xdr/a.toml", "rpc", "—") + "\n",
             )
             report = check_pack(pack)
-            self.assertFailed(
-                report, "protocol-99", "row 1", "surface directory 'xdr'"
-            )
+            self.assertFailed(report, "protocol-99", "row 1", "surface directory 'xdr'")
 
     def test_wrong_cap_value_fails_naming_pack_and_row(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -534,8 +521,7 @@ class SyntheticPackReadmeTests(unittest.TestCase):
                 root,
                 "protocol-99",
                 {"xdr/cap-0083/a.toml": "xdr"},
-                FIXTURE_HEADER + table_row("xdr/cap-0083/a.toml", "xdr", "CAP-0085")
-                + "\n",
+                FIXTURE_HEADER + table_row("xdr/cap-0083/a.toml", "xdr", "CAP-0085") + "\n",
             )
             report = check_pack(pack)
             self.assertFailed(
@@ -556,9 +542,7 @@ class SyntheticPackReadmeTests(unittest.TestCase):
                 FIXTURE_HEADER + table_row("xdr/cap-0083/a.toml", "xdr", "—") + "\n",
             )
             report = check_pack(pack)
-            self.assertFailed(
-                report, "protocol-99", "row 1", "CAP '—'", "cap-0083"
-            )
+            self.assertFailed(report, "protocol-99", "row 1", "CAP '—'", "cap-0083")
 
     def test_cap_value_fails_without_a_cap_directory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -570,9 +554,7 @@ class SyntheticPackReadmeTests(unittest.TestCase):
                 FIXTURE_HEADER + table_row("xdr/a.toml", "xdr", "CAP-0083") + "\n",
             )
             report = check_pack(pack)
-            self.assertFailed(
-                report, "protocol-99", "row 1", "not under a cap-<4-digit"
-            )
+            self.assertFailed(report, "protocol-99", "row 1", "not under a cap-<4-digit")
 
     def test_readme_without_a_fixture_table_is_skipped_not_failed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -605,9 +587,7 @@ class SyntheticPackReadmeTests(unittest.TestCase):
                 "protocol-99",
                 {"xdr/a.toml": "xdr"},
                 FIXTURE_HEADER
-                + table_row(
-                    "xdr/a.toml", "xdr", "—", "Accepts `a \\| b` without splitting."
-                )
+                + table_row("xdr/a.toml", "xdr", "—", "Accepts `a \\| b` without splitting.")
                 + "\n",
             )
             report = self.check(check_pack(pack))
@@ -620,8 +600,7 @@ class SyntheticPackReadmeTests(unittest.TestCase):
                 root,
                 "protocol-99",
                 {"xdr/a.toml": "xdr"},
-                FIXTURE_HEADER
-                + "| [`xdr/a.toml`](./xdr/a.toml) | xdr | — | It proves X. |\n",
+                FIXTURE_HEADER + "| [`xdr/a.toml`](./xdr/a.toml) | xdr | — | It proves X. |\n",
             )
             report = check_pack(pack)
             self.assertEqual(report.errors, [])
@@ -629,17 +608,12 @@ class SyntheticPackReadmeTests(unittest.TestCase):
     def test_only_the_table_with_a_fixture_and_surface_header_is_used(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            unrelated = (
-                "| Column | Meaning |\n|---|---|\n| Fixture | not a real column |\n\n"
-            )
+            unrelated = "| Column | Meaning |\n|---|---|\n| Fixture | not a real column |\n\n"
             pack = build_pack(
                 root,
                 "protocol-99",
                 {"xdr/a.toml": "xdr"},
-                unrelated
-                + FIXTURE_HEADER
-                + table_row("xdr/a.toml", "xdr", "—")
-                + "\n",
+                unrelated + FIXTURE_HEADER + table_row("xdr/a.toml", "xdr", "—") + "\n",
             )
             report = self.check(check_pack(pack))
             self.assertEqual(report.errors, [])
@@ -774,8 +748,7 @@ class RepositoryPackReadmeTests(unittest.TestCase):
             report = check_pack(pack)
             self.assertTrue(
                 any(
-                    "static fixture count '97 fixtures'" in e
-                    and "2 *.toml fixture(s)" in e
+                    "static fixture count '97 fixtures'" in e and "2 *.toml fixture(s)" in e
                     for e in report.errors
                 ),
                 report.errors,

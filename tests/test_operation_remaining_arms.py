@@ -175,7 +175,9 @@ OPERATION_ENVELOPES = {
     ),
 }
 
-BODY_OFFSET = 72  # envelope type, source account, fee, seq num, cond, memo, op count, no source, op type
+BODY_OFFSET = (
+    72  # envelope type, source account, fee, seq num, cond, memo, op count, no source, op type
+)
 OP_TYPES = {
     "set-options": 5,
     "change-trust": 6,
@@ -239,9 +241,7 @@ class OperationArmRoundTripTests(unittest.TestCase):
     def test_set_options_all_fields(self) -> None:
         op = _op(_decode(_raw("set-options-all")))
         self.assertEqual(op.inflation_dest.ed25519, b"\x11" * 32)
-        self.assertEqual(
-            (op.clear_flags, op.set_flags, op.master_weight), (1, 6, 255)
-        )
+        self.assertEqual((op.clear_flags, op.set_flags, op.master_weight), (1, 6, 255))
         self.assertEqual((op.low_threshold, op.med_threshold, op.high_threshold), (1, 2, 3))
         self.assertEqual(op.home_domain, "example.org")
         self.assertEqual(op.signer.weight, 5)
@@ -354,12 +354,16 @@ class OperationArmMalformedInputTests(unittest.TestCase):
 
     def test_set_options_presence_flag_must_be_zero_or_one(self) -> None:
         self._rejects("set-options-empty", BODY_OFFSET, 2, "invalid optional presence flag")
-        self._rejects("set-options-empty", BODY_OFFSET + 4, 0xFFFFFFFF, "invalid optional presence flag")
+        self._rejects(
+            "set-options-empty", BODY_OFFSET + 4, 0xFFFFFFFF, "invalid optional presence flag"
+        )
 
     def test_set_options_signer_key_type_must_be_defined(self) -> None:
         raw = _raw("set-options-signer-hashx")
         offset = raw.index(b"\x33" * 32) - 4
-        self._rejects("set-options-signer-hashx", offset, 4, "unknown SignerKeyType discriminant: 4")
+        self._rejects(
+            "set-options-signer-hashx", offset, 4, "unknown SignerKeyType discriminant: 4"
+        )
 
     def test_signed_payload_longer_than_64_bytes_is_rejected(self) -> None:
         raw = _raw("set-options-signer-payload")
@@ -376,38 +380,59 @@ class OperationArmMalformedInputTests(unittest.TestCase):
 
     def test_change_trust_pool_type_must_be_constant_product(self) -> None:
         self._rejects(
-            "change-trust-pool-share", BODY_OFFSET + 4, 1, "unknown LiquidityPoolType discriminant: 1"
+            "change-trust-pool-share",
+            BODY_OFFSET + 4,
+            1,
+            "unknown LiquidityPoolType discriminant: 1",
         )
 
     def test_allow_trust_asset_type_must_be_credit(self) -> None:
         for bad in (0, 3, 5):
             with self.subTest(bad):
                 self._rejects(
-                    "allow-trust-alphanum4", BODY_OFFSET + 36, bad, "unknown AssetCode type discriminant"
+                    "allow-trust-alphanum4",
+                    BODY_OFFSET + 36,
+                    bad,
+                    "unknown AssetCode type discriminant",
                 )
 
     def test_create_claimable_balance_claimants_are_bounded_at_ten(self) -> None:
         # native asset (4) + int64 amount (8) precede the claimants length prefix.
-        self._rejects("create-claimable-balance-none", BODY_OFFSET + 12, 11, "length prefix 11 exceeds maximum 10")
+        self._rejects(
+            "create-claimable-balance-none",
+            BODY_OFFSET + 12,
+            11,
+            "length prefix 11 exceeds maximum 10",
+        )
 
     def test_create_claimable_balance_claimant_type_must_be_v0(self) -> None:
         with self.assertRaises(xdr_codec.XdrCodecError):
             _decode(_put(_raw("create-claimable-balance-ten"), BODY_OFFSET + 16, 1))
 
     def test_revoke_sponsorship_type_must_be_defined(self) -> None:
-        self._rejects("revoke-account", BODY_OFFSET, 2, "unknown RevokeSponsorshipType discriminant: 2")
+        self._rejects(
+            "revoke-account", BODY_OFFSET, 2, "unknown RevokeSponsorshipType discriminant: 2"
+        )
 
     def test_revoke_sponsorship_ledger_key_type_must_be_defined(self) -> None:
-        self._rejects("revoke-account", BODY_OFFSET + 4, 10, "unknown LedgerEntryType discriminant: 10")
+        self._rejects(
+            "revoke-account", BODY_OFFSET + 4, 10, "unknown LedgerEntryType discriminant: 10"
+        )
 
     def test_revoke_sponsorship_claimable_balance_id_type_must_be_v0(self) -> None:
         self._rejects(
-            "revoke-claimable-balance", BODY_OFFSET + 8, 1, "unknown ClaimableBalanceIDType discriminant: 1"
+            "revoke-claimable-balance",
+            BODY_OFFSET + 8,
+            1,
+            "unknown ClaimableBalanceIDType discriminant: 1",
         )
 
     def test_revoke_sponsorship_config_setting_id_must_be_defined(self) -> None:
         self._rejects(
-            "revoke-config-setting", BODY_OFFSET + 8, 21, "unknown ConfigSettingID discriminant: 21"
+            "revoke-config-setting",
+            BODY_OFFSET + 8,
+            21,
+            "unknown ConfigSettingID discriminant: 21",
         )
 
     def test_revoke_sponsorship_data_name_is_bounded_at_64_bytes(self) -> None:
@@ -418,7 +443,12 @@ class OperationArmMalformedInputTests(unittest.TestCase):
     def test_revoke_sponsorship_contract_data_durability_must_be_defined(self) -> None:
         raw = _raw("revoke-contract-data")
         # durability is followed only by tx ext (4 bytes) and the empty signature list (4 bytes)
-        self._rejects("revoke-contract-data", len(raw) - 12, 2, "unknown ContractDataDurability discriminant: 2")
+        self._rejects(
+            "revoke-contract-data",
+            len(raw) - 12,
+            2,
+            "unknown ContractDataDurability discriminant: 2",
+        )
 
 
 class OperationArmEncodeValidationTests(unittest.TestCase):
@@ -468,12 +498,16 @@ class OperationArmEncodeValidationTests(unittest.TestCase):
 
     def test_change_trust_limit_out_of_int64_range(self) -> None:
         op = _op(_decode(_raw("change-trust-native")))
-        self._encode_rejects("change-trust-native", replace(op, limit=2**63), "ChangeTrustOp.limit")
+        self._encode_rejects(
+            "change-trust-native", replace(op, limit=2**63), "ChangeTrustOp.limit"
+        )
 
     def test_change_trust_credit_code_length_is_enforced(self) -> None:
         op = _op(_decode(_raw("change-trust-alphanum4")))
         self._encode_rejects(
-            "change-trust-alphanum4", replace(op, line=replace(op.line, asset_code=b"USDX1")), "4-byte"
+            "change-trust-alphanum4",
+            replace(op, line=replace(op.line, asset_code=b"USDX1")),
+            "4-byte",
         )
 
     def test_change_trust_pool_fee_must_fit_int32(self) -> None:
@@ -483,7 +517,9 @@ class OperationArmEncodeValidationTests(unittest.TestCase):
 
     def test_allow_trust_code_length_and_type_are_enforced(self) -> None:
         op = _op(_decode(_raw("allow-trust-alphanum4")))
-        self._encode_rejects("allow-trust-alphanum4", replace(op, asset_code=b"USD"), "must be 4 bytes")
+        self._encode_rejects(
+            "allow-trust-alphanum4", replace(op, asset_code=b"USD"), "must be 4 bytes"
+        )
         self._encode_rejects("allow-trust-alphanum4", replace(op, asset_type=0), "AssetCode type")
 
     def test_create_claimable_balance_rejects_eleven_claimants(self) -> None:
@@ -496,7 +532,9 @@ class OperationArmEncodeValidationTests(unittest.TestCase):
         self._encode_rejects("revoke-account", replace(op, ledger_key=None), "ledger_key required")
         self._encode_rejects("revoke-account", replace(op, revoke_type=2), "RevokeSponsorshipType")
         signer = _op(_decode(_raw("revoke-signer")))
-        self._encode_rejects("revoke-signer", replace(signer, signer_key=None), "signer_key required")
+        self._encode_rejects(
+            "revoke-signer", replace(signer, signer_key=None), "signer_key required"
+        )
 
     def test_revoke_sponsorship_ledger_key_validation(self) -> None:
         op = _op(_decode(_raw("revoke-offer")))
@@ -511,9 +549,13 @@ class OperationArmEncodeValidationTests(unittest.TestCase):
 
     def test_liquidity_pool_id_must_be_32_bytes(self) -> None:
         dep = _op(_decode(_raw("lp-deposit")))
-        self._encode_rejects("lp-deposit", replace(dep, pool_id=b"\x66" * 31), "PoolID must be 32 bytes")
+        self._encode_rejects(
+            "lp-deposit", replace(dep, pool_id=b"\x66" * 31), "PoolID must be 32 bytes"
+        )
         wd = _op(_decode(_raw("lp-withdraw")))
-        self._encode_rejects("lp-withdraw", replace(wd, pool_id=b"\x66" * 33), "PoolID must be 32 bytes")
+        self._encode_rejects(
+            "lp-withdraw", replace(wd, pool_id=b"\x66" * 33), "PoolID must be 32 bytes"
+        )
 
     def test_liquidity_pool_amounts_and_prices_are_validated(self) -> None:
         dep = _op(_decode(_raw("lp-deposit")))

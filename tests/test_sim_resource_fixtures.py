@@ -40,6 +40,7 @@ Four jobs:
 
 Run with: python3 -m unittest tests/test_sim_resource_fixtures.py
 """
+
 from __future__ import annotations
 
 import base64
@@ -362,9 +363,7 @@ class StagedCorpusStructureTests(unittest.TestCase):
     def test_each_file_starts_with_a_header_comment(self) -> None:
         for fixture_id, fx in self.fixtures.items():
             with self.subTest(fixture=fixture_id):
-                first = next(
-                    line for line in fx["_text"].splitlines() if line.strip()
-                )
+                first = next(line for line in fx["_text"].splitlines() if line.strip())
                 self.assertTrue(first.lstrip().startswith("#"))
 
     def test_each_header_says_the_fixture_is_staged_and_why(self) -> None:
@@ -422,9 +421,7 @@ class StagedRestorePreambleVectorTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.vector = json.loads(
-            RESTORE_PREAMBLE_VECTOR_PATH.read_text(encoding="utf-8")
-        )
+        cls.vector = json.loads(RESTORE_PREAMBLE_VECTOR_PATH.read_text(encoding="utf-8"))
         cls.preamble = cls.vector["response"]["restorePreamble"]
 
     def test_vector_is_staged_and_outside_the_shipped_pack(self) -> None:
@@ -435,9 +432,7 @@ class StagedRestorePreambleVectorTests(unittest.TestCase):
         self.assertFalse(RESTORE_PREAMBLE_VECTOR_PATH.is_relative_to(REPO_ROOT / "protocol-28"))
 
     def test_restore_preamble_has_documented_shape(self) -> None:
-        self.assertEqual(
-            sorted(self.preamble), ["minResourceFee", "transactionData"]
-        )
+        self.assertEqual(sorted(self.preamble), ["minResourceFee", "transactionData"])
         self.assertRegex(self.preamble["minResourceFee"], r"^[1-9][0-9]*$")
         self.assertLessEqual(int(self.preamble["minResourceFee"]), INT64_MAX)
         self.assertIsInstance(self.preamble["transactionData"], str)
@@ -487,10 +482,7 @@ class ProposedVocabularyTests(unittest.TestCase):
     def test_no_two_fixtures_assert_the_same_thing(self) -> None:
         # Three files asserting one property would be one fixture with extra
         # steps. Distinct field sets mean distinct estimates are exercised.
-        signatures = {
-            tuple(sorted(set(fx["expect"]) - {"kind"}))
-            for fx in self.fixtures.values()
-        }
+        signatures = {tuple(sorted(set(fx["expect"]) - {"kind"})) for fx in self.fixtures.values()}
         self.assertEqual(len(signatures), len(self.fixtures))
 
     def test_proposed_fragment_is_not_wired_into_the_shipped_schema(self) -> None:
@@ -505,9 +497,7 @@ class ProposedVocabularyTests(unittest.TestCase):
     def test_shipped_schema_still_matches_the_validator(self) -> None:
         # Guard against this change having touched the authoritative schema.
         schema_sync = _load("schema_sync", REPO_ROOT / "tools" / "validate" / "schema_sync.py")
-        self.assertEqual(
-            schema_sync.check_sync(schema_sync.load_schema(), validate), []
-        )
+        self.assertEqual(schema_sync.check_sync(schema_sync.load_schema(), validate), [])
 
     def test_fragment_bounds_are_the_xdr_field_widths(self) -> None:
         # A bound that is not an XDR width would be a guessed "reasonable"
@@ -524,9 +514,7 @@ class ProposedVocabularyTests(unittest.TestCase):
             "write_bytes_at_most",
         ):
             self.assertEqual(properties[field]["maximum"], UINT32_MAX, field)
-        self.assertEqual(
-            properties["resource_fee_matches_min_resource_fee"]["const"], True
-        )
+        self.assertEqual(properties["resource_fee_matches_min_resource_fee"]["const"], True)
 
     def test_fragment_closes_the_expect_table(self) -> None:
         # Mirrors the shipped soroban [expect], which canary-soroban also closes
@@ -570,9 +558,7 @@ class NegativeValidationTests(unittest.TestCase):
                 )
 
     def test_a_fee_wider_than_int64_fails(self) -> None:
-        errors = self.check(
-            {"kind": PROPOSED_KIND, "min_resource_fee_at_most": INT64_MAX + 1}
-        )
+        errors = self.check({"kind": PROPOSED_KIND, "min_resource_fee_at_most": INT64_MAX + 1})
         self.assertTrue(errors)
         self.assertIn("greater than", errors[0])
 
@@ -582,14 +568,15 @@ class NegativeValidationTests(unittest.TestCase):
         )
 
     def test_a_negative_footprint_count_fails(self) -> None:
-        self.assertTrue(
-            self.check({"kind": PROPOSED_KIND, "footprint_read_only_count": -1})
-        )
+        self.assertTrue(self.check({"kind": PROPOSED_KIND, "footprint_read_only_count": -1}))
 
     def test_an_inverted_bound_pair_fails(self) -> None:
         errors = self.check(
-            {"kind": PROPOSED_KIND, "min_resource_fee_at_least": 9000,
-             "min_resource_fee_at_most": 100}
+            {
+                "kind": PROPOSED_KIND,
+                "min_resource_fee_at_least": 9000,
+                "min_resource_fee_at_most": 100,
+            }
         )
         self.assertTrue(errors)
         self.assertIn("inverted range", errors[0])
@@ -599,8 +586,11 @@ class NegativeValidationTests(unittest.TestCase):
         # the check must be `>` and not `>=`.
         self.assertEqual(
             self.check(
-                {"kind": PROPOSED_KIND, "min_resource_fee_at_least": 100,
-                 "min_resource_fee_at_most": 100}
+                {
+                    "kind": PROPOSED_KIND,
+                    "min_resource_fee_at_least": 100,
+                    "min_resource_fee_at_most": 100,
+                }
             ),
             [],
         )
@@ -702,12 +692,8 @@ class ObservationParityTests(unittest.TestCase):
                 self.assertEqual(len(keys), 1)
                 self.assertEqual(keys[0]["address"]["name"], "Contract")
                 self.assertEqual(keys[0]["address"]["hash"], expected_hash)
-                self.assertEqual(
-                    keys[0]["key"]["name"], "LedgerKeyContractInstance"
-                )
-                self.assertEqual(
-                    keys[0]["durability"], CONTRACT_DATA_DURABILITY_PERSISTENT
-                )
+                self.assertEqual(keys[0]["key"]["name"], "LedgerKeyContractInstance")
+                self.assertEqual(keys[0]["durability"], CONTRACT_DATA_DURABILITY_PERSISTENT)
 
     def test_observations_are_pure_reads(self) -> None:
         for fixture_id, decoded in self.decoded.items():
@@ -723,8 +709,7 @@ class ObservationParityTests(unittest.TestCase):
         # Three identical estimates would mean the observation was copied rather
         # than made. They differ, and each is a plausible few-hundred-thousand.
         counts = {
-            fixture_id: decoded["instructions"]
-            for fixture_id, decoded in self.decoded.items()
+            fixture_id: decoded["instructions"] for fixture_id, decoded in self.decoded.items()
         }
         self.assertEqual(len(set(counts.values())), 3, counts)
         for fixture_id, count in counts.items():
@@ -812,11 +797,13 @@ class FootprintPartitionTests(unittest.TestCase):
                 read_write = {self.key_identity(k) for k in decoded["footprint_read_write"]}
                 self.assertEqual(read_only & read_write, set())
                 self.assertEqual(
-                    len(read_only), len(decoded["footprint_read_only"]),
+                    len(read_only),
+                    len(decoded["footprint_read_only"]),
                     "duplicate key inside the read-only footprint",
                 )
                 self.assertEqual(
-                    len(read_write), len(decoded["footprint_read_write"]),
+                    len(read_write),
+                    len(decoded["footprint_read_write"]),
                     "duplicate key inside the read-write footprint",
                 )
 
@@ -845,6 +832,7 @@ class FootprintPartitionTests(unittest.TestCase):
                     with self.subTest(fixture=fixture_id, field=field):
                         self.assertEqual(fx["expect"][field], count)
                         self.assertGreaterEqual(count, 0)
+
     def test_every_fixture_conforms_to_the_resource_schema(self) -> None:
         for fixture_id, fx in self.fixtures.items():
             with self.subTest(fixture=fixture_id):
@@ -895,9 +883,7 @@ class StagingGuardTests(unittest.TestCase):
             with self.subTest(fixture=fx.data.get("id")):
                 expect = fx.data.get("expect", {})
                 self.assertNotEqual(expect.get("kind"), PROPOSED_KIND)
-                self.assertEqual(
-                    sorted(set(expect) - set(validate.SOROBAN_EXPECT_FIELDS)), []
-                )
+                self.assertEqual(sorted(set(expect) - set(validate.SOROBAN_EXPECT_FIELDS)), [])
 
     def test_no_shipped_fixture_is_a_resource_estimation_fixture(self) -> None:
         # Belt and braces: a fixture could name the concept without using the
@@ -956,9 +942,7 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn("tests/vectors/resource_estimation", self.docs)
 
     def test_docs_name_the_proposed_schema_fragment(self) -> None:
-        self.assertIn(
-            "schemas/proposed/simulation-resource-estimate.expect.json", self.docs
-        )
+        self.assertIn("schemas/proposed/simulation-resource-estimate.expect.json", self.docs)
 
     def test_docs_record_the_engine_prerequisite(self) -> None:
         # Issue #301's acceptance criterion: "accurately documents that resource
@@ -978,9 +962,9 @@ class DocumentationTests(unittest.TestCase):
         # The pre-existing gap record said "Nothing, yet" for both auth and
         # resource estimation. Auth is still nothing; resource estimation now
         # has a staged corpus, and the doc must not understate what shipped.
-        section = self.docs.split(
-            "## Soroban simulation auth and resource estimation", 1
-        )[1].split("\n## ", 1)[0]
+        section = self.docs.split("## Soroban simulation auth and resource estimation", 1)[
+            1
+        ].split("\n## ", 1)[0]
         self.assertIn("staged", section.lower())
         self.assertNotIn("Nothing, yet", section)
 

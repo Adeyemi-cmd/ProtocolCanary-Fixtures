@@ -1,4 +1,5 @@
 """Focused offline checks for the pool-share TrustLineAsset fixture (issue #527)."""
+
 from __future__ import annotations
 
 import base64

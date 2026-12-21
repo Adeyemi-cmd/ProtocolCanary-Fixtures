@@ -25,6 +25,7 @@ the write mode silently nor mask a stale badge.
 
 Requires Python 3.11+ (the validator it reuses uses the stdlib ``tomllib``).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -86,7 +87,7 @@ def render(readme: str, count: int) -> str:
         )
     return (
         f"{readme[:start]}{BADGE_START}{badge_markdown(count)}{BADGE_END}"
-        f"{readme[end + len(BADGE_END):]}"
+        f"{readme[end + len(BADGE_END) :]}"
     )
 
 

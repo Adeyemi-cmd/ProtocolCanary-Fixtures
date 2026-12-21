@@ -7,6 +7,7 @@ leave a stale name behind.
 
 Run with: python3 -m unittest tests.test_tools_doc_paths
 """
+
 from __future__ import annotations
 
 import os
@@ -47,9 +48,7 @@ def documented_paths(text: str) -> list[tuple[int, str]]:
 
 def documented_python_scripts(text: str) -> list[str]:
     """The distinct ``.py`` paths docs/tools.md references."""
-    return sorted(
-        {path for _, path in documented_paths(text) if path.endswith(".py")}
-    )
+    return sorted({path for _, path in documented_paths(text) if path.endswith(".py")})
 
 
 class ToolsDocPathTests(unittest.TestCase):

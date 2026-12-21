@@ -1,4 +1,5 @@
 """Focused test for DecoratedSignature opaque byte length limits (issue #534)."""
+
 from __future__ import annotations
 
 import base64
@@ -13,16 +14,56 @@ if str(REPO_ROOT) not in sys.path:
 
 from tests import xdr_codec
 
-EMPTY_FIXTURE = REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-decorated-signature-length-empty.toml"
-ONE_BYTE_FIXTURE = REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-decorated-signature-length-one-byte.toml"
-OVER_LIMIT_FIXTURE = REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-decorated-signature-length-over-limit.toml"
+EMPTY_FIXTURE = (
+    REPO_ROOT
+    / "protocol-28"
+    / "xdr"
+    / "campaign"
+    / "p28-xdr-decorated-signature-length-empty.toml"
+)
+ONE_BYTE_FIXTURE = (
+    REPO_ROOT
+    / "protocol-28"
+    / "xdr"
+    / "campaign"
+    / "p28-xdr-decorated-signature-length-one-byte.toml"
+)
+OVER_LIMIT_FIXTURE = (
+    REPO_ROOT
+    / "protocol-28"
+    / "xdr"
+    / "campaign"
+    / "p28-xdr-decorated-signature-length-over-limit.toml"
+)
 BASELINE_MAXIMUM = (
-    REPO_ROOT / "protocol-28" / "xdr" / "transaction-envelope" / "p28-xdr-transaction-envelope-v1-roundtrip.toml"
+    REPO_ROOT
+    / "protocol-28"
+    / "xdr"
+    / "transaction-envelope"
+    / "p28-xdr-transaction-envelope-v1-roundtrip.toml"
 )
 
-EMPTY_RECORD = REPO_ROOT / "protocol-28" / "evidence" / "records" / "p28-xdr-decorated-signature-length-empty.json"
-ONE_BYTE_RECORD = REPO_ROOT / "protocol-28" / "evidence" / "records" / "p28-xdr-decorated-signature-length-one-byte.json"
-OVER_LIMIT_RECORD = REPO_ROOT / "protocol-28" / "evidence" / "records" / "p28-xdr-decorated-signature-length-over-limit.json"
+EMPTY_RECORD = (
+    REPO_ROOT
+    / "protocol-28"
+    / "evidence"
+    / "records"
+    / "p28-xdr-decorated-signature-length-empty.json"
+)
+ONE_BYTE_RECORD = (
+    REPO_ROOT
+    / "protocol-28"
+    / "evidence"
+    / "records"
+    / "p28-xdr-decorated-signature-length-one-byte.json"
+)
+OVER_LIMIT_RECORD = (
+    REPO_ROOT
+    / "protocol-28"
+    / "evidence"
+    / "records"
+    / "p28-xdr-decorated-signature-length-over-limit.json"
+)
 
 
 def load_fixture(path: Path) -> tuple[dict, bytes]:

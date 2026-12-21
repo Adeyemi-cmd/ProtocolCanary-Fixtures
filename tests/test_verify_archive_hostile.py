@@ -363,7 +363,7 @@ class CorpusDocumentationTests(unittest.TestCase):
                 info = tarfile.TarInfo("a.toml")
                 info.size = 100
                 tf.addfile(info, io.BytesIO(b"x" * 100))
-            truncated_tar = raw_buf.getvalue()[:512 + 20]
+            truncated_tar = raw_buf.getvalue()[: 512 + 20]
             trunc_archive = Path(directory) / "trunc.tar.gz"
             trunc_archive.write_bytes(gzip.compress(truncated_tar))
             trunc_dest = dest / "trunc"

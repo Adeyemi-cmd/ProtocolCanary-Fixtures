@@ -8,6 +8,7 @@ targets.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -81,9 +82,7 @@ class CaptureLiveTests(unittest.TestCase):
             capture_live.run(PACK, output_dir=self.output, local_endpoint=server.url)
         capture = self.read_json(self.output / "captures" / "get-network.json")
         # The same closed envelope the hand-taken corpus uses.
-        self.assertEqual(
-            sorted(capture), ["capturedAt", "endpointHost", "request", "response"]
-        )
+        self.assertEqual(sorted(capture), ["capturedAt", "endpointHost", "request", "response"])
         self.assertEqual(capture["endpointHost"], "127.0.0.1")
         self.assertEqual(capture["request"]["jsonrpc"], "2.0")
         self.assertEqual(capture["request"]["method"], "getNetwork")
@@ -104,7 +103,10 @@ class CaptureLiveTests(unittest.TestCase):
         self.assertEqual(record["outcome"], "matched")
         self.assertEqual(
             record["verifier"],
-            {"name": "protocolcanary-fixtures-capture-live", "version": record["verifier"]["version"]},
+            {
+                "name": "protocolcanary-fixtures-capture-live",
+                "version": record["verifier"]["version"],
+            },
         )
         self.assertTrue(record["verifier"]["version"])
 
@@ -226,9 +228,7 @@ class CaptureLiveTests(unittest.TestCase):
 
     def test_a_timeout_produces_no_record(self) -> None:
         behaviors = {"getLatestLedger": mock_rpc.BEHAVIOR_HANG}
-        with mock_rpc.MockRpcServer(
-            protocol=28, behaviors=behaviors, hang_seconds=2.0
-        ) as server:
+        with mock_rpc.MockRpcServer(protocol=28, behaviors=behaviors, hang_seconds=2.0) as server:
             summary = capture_live.run(
                 PACK, output_dir=self.output, local_endpoint=server.url, timeout=0.5
             )
@@ -417,29 +417,23 @@ class CaptureLiveUnitTests(unittest.TestCase):
         }
         # field-exists
         self.assertEqual(
-            capture_live.evaluate_asserts(
-                [{"kind": "field-exists", "field": "name"}], result
-            ),
+            capture_live.evaluate_asserts([{"kind": "field-exists", "field": "name"}], result),
             [],
         )
         self.assertIn(
             "no 'missing' field",
-            capture_live.evaluate_asserts(
-                [{"kind": "field-exists", "field": "missing"}], result
-            )[0],
+            capture_live.evaluate_asserts([{"kind": "field-exists", "field": "missing"}], result)[
+                0
+            ],
         )
         # field-absent
         self.assertEqual(
-            capture_live.evaluate_asserts(
-                [{"kind": "field-absent", "field": "missing"}], result
-            ),
+            capture_live.evaluate_asserts([{"kind": "field-absent", "field": "missing"}], result),
             [],
         )
         self.assertIn(
             "has a 'name' field",
-            capture_live.evaluate_asserts(
-                [{"kind": "field-absent", "field": "name"}], result
-            )[0],
+            capture_live.evaluate_asserts([{"kind": "field-absent", "field": "name"}], result)[0],
         )
         # field-type
         self.assertEqual(
@@ -553,9 +547,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
         # An unknown kind is reported, never ignored.
         self.assertIn(
             "unknown kind",
-            capture_live.evaluate_asserts(
-                [{"kind": "field-magic", "field": "name"}], result
-            )[0],
+            capture_live.evaluate_asserts([{"kind": "field-magic", "field": "name"}], result)[0],
         )
 
     def test_an_assertion_that_is_not_a_table_is_reported(self) -> None:
@@ -595,9 +587,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
             ["get-latest-ledger.json", "get-network.json", "get-version-info.json"],
         )
         record_path = (
-            self.output
-            / "records"
-            / "p29-rpc-version-info-protocol-29.live-read-only.json"
+            self.output / "records" / "p29-rpc-version-info-protocol-29.live-read-only.json"
         )
         record = self.read_json(record_path)
         version_capture = self.read_json(self.output / "captures" / "get-version-info.json")
@@ -623,7 +613,9 @@ class CaptureLiveUnitTests(unittest.TestCase):
         self.assertEqual(version_capture["request"]["method"], "getVersionInfo")
         self.assertEqual(version_capture["response"]["result"]["protocolVersion"], 29)
 
-    def test_an_approved_endpoint_with_another_passphrase_keeps_captures_without_a_record(self) -> None:
+    def test_an_approved_endpoint_with_another_passphrase_keeps_captures_without_a_record(
+        self,
+    ) -> None:
         answers = {
             "getNetwork": {
                 "passphrase": capture_live.FUTURENET_PASSPHRASE,
@@ -632,7 +624,9 @@ class CaptureLiveUnitTests(unittest.TestCase):
             "getVersionInfo": {"protocolVersion": 29},
         }
         with mock.patch.object(
-            capture_live, "capture_method", side_effect=lambda _url, method, *_args: answers[method]
+            capture_live,
+            "capture_method",
+            side_effect=lambda _url, method, *_args: answers[method],
         ):
             summary = capture_live.run(
                 PACK29,
@@ -654,7 +648,9 @@ class CaptureLiveUnitTests(unittest.TestCase):
     def test_the_default_endpoint_remains_testnet(self) -> None:
         endpoint = capture_live.resolve_endpoint(None, None)
         parser = capture_live.build_parser()
-        endpoint_help = next(action.help for action in parser._actions if action.dest == "endpoint")
+        endpoint_help = next(
+            action.help for action in parser._actions if action.dest == "endpoint"
+        )
         self.assertIn("soroban-testnet.stellar.org", endpoint_help)
         self.assertEqual(endpoint.host, "soroban-testnet.stellar.org")
         self.assertEqual(endpoint.network, "testnet")
@@ -684,9 +680,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
         self.assertEqual(endpoint.network, "local-mock")
         self.assertIsNone(endpoint.expected_passphrase)
         # The IPv6 loopback is a loopback address too.
-        self.assertEqual(
-            capture_live.resolve_endpoint(None, "http://[::1]:8099").host, "::1"
-        )
+        self.assertEqual(capture_live.resolve_endpoint(None, "http://[::1]:8099").host, "::1")
         # A routable address is not.
         with self.assertRaises(capture_live.CaptureError):
             capture_live.resolve_endpoint(None, "http://[2001:db8::1]:8099")
@@ -702,12 +696,12 @@ class CaptureLiveUnitTests(unittest.TestCase):
             self.assertEqual(capture_live.git_revision(Path(scratch)), "unknown")
 
     def test_a_checkout_without_git_says_the_version_is_unknown(self) -> None:
-        with mock.patch.object(
-            capture_live.subprocess, "run", side_effect=OSError("no git here")
-        ):
+        with mock.patch.object(capture_live.subprocess, "run", side_effect=OSError("no git here")):
             self.assertEqual(capture_live.git_revision(REPO_ROOT), "unknown")
         with mock.patch.object(
-            capture_live.subprocess, "run", side_effect=capture_live.subprocess.TimeoutExpired("git", 1)
+            capture_live.subprocess,
+            "run",
+            side_effect=capture_live.subprocess.TimeoutExpired("git", 1),
         ):
             self.assertEqual(capture_live.git_revision(REPO_ROOT), "unknown")
         with mock.patch.object(
@@ -737,9 +731,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
                     stdout = _status if "status" in args else revision + "\n"
                     return subprocess.CompletedProcess(args, 0, stdout=stdout, stderr="")
 
-                with mock.patch.object(
-                    capture_live.subprocess, "run", side_effect=fake_run
-                ):
+                with mock.patch.object(capture_live.subprocess, "run", side_effect=fake_run):
                     self.assertEqual(capture_live.git_revision(REPO_ROOT), "unknown")
 
     def test_a_failing_status_check_records_an_unknown_revision(self) -> None:
@@ -772,9 +764,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
 
     def test_an_unreachable_endpoint_is_reported(self) -> None:
         with self.assertRaises(capture_live.CaptureError) as raised:
-            capture_live.capture_method(
-                "http://127.0.0.1:1", "getNetwork", 1, 2.0
-            )
+            capture_live.capture_method("http://127.0.0.1:1", "getNetwork", 1, 2.0)
         # An unused loopback port may refuse immediately or time out,
         # depending on the host networking stack (notably Windows CI).
         self.assertTrue(
@@ -794,9 +784,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
 
     def test_a_url_error_with_a_timeout_is_reported_as_a_timeout(self) -> None:
         error = urllib.error.URLError(TimeoutError("timed out"))
-        with mock.patch.object(
-            capture_live.urllib.request, "urlopen", side_effect=error
-        ):
+        with mock.patch.object(capture_live.urllib.request, "urlopen", side_effect=error):
             with self.assertRaises(capture_live.CaptureError) as raised:
                 capture_live.capture_method("http://127.0.0.1:8099", "getNetwork", 1, 2.0)
         self.assertIn("did not answer", str(raised.exception))
@@ -948,9 +936,7 @@ class CaptureLiveUnitTests(unittest.TestCase):
                 capture_live.validate, "validate_evidence", return_value=["not a real record"]
             ):
                 with self.assertRaises(capture_live.CaptureError) as raised:
-                    capture_live.run(
-                        PACK, output_dir=self.output, local_endpoint=server.url
-                    )
+                    capture_live.run(PACK, output_dir=self.output, local_endpoint=server.url)
         self.assertIn("does not satisfy the CF-04 rules", str(raised.exception))
         self.assertFalse(self.output.exists())
 
@@ -1288,7 +1274,10 @@ class RenderJsonFormatTests(unittest.TestCase):
 class PagedCaptureTests(unittest.TestCase):
     """Bounded getLedgers and getTransactions captures (issue #699)."""
 
-    METHODS = (("get-ledgers", "getLedgers", "ledgers"), ("get-transactions", "getTransactions", "transactions"))
+    METHODS = (
+        ("get-ledgers", "getLedgers", "ledgers"),
+        ("get-transactions", "getTransactions", "transactions"),
+    )
     START = mock_rpc.LATEST_LEDGER - 10
 
     def setUp(self) -> None:
@@ -1341,11 +1330,18 @@ class PagedCaptureTests(unittest.TestCase):
                     [path.name for path in summary.captures],
                     ["get-network.json", f"{method}.first.json", f"{method}.next.json"],
                 )
-                captures = {path.name: json.loads(path.read_text(encoding="utf-8")) for path in summary.captures}
+                captures = {
+                    path.name: json.loads(path.read_text(encoding="utf-8"))
+                    for path in summary.captures
+                }
                 pages = [captures[f"{method}.{name}.json"] for name in ("first", "next")]
                 key = "sequence" if listing == "ledgers" else "ledger"
                 self.assertEqual(
-                    [record[key] for page in pages for record in page["response"]["result"][listing]],
+                    [
+                        record[key]
+                        for page in pages
+                        for record in page["response"]["result"][listing]
+                    ],
                     [self.START + offset for offset in range(4)],
                 )
 
@@ -1380,10 +1376,15 @@ class PagedCaptureTests(unittest.TestCase):
     def test_the_limit_bounds_are_inclusive(self) -> None:
         for method, _rpc, listing in self.METHODS:
             for limit in (1, capture_live.MAX_PAGE_LIMIT):
-                with self.subTest(method=method, limit=limit), mock_rpc.MockRpcServer(protocol=30) as server:
+                with (
+                    self.subTest(method=method, limit=limit),
+                    mock_rpc.MockRpcServer(protocol=30) as server,
+                ):
                     pack = self.pack(("edge", method, self.request(limit, start=self.START)))
                     summary = self.capture(pack, server)
-                    self.assertEqual(len(summary.documents[1][1]["response"]["result"][listing]), limit)
+                    self.assertEqual(
+                        len(summary.documents[1][1]["response"]["result"][listing]), limit
+                    )
 
     def test_a_request_out_of_bounds_is_refused_before_any_call(self) -> None:
         self.assertEqual(capture_live.MAX_PAGE_LIMIT, 10)
@@ -1397,12 +1398,21 @@ class PagedCaptureTests(unittest.TestCase):
             "limit 0": (self.request(0, start=self.START), "pagination.limit"),
             "limit 11": (self.request(11, start=self.START), "1..=10"),
             "limit 50": (self.request(50, start=self.START), "1..=10"),
-            "boolean limit": (f"[request]\n{ok}[request.pagination]\nlimit = true\n", "pagination.limit"),
+            "boolean limit": (
+                f"[request]\n{ok}[request.pagination]\nlimit = true\n",
+                "pagination.limit",
+            ),
             "ledger 0": (self.request(start=0), "startLedger"),
             "negative ledger": (self.request(start=-1), "startLedger"),
             "ledger past uint32": (self.request(start=2**32), "startLedger"),
-            "range past the last ledger": (self.request(2, start=2**32 - 1), "startLedger|ends past"),
-            "end ledger": (f"[request]\n{ok}endLedger = 1\n[request.pagination]\nlimit = 1\n", "endLedger"),
+            "range past the last ledger": (
+                self.request(2, start=2**32 - 1),
+                "startLedger|ends past",
+            ),
+            "end ledger": (
+                f"[request]\n{ok}endLedger = 1\n[request.pagination]\nlimit = 1\n",
+                "endLedger",
+            ),
             "unknown pagination key": (self.request(start=self.START) + "page = 1\n", "page"),
             "empty cursor": (self.request(cursor=""), "cursor"),
             "text cursor": (self.request(cursor="abc"), "cursor"),
@@ -1453,14 +1463,19 @@ class PagedCaptureTests(unittest.TestCase):
                     with mock_rpc.MockRpcServer(protocol=30, behaviors={rpc: behavior}) as server:
                         summary = self.capture(pack, server)
                     self.assertEqual([name for name, _ in summary.failures], [rpc])
-                    self.assertEqual([path.name for path in summary.captures], ["get-network.json"])
+                    self.assertEqual(
+                        [path.name for path in summary.captures], ["get-network.json"]
+                    )
                     self.assertEqual(summary.records, [])
 
     def test_a_timeout_leaves_no_capture_and_no_record(self) -> None:
         for method, rpc, _listing in self.METHODS:
-            with self.subTest(method=method), mock_rpc.MockRpcServer(
-                protocol=30, behaviors={rpc: mock_rpc.BEHAVIOR_HANG}, hang_seconds=2.0
-            ) as server:
+            with (
+                self.subTest(method=method),
+                mock_rpc.MockRpcServer(
+                    protocol=30, behaviors={rpc: mock_rpc.BEHAVIOR_HANG}, hang_seconds=2.0
+                ) as server,
+            ):
                 pack = self.pack(("page", method, self.request(start=self.START)))
                 summary = self.capture(pack, server, timeout=1.0)
                 self.assertIn("did not answer within", summary.failures[0][1])

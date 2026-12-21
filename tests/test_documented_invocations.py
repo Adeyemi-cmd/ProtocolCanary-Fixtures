@@ -8,6 +8,7 @@ repository root which contains test vectors).
 When STELLAR_CANARY_BIN is set, also executes each documented command
 against the engine to confirm it does not exit with code 4 (invalid fixture).
 """
+
 from __future__ import annotations
 
 import os
@@ -85,12 +86,14 @@ def extract_commands() -> list[dict]:
             dir_value = match.group("dir_space") or match.group("dir_eq")
             rest = match.group("rest") or ""
             full_cmd = f"stellar-canary check --fixtures-dir {dir_value} {rest}".strip()
-            commands.append({
-                "doc": doc_path.relative_to(REPO_ROOT).as_posix(),
-                "dir": dir_value,
-                "rest": rest.strip(),
-                "full_cmd": full_cmd,
-            })
+            commands.append(
+                {
+                    "doc": doc_path.relative_to(REPO_ROOT).as_posix(),
+                    "dir": dir_value,
+                    "rest": rest.strip(),
+                    "full_cmd": full_cmd,
+                }
+            )
     return commands
 
 
@@ -101,7 +104,7 @@ def resolve_dir(dir_value: str) -> Path | None:
         if dir_value == placeholder or dir_value.startswith(placeholder + "/"):
             # If it has a suffix after the placeholder, resolve that
             if dir_value.startswith(placeholder + "/"):
-                suffix = dir_value[len(placeholder) + 1:]
+                suffix = dir_value[len(placeholder) + 1 :]
                 return REPO_ROOT / suffix
             return REPO_ROOT
     # Check if it's a protocol-NN directory under the repo
@@ -178,7 +181,7 @@ class DocumentedInvocationsTests(unittest.TestCase):
                         self.assertTrue(
                             rel.parts[0].startswith("protocol-"),
                             f"Command in {cmd['doc']} targets {resolved} which contains "
-                            f"{rel} outside protocol-* subdirectories"
+                            f"{rel} outside protocol-* subdirectories",
                         )
                     except ValueError:
                         self.fail(f"File {toml} not under {resolved}")
@@ -225,11 +228,15 @@ class EngineInvocationTests(unittest.TestCase):
             ).stdout.strip()
             print(f"Engine version: {version_out}")
             if self.expected_version and self.expected_version not in version_out:
-                self.fail(f"Engine version mismatch: expected {self.expected_version}, got {version_out}")
+                self.fail(
+                    f"Engine version mismatch: expected {self.expected_version}, got {version_out}"
+                )
         except subprocess.TimeoutExpired:
             self.skipTest("Engine --version timed out")
 
-    def _run_engine(self, fixtures_dir: Path, extra_args: list[str]) -> subprocess.CompletedProcess:
+    def _run_engine(
+        self, fixtures_dir: Path, extra_args: list[str]
+    ) -> subprocess.CompletedProcess:
         """Run stellar-canary check with the given fixtures dir and extra args."""
         # Create a temporary project directory with .stellar-canary.toml
         with tempfile.TemporaryDirectory() as tmp:
@@ -290,7 +297,7 @@ class EngineInvocationTests(unittest.TestCase):
             fixture = p29 / "p29-xdr-test.toml"
             fixture.write_text(
                 'id = "p29-xdr-test"\n'
-                'protocol = 29\n'
+                "protocol = 29\n"
                 'surface = "xdr"\n'
                 'category = "test"\n'
                 'description = "test"\n'
@@ -305,6 +312,7 @@ class EngineInvocationTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, f"Mixed-protocol run failed: {result.stderr}")
             # Should have skipped at least the protocol-29 fixture
             import json
+
             report = json.loads(result.stdout)
             self.assertGreaterEqual(
                 report["counts"]["skipped"],
@@ -332,6 +340,7 @@ class EngineInvocationTests(unittest.TestCase):
         result = self._run_engine(self.repo_root / "protocol-28", ["--protocol", "28"])
         self.assertEqual(result.returncode, 0, f"protocol-28 run failed: {result.stderr}")
         import json
+
         report = json.loads(result.stdout)
         self.assertGreaterEqual(report["counts"]["total"], 1)
 

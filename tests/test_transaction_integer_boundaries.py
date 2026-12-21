@@ -9,6 +9,7 @@ Asserts:
 - Exact decoded field values for each integer endpoint.
 - Byte-identical re-encoding for all three fixtures.
 """
+
 from __future__ import annotations
 
 import base64
@@ -115,30 +116,33 @@ class TransactionV1IntegerBoundaryTests(unittest.TestCase):
 
     def test_v1_minimum_evidence_record(self) -> None:
         _, raw = load(V1_MIN_ID)
-        record = json.loads(
-            (RECORD_DIR / f"{V1_MIN_ID}.json").read_text(encoding="utf-8")
-        )
+        record = json.loads((RECORD_DIR / f"{V1_MIN_ID}.json").read_text(encoding="utf-8"))
         self.assertEqual(record["fixtureId"], V1_MIN_ID)
         self.assertEqual(record["outcome"], "matched")
-        self.assertEqual(record["fixtureSha256"], hashlib.sha256((TX_ENV_DIR / f"{V1_MIN_ID}.toml").read_bytes()).hexdigest())
+        self.assertEqual(
+            record["fixtureSha256"],
+            hashlib.sha256((TX_ENV_DIR / f"{V1_MIN_ID}.toml").read_bytes()).hexdigest(),
+        )
 
     def test_v1_maximum_evidence_record(self) -> None:
         _, raw = load(V1_MAX_ID)
-        record = json.loads(
-            (RECORD_DIR / f"{V1_MAX_ID}.json").read_text(encoding="utf-8")
-        )
+        record = json.loads((RECORD_DIR / f"{V1_MAX_ID}.json").read_text(encoding="utf-8"))
         self.assertEqual(record["fixtureId"], V1_MAX_ID)
         self.assertEqual(record["outcome"], "matched")
-        self.assertEqual(record["fixtureSha256"], hashlib.sha256((TX_ENV_DIR / f"{V1_MAX_ID}.toml").read_bytes()).hexdigest())
+        self.assertEqual(
+            record["fixtureSha256"],
+            hashlib.sha256((TX_ENV_DIR / f"{V1_MAX_ID}.toml").read_bytes()).hexdigest(),
+        )
 
     def test_fee_bump_evidence_record(self) -> None:
         _, raw = load(FEE_BUMP_ID)
-        record = json.loads(
-            (RECORD_DIR / f"{FEE_BUMP_ID}.json").read_text(encoding="utf-8")
-        )
+        record = json.loads((RECORD_DIR / f"{FEE_BUMP_ID}.json").read_text(encoding="utf-8"))
         self.assertEqual(record["fixtureId"], FEE_BUMP_ID)
         self.assertEqual(record["outcome"], "matched")
-        self.assertEqual(record["fixtureSha256"], hashlib.sha256((TX_ENV_DIR / f"{FEE_BUMP_ID}.toml").read_bytes()).hexdigest())
+        self.assertEqual(
+            record["fixtureSha256"],
+            hashlib.sha256((TX_ENV_DIR / f"{FEE_BUMP_ID}.toml").read_bytes()).hexdigest(),
+        )
 
 
 if __name__ == "__main__":

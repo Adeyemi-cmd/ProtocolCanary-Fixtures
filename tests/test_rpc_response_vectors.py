@@ -23,6 +23,7 @@ repository's jsonschema_lite engine; the repository does not ship
 
 Run with: ``python3 -m unittest tests/test_rpc_response_vectors.py``
 """
+
 from __future__ import annotations
 
 import base64
@@ -210,12 +211,18 @@ def _check_result(method: str, result: object, problems: list[str]) -> None:
             problems,
         )
         for fee_name in ("sorobanInclusionFee", "inclusionFee"):
-            fee = _require_keys(data.get(fee_name), FEE_FIELDS, f"getFeeStats.result.{fee_name}", problems)
+            fee = _require_keys(
+                data.get(fee_name), FEE_FIELDS, f"getFeeStats.result.{fee_name}", problems
+            )
             for key in FEE_STRING_FIELDS:
                 if not _is_nonempty_string(fee.get(key)):
-                    problems.append(f"getFeeStats.result.{fee_name}.{key} must be a non-empty string")
+                    problems.append(
+                        f"getFeeStats.result.{fee_name}.{key} must be a non-empty string"
+                    )
             if not _is_int(fee.get("ledgerCount")) or fee["ledgerCount"] < 0:
-                problems.append(f"getFeeStats.result.{fee_name}.ledgerCount must be a non-negative integer")
+                problems.append(
+                    f"getFeeStats.result.{fee_name}.ledgerCount must be a non-negative integer"
+                )
         if not _is_int(data.get("latestLedger")) or data["latestLedger"] < 1:
             problems.append("getFeeStats.result.latestLedger must be a positive integer")
         return
@@ -248,9 +255,7 @@ def _check_result(method: str, result: object, problems: list[str]) -> None:
                     problems,
                 )
         if not _is_int(data.get("latestLedger")) or data["latestLedger"] < 1:
-            problems.append(
-                "getLedgerEntries.result.latestLedger must be a positive integer"
-            )
+            problems.append("getLedgerEntries.result.latestLedger must be a positive integer")
         return
 
     if method == "getEvents":
@@ -331,14 +336,10 @@ def _check_result(method: str, result: object, problems: list[str]) -> None:
         for key in ("latestLedger", "oldestLedger"):
             minimum = 1 if key == "latestLedger" else 0
             if not _is_int(data.get(key)) or data[key] < minimum:
-                problems.append(
-                    f"getEvents.result.{key} must be an integer at least {minimum}"
-                )
+                problems.append(f"getEvents.result.{key} must be an integer at least {minimum}")
         for key in ("latestLedgerCloseTime", "oldestLedgerCloseTime"):
             if not _is_nonempty_string(data.get(key)):
-                problems.append(
-                    f"getEvents.result.{key} must be a non-empty string"
-                )
+                problems.append(f"getEvents.result.{key} must be a non-empty string")
 
 
 def capture_problems(capture: object, expected_method: str | None = None) -> list[str]:
@@ -348,7 +349,9 @@ def capture_problems(capture: object, expected_method: str | None = None) -> lis
 
     problems: list[str] = []
     if set(capture) != set(CAPTURE_FIELDS):
-        problems.append("capture fields must be exactly capturedAt, endpointHost, request, response")
+        problems.append(
+            "capture fields must be exactly capturedAt, endpointHost, request, response"
+        )
     if "capturedAt" in capture:
         instant_problem = validate._check_instant(capture["capturedAt"])
         if instant_problem:
@@ -356,7 +359,9 @@ def capture_problems(capture: object, expected_method: str | None = None) -> lis
     if capture.get("endpointHost") != ALLOWED_HOST:
         problems.append(f"endpointHost must be {ALLOWED_HOST!r}")
 
-    request = _require_keys(capture.get("request"), {"jsonrpc", "id", "method"}, "request", problems)
+    request = _require_keys(
+        capture.get("request"), {"jsonrpc", "id", "method"}, "request", problems
+    )
     method = request.get("method")
     if request.get("jsonrpc") != "2.0":
         problems.append("request.jsonrpc must be '2.0'")
@@ -365,7 +370,9 @@ def capture_problems(capture: object, expected_method: str | None = None) -> lis
     if expected_method is not None and method != expected_method:
         problems.append(f"request.method {method!r} does not match expected {expected_method!r}")
 
-    response = _require_keys(capture.get("response"), {"jsonrpc", "id", "result"}, "response", problems)
+    response = _require_keys(
+        capture.get("response"), {"jsonrpc", "id", "result"}, "response", problems
+    )
     if response.get("jsonrpc") != "2.0":
         problems.append("response.jsonrpc must be '2.0'")
     if "id" in request and response.get("id") != request.get("id"):
@@ -416,9 +423,18 @@ class RpcResponseVectorTests(unittest.TestCase):
             with self.subTest(vector=filename):
                 self.assertEqual(capture["endpointHost"], ALLOWED_HOST)
                 raw = json.dumps(capture, sort_keys=True).lower()
-                for forbidden in ("authorization", "bearer", "api_key", "apikey", "secret", "password"):
+                for forbidden in (
+                    "authorization",
+                    "bearer",
+                    "api_key",
+                    "apikey",
+                    "secret",
+                    "password",
+                ):
                     self.assertNotIn(forbidden, raw)
-        self.assertEqual(self.captures["get-network.json"]["response"]["result"]["protocolVersion"], 29)
+        self.assertEqual(
+            self.captures["get-network.json"]["response"]["result"]["protocolVersion"], 29
+        )
 
     def test_mutated_missing_field_is_rejected(self) -> None:
         mutated = copy.deepcopy(self.captures["get-health.json"])
@@ -537,9 +553,7 @@ def build_get_ledgers_vector() -> dict:
     Prefixing those bytes reconstructs exactly the entry a getLedgers answer
     for the same ledger carries; nothing in the header itself is synthesized.
     """
-    capture = json.loads(
-        (VECTOR_DIR / "get-latest-ledger.json").read_text(encoding="utf-8")
-    )
+    capture = json.loads((VECTOR_DIR / "get-latest-ledger.json").read_text(encoding="utf-8"))
     latest = capture["response"]["result"]
     header_xdr = base64.b64encode(
         bytes.fromhex(latest["id"])
@@ -562,9 +576,7 @@ def build_get_ledgers_vector() -> dict:
             "latestLedger": latest["sequence"],
             "latestLedgerCloseTime": latest["closeTime"],
             "oldestLedger": latest["sequence"] - RETENTION_WINDOW,
-            "oldestLedgerCloseTime": str(
-                latest_close - RETENTION_WINDOW * SECONDS_PER_LEDGER
-            ),
+            "oldestLedgerCloseTime": str(latest_close - RETENTION_WINDOW * SECONDS_PER_LEDGER),
             "cursor": str(latest["sequence"]),
         },
     }
@@ -671,7 +683,10 @@ class GetLedgersResponseVectorTests(unittest.TestCase):
             [],
         )
         decoded = base64.b64decode(self.ledger["headerXdr"], validate=True)
-        self.assertEqual(int.from_bytes(decoded[32:36], "big"), self.capture["response"]["result"]["protocolVersion"])
+        self.assertEqual(
+            int.from_bytes(decoded[32:36], "big"),
+            self.capture["response"]["result"]["protocolVersion"],
+        )
         self.assertGreater(len(decoded), 36)
 
     def test_the_metadata_xdr_is_the_ledger_close_meta_for_the_same_ledger(self) -> None:
@@ -690,7 +705,9 @@ class GetLedgersResponseVectorTests(unittest.TestCase):
         arm = int.from_bytes(decoded[:4], "big")
         self.assertIn(arm, (1, 2))
         self.assertGreater(len(decoded), len(base64.b64decode(self.ledger["headerXdr"])))
-        self.assertEqual(ledger_close_meta_problems(self.ledger["metadataXdr"], self.ledger["hash"]), [])
+        self.assertEqual(
+            ledger_close_meta_problems(self.ledger["metadataXdr"], self.ledger["hash"]), []
+        )
 
     def test_header_and_metadata_are_canonical_base64(self) -> None:
         for field in ("headerXdr", "metadataXdr"):
@@ -707,7 +724,9 @@ class GetLedgersResponseVectorTests(unittest.TestCase):
         problems = header_history_entry_problems(
             base64.b64encode(bytes(decoded)).decode(), self.ledger["hash"]
         )
-        self.assertTrue(any("does not start with this ledger's hash" in p for p in problems), problems)
+        self.assertTrue(
+            any("does not start with this ledger's hash" in p for p in problems), problems
+        )
 
     def test_metadata_that_does_not_match_the_ledger_is_rejected(self) -> None:
         other_hash = "00" * 32
@@ -722,17 +741,54 @@ class GetLedgersResponseVectorTests(unittest.TestCase):
 
     def test_the_schema_rejects_broken_get_ledgers_vectors(self) -> None:
         mutations = (
-            (lambda data: data["result"]["ledgers"][0].__setitem__("sequence", str(self.ledger["sequence"])), "$.result.ledgers[0].sequence"),
-            (lambda data: data["result"]["ledgers"][0].__setitem__("hash", self.ledger["hash"].upper()), "does not match pattern"),
-            (lambda data: data["result"]["ledgers"][0].__setitem__("hash", self.ledger["hash"][:-2]), "does not match pattern"),
-            (lambda data: data["result"]["ledgers"][0].__setitem__("ledgerCloseTime", "2026-10-23T15:37:07Z"), "does not match pattern"),
-            (lambda data: data["result"]["ledgers"][0].__setitem__("headerXdr", ""), "shorter than 4"),
-            (lambda data: data["result"]["ledgers"][0].__setitem__("metadataXdr", "not base64!"), "does not match pattern"),
-            (lambda data: data["result"]["ledgers"][0].pop("headerXdr"), "missing required property 'headerXdr'"),
-            (lambda data: data["result"]["ledgers"][0].__setitem__("transactionCount", 3), "unexpected property 'transactionCount'"),
+            (
+                lambda data: data["result"]["ledgers"][0].__setitem__(
+                    "sequence", str(self.ledger["sequence"])
+                ),
+                "$.result.ledgers[0].sequence",
+            ),
+            (
+                lambda data: data["result"]["ledgers"][0].__setitem__(
+                    "hash", self.ledger["hash"].upper()
+                ),
+                "does not match pattern",
+            ),
+            (
+                lambda data: data["result"]["ledgers"][0].__setitem__(
+                    "hash", self.ledger["hash"][:-2]
+                ),
+                "does not match pattern",
+            ),
+            (
+                lambda data: data["result"]["ledgers"][0].__setitem__(
+                    "ledgerCloseTime", "2026-10-23T15:37:07Z"
+                ),
+                "does not match pattern",
+            ),
+            (
+                lambda data: data["result"]["ledgers"][0].__setitem__("headerXdr", ""),
+                "shorter than 4",
+            ),
+            (
+                lambda data: data["result"]["ledgers"][0].__setitem__(
+                    "metadataXdr", "not base64!"
+                ),
+                "does not match pattern",
+            ),
+            (
+                lambda data: data["result"]["ledgers"][0].pop("headerXdr"),
+                "missing required property 'headerXdr'",
+            ),
+            (
+                lambda data: data["result"]["ledgers"][0].__setitem__("transactionCount", 3),
+                "unexpected property 'transactionCount'",
+            ),
             (lambda data: data["result"].__setitem__("cursor", ""), "shorter than 1"),
             (lambda data: data["result"].__setitem__("oldestLedger", -1), "less than 0"),
-            (lambda data: data["result"].__setitem__("surprise", True), "unexpected property 'surprise'"),
+            (
+                lambda data: data["result"].__setitem__("surprise", True),
+                "unexpected property 'surprise'",
+            ),
         )
         for mutate, expected in mutations:
             with self.subTest(expected=expected):

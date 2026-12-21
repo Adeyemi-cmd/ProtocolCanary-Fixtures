@@ -8,6 +8,7 @@ section fails with a message that names the offending path.
 
 Run with: python3 -m unittest tests/test_matrix.py
 """
+
 from __future__ import annotations
 
 import copy
@@ -63,9 +64,7 @@ class ShippedMatrixTests(MatrixCase):
         lite.validate(self.matrix, self.schema)
 
     def test_the_schema_declares_itself_a_json_schema(self) -> None:
-        self.assertEqual(
-            self.schema["$schema"], "https://json-schema.org/draft/2020-12/schema"
-        )
+        self.assertEqual(self.schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
         self.assertTrue(self.schema["$id"].endswith("/schemas/upstream-matrix.json"))
 
     def test_the_matrix_points_at_its_schema(self) -> None:
@@ -97,9 +96,7 @@ class ShippedMatrixTests(MatrixCase):
             "rs-soroban-env": "stellar/rs-soroban-env",
         }
         for section in self.matrix["protocols"].values():
-            self.assertEqual(
-                {name: c["repository"] for name, c in section.items()}, expected
-            )
+            self.assertEqual({name: c["repository"] for name, c in section.items()}, expected)
 
     def test_every_pack_with_fixtures_has_a_matrix_section(self) -> None:
         for pack in sorted(REPO_ROOT.glob("protocol-*")):
@@ -175,9 +172,7 @@ class MissingSectionTests(MatrixCase):
         for protocol in ("28", "29"):
             matrix = self.mutated()
             del matrix["protocols"][protocol]
-            self.assertIn(
-                f"missing required property {protocol!r}", self.errors(matrix), protocol
-            )
+            self.assertIn(f"missing required property {protocol!r}", self.errors(matrix), protocol)
 
     def test_an_empty_protocols_object_is_rejected(self) -> None:
         matrix = self.mutated()
@@ -314,9 +309,7 @@ class UnknownProtocolTests(MatrixCase):
             with self.subTest(key=bad_key):
                 matrix = self.mutated()
                 matrix["protocols"][bad_key] = copy.deepcopy(matrix["protocols"]["28"])
-                self.assertIn(
-                    f"unexpected property {bad_key!r}", self.errors(matrix), bad_key
-                )
+                self.assertIn(f"unexpected property {bad_key!r}", self.errors(matrix), bad_key)
 
     def test_unknown_protocol_missing_a_component_is_rejected_with_path(self) -> None:
         # Dropping ``soroban-rpc`` from protocol 99 must name ``$.protocols.99``.

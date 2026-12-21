@@ -5,6 +5,7 @@ that real `validate.py --format json` output conforms to it.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -152,9 +153,7 @@ class SchemaFileTests(unittest.TestCase):
         self.assertEqual(schema["type"], "object")
         self.assertIn("properties", schema)
         self.assertIn("required", schema)
-        self.assertEqual(
-            set(schema["required"]), {"valid", "errors", "warnings", "summary"}
-        )
+        self.assertEqual(set(schema["required"]), {"valid", "errors", "warnings", "summary"})
         for field in ("valid", "errors", "warnings", "summary"):
             self.assertIn(field, schema["properties"])
 
@@ -217,9 +216,7 @@ class MinimalFixtureSchemaTests(unittest.TestCase):
                 del fixture[field]
                 problems = fixture_schema_errors(fixture)
                 self.assertTrue(problems)
-                self.assertTrue(
-                    any(field in problem for problem in problems), problems
-                )
+                self.assertTrue(any(field in problem for problem in problems), problems)
 
     def test_omitting_the_id_names_the_missing_field(self) -> None:
         fixture = dict(self.MINIMAL)
@@ -265,13 +262,12 @@ class MinimalFixtureSchemaTests(unittest.TestCase):
             with self.subTest(value=bad):
                 problems = fixture_schema_errors(dict(self.MINIMAL, sequence_number=bad))
                 self.assertTrue(problems)
-                self.assertTrue(
-                    any("property 'sequence_number'" in p for p in problems), problems
-                )
+                self.assertTrue(any("property 'sequence_number'" in p for p in problems), problems)
         # The soroban conditional block carries the same bound.
         schema = load_fixture_schema()
         blocks = [
-            block for block in schema["allOf"]
+            block
+            for block in schema["allOf"]
             if block.get("then", {}).get("properties", {}).get("sequence_number")
         ]
         self.assertEqual(len(blocks), 1)
@@ -383,9 +379,7 @@ class SchemaContentTypeTests(unittest.TestCase):
     def test_summary_fields_are_pinned(self) -> None:
         """The summary must declare the four derived counters."""
         summary_schema = load_schema()["properties"]["summary"]
-        self.assertEqual(
-            summary_schema["required"], ["roots", "fixtures", "errors", "warnings"]
-        )
+        self.assertEqual(summary_schema["required"], ["roots", "fixtures", "errors", "warnings"])
         self.assertEqual(summary_schema["properties"]["roots"]["items"]["type"], "string")
         for counter in ("fixtures", "errors", "warnings"):
             self.assertEqual(summary_schema["properties"][counter]["type"], "integer")
@@ -402,9 +396,7 @@ class SchemaContentTypeTests(unittest.TestCase):
             schema["properties"]["warnings"]["items"],
             {"$ref": "#/$defs/diagnostic"},
         )
-        self.assertEqual(
-            diagnostic["required"], ["path", "id", "line", "message"]
-        )
+        self.assertEqual(diagnostic["required"], ["path", "id", "line", "message"])
         self.assertEqual(diagnostic["properties"]["path"]["type"], "string")
         self.assertEqual(diagnostic["properties"]["message"]["type"], "string")
         self.assertIn("null", diagnostic["properties"]["id"]["type"])

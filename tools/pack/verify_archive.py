@@ -33,6 +33,7 @@ Usage:
 
 Requires Python 3.11+ and nothing outside the standard library.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -164,20 +165,22 @@ def extract_safely(archive: Path, destination: Path) -> int:
                 _check_member_path(name)
                 if not (member.isfile() or member.isdir()):
                     kind = (
-                        "a symbolic link" if member.issym()
-                        else "a hard link" if member.islnk()
+                        "a symbolic link"
+                        if member.issym()
+                        else "a hard link"
+                        if member.islnk()
                         else "a special file"
                     )
-                    raise ArchiveError(f"{name!r} is {kind}; only files and directories are allowed")
+                    raise ArchiveError(
+                        f"{name!r} is {kind}; only files and directories are allowed"
+                    )
                 if member.mode & _SPECIAL_BITS:
                     raise ArchiveError(f"{name!r} sets a setuid, setgid or sticky bit")
                 if name in seen:
                     raise ArchiveError(f"{name!r} appears more than once")
                 key = name.casefold()
                 if key in folded:
-                    raise ArchiveError(
-                        f"{folded[key]!r} and {name!r} differ only by letter case"
-                    )
+                    raise ArchiveError(f"{folded[key]!r} and {name!r} differ only by letter case")
                 seen[name] = name
                 folded[key] = name
 
@@ -333,9 +336,7 @@ def _manifest_expectations(path: Path) -> tuple[str, str, dict]:
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as error:
-        raise UnreadableArchive(
-            f"cannot use manifest {path}: {error.strerror or error}"
-        ) from None
+        raise UnreadableArchive(f"cannot use manifest {path}: {error.strerror or error}") from None
     except UnicodeDecodeError:
         raise UnreadableArchive(
             f"cannot use manifest {path}: the file is not valid UTF-8"
@@ -352,26 +353,18 @@ def _manifest_expectations(path: Path) -> tuple[str, str, dict]:
                 f"cannot use manifest {path}: the file is not valid JSON "
                 f"(line {error.json_error.lineno}, column {error.json_error.colno})"
             ) from None
-        raise UnreadableArchive(
-            f"cannot use manifest {path}: {error}"
-        ) from None
+        raise UnreadableArchive(f"cannot use manifest {path}: {error}") from None
 
     if not isinstance(document, dict):
-        raise UnreadableArchive(
-            f"cannot use manifest {path}: the manifest must be a JSON object"
-        )
+        raise UnreadableArchive(f"cannot use manifest {path}: the manifest must be a JSON object")
 
     archive = document.get("archive")
     if not isinstance(archive, dict):
-        raise UnreadableArchive(
-            f"cannot use manifest {path}: archive must be a JSON object"
-        )
+        raise UnreadableArchive(f"cannot use manifest {path}: archive must be a JSON object")
 
     sha256 = archive.get("sha256")
     if not isinstance(sha256, str):
-        raise UnreadableArchive(
-            f"cannot use manifest {path}: archive.sha256 must be a string"
-        )
+        raise UnreadableArchive(f"cannot use manifest {path}: archive.sha256 must be a string")
     if not _is_sha256(sha256):
         raise UnreadableArchive(
             f"cannot use manifest {path}: archive.sha256 must be 64 hexadecimal characters"
@@ -379,12 +372,8 @@ def _manifest_expectations(path: Path) -> tuple[str, str, dict]:
 
     digest = document.get("packDigest")
     if not isinstance(digest, str):
-        raise UnreadableArchive(
-            f"cannot use manifest {path}: packDigest must be a string"
-        )
-    if not digest.startswith(_DIGEST_PREFIX) or not _is_sha256(
-        digest[len(_DIGEST_PREFIX) :]
-    ):
+        raise UnreadableArchive(f"cannot use manifest {path}: packDigest must be a string")
+    if not digest.startswith(_DIGEST_PREFIX) or not _is_sha256(digest[len(_DIGEST_PREFIX) :]):
         raise UnreadableArchive(
             f"cannot use manifest {path}: packDigest must be '{_DIGEST_PREFIX}' "
             "followed by 64 hexadecimal characters"

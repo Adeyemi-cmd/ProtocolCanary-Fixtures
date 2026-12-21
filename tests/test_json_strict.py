@@ -1,4 +1,5 @@
 """Regression coverage for hostile JSON accepted by the command line tools."""
+
 from __future__ import annotations
 
 import unittest
@@ -11,8 +12,10 @@ class StrictJSONTests(unittest.TestCase):
         self.assertEqual(load_json('{"a": [1, true]}'), {"a": [1, True]})
 
     def test_duplicate_keys_are_refused_at_any_object_depth(self) -> None:
-        for text in ('{"packDigest":"first","packDigest":"second"}',
-                     '{"nested":{"key":1,"key":2}}'):
+        for text in (
+            '{"packDigest":"first","packDigest":"second"}',
+            '{"nested":{"key":1,"key":2}}',
+        ):
             with self.subTest(text=text), self.assertRaisesRegex(JSONInputError, "duplicate.*key"):
                 load_json(text, "manifest")
 

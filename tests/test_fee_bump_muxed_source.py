@@ -1,4 +1,5 @@
 """Focused offline checks for a muxed fee-bump fee source (issue #536)."""
+
 from __future__ import annotations
 
 import base64
@@ -100,9 +101,24 @@ INNER_TX_OFFSET = 48  # 4 envelope + 4 key type + 32 key + 8 fee
 NEGATIVE_CASES = (
     # fixture id, discriminant offset, value written there, text the error must carry
     ("p28-xdr-fee-bump-inner-tx-nested-fee-bump", INNER_TX_OFFSET, 5, "innerTx discriminant: 5"),
-    ("p28-xdr-fee-bump-inner-tx-unknown-discriminant", INNER_TX_OFFSET, 99, "innerTx discriminant: 99"),
-    ("p28-xdr-fee-bump-fee-source-unknown-discriminant", FEE_SOURCE_OFFSET, 4, "CryptoKeyType discriminant: 4 (a MuxedAccount accepts only"),
-    ("p28-xdr-fee-bump-fee-source-preauth-tx-discriminant", FEE_SOURCE_OFFSET, 1, "CryptoKeyType discriminant: 1 (a MuxedAccount accepts only"),
+    (
+        "p28-xdr-fee-bump-inner-tx-unknown-discriminant",
+        INNER_TX_OFFSET,
+        99,
+        "innerTx discriminant: 99",
+    ),
+    (
+        "p28-xdr-fee-bump-fee-source-unknown-discriminant",
+        FEE_SOURCE_OFFSET,
+        4,
+        "CryptoKeyType discriminant: 4 (a MuxedAccount accepts only",
+    ),
+    (
+        "p28-xdr-fee-bump-fee-source-preauth-tx-discriminant",
+        FEE_SOURCE_OFFSET,
+        1,
+        "CryptoKeyType discriminant: 1 (a MuxedAccount accepts only",
+    ),
 )
 
 
@@ -150,7 +166,9 @@ class FeeBumpDiscriminantDecodeFailureTests(unittest.TestCase):
                 self.assertEqual(data["surface"], "xdr")
                 self.assertEqual(data["type"], "TransactionEnvelope")
                 self.assertEqual(data["kind"], "decode-failure")
-                self.assertIn("/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", data["source_reference"])
+                self.assertIn(
+                    "/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", data["source_reference"]
+                )
                 header = path.read_text(encoding="utf-8")
                 self.assertIn("`stellar-xdr`\n# 28.0.1 crate", header)
                 self.assertIn("returned Err(Invalid)", header)
@@ -187,7 +205,9 @@ class FeeBumpDiscriminantDecodeFailureTests(unittest.TestCase):
         )
         with self.assertRaises(xdr_codec.XdrCodecError) as caught:
             xdr_codec.encode_transaction_envelope(envelope)
-        self.assertIn("CryptoKeyType discriminant: 1 (a MuxedAccount accepts only", str(caught.exception))
+        self.assertIn(
+            "CryptoKeyType discriminant: 1 (a MuxedAccount accepts only", str(caught.exception)
+        )
 
     def test_a_valid_muxed_source_still_decodes(self) -> None:
         # Regression guard for the reworded error: the muxed arm is untouched.
@@ -203,7 +223,9 @@ class FeeBumpDiscriminantDecodeFailureTests(unittest.TestCase):
                 record = json.loads((RECORDS / f"{fixture_id}.json").read_text(encoding="utf-8"))
                 self.assertEqual(record["fixtureId"], fixture_id)
                 self.assertEqual(record["method"], "structural")
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest()
+                )
 
 
 if __name__ == "__main__":

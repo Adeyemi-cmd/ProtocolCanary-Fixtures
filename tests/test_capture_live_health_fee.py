@@ -1,4 +1,5 @@
 """getHealth and getFeeStats capture (issue #697). Local mock only, no network."""
+
 from __future__ import annotations
 
 import sys
@@ -10,7 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mock_rpc  # noqa: E402
 import pack_support as support  # noqa: E402
 
-capture_live = support.load_tool("canary_capture_live_health_fee", "tools/evidence/capture_live.py")
+capture_live = support.load_tool(
+    "canary_capture_live_health_fee", "tools/evidence/capture_live.py"
+)
 
 METHODS = {"get-health": ("getHealth", "status"), "get-fee-stats": ("getFeeStats", "inclusionFee")}
 
@@ -63,7 +66,9 @@ class HealthAndFeeStatsCaptureTests(unittest.TestCase):
                 mock_rpc.BEHAVIOR_HANG,
             ):
                 with self.subTest(method=method, behavior=behavior):
-                    summary, _ = self.run_pack(self.pack(method, field), {rpc: behavior}, timeout=1.0)
+                    summary, _ = self.run_pack(
+                        self.pack(method, field), {rpc: behavior}, timeout=1.0
+                    )
                     self.assertEqual([name for name, _ in summary.failures], [rpc])
                     self.assertEqual(summary.records, [])
 

@@ -7,6 +7,7 @@ code, and the first out-of-range ``SCErrorType`` and ``SCErrorCode``.
 Everything here is structural and offline, and uses the repository's independent codec in
 ``tests/scval_xdr.py``. It is not a claim that a Soroban host produces or accepts these errors.
 """
+
 from __future__ import annotations
 
 import base64
@@ -53,9 +54,15 @@ class ScErrorVariantFixtureTests(unittest.TestCase):
             with self.subTest(fixture_id=fixture_id):
                 data, _text, _raw = load(fixture_id)
                 self.assertEqual(data["id"], fixture_id)
-                self.assertEqual((data["protocol"], data["surface"], data["type"]), (28, "xdr", "ScVal"))
-                self.assertEqual(data["kind"], "roundtrip" if fixture_id in ACCEPTED else "decode-failure")
-                self.assertIn("/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", data["source_reference"])
+                self.assertEqual(
+                    (data["protocol"], data["surface"], data["type"]), (28, "xdr", "ScVal")
+                )
+                self.assertEqual(
+                    data["kind"], "roundtrip" if fixture_id in ACCEPTED else "decode-failure"
+                )
+                self.assertIn(
+                    "/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", data["source_reference"]
+                )
 
     def test_non_contract_error_types_round_trip_with_an_error_code(self) -> None:
         for fixture_id, (error_type, code) in ACCEPTED.items():
@@ -76,17 +83,24 @@ class ScErrorVariantFixtureTests(unittest.TestCase):
         _data, _text, raw = load(PREFIX + "type-out-of-range")
         self.assertEqual(words(raw), [scval_xdr.SCV_ERROR, scval_xdr.SCE_AUTH + 1, 0])
         valid = scval_xdr.encode(("error", {"type": "contract", "code": 0}))
-        self.assertEqual([i for i, (a, b) in enumerate(zip(words(valid), words(raw), strict=True)) if a != b], [1])
+        self.assertEqual(
+            [i for i, (a, b) in enumerate(zip(words(valid), words(raw), strict=True)) if a != b],
+            [1],
+        )
         with self.assertRaisesRegex(scval_xdr.XdrDecodeError, "SCErrorType"):
             scval_xdr.decode(raw)
 
     def test_code_out_of_range_is_one_above_the_maximum_and_a_single_word_change(self) -> None:
         _data, _text, raw = load(PREFIX + "code-out-of-range")
         self.assertEqual(
-            words(raw), [scval_xdr.SCV_ERROR, scval_xdr.SCE_WASM_VM, scval_xdr.SC_ERROR_CODE_MAX + 1]
+            words(raw),
+            [scval_xdr.SCV_ERROR, scval_xdr.SCE_WASM_VM, scval_xdr.SC_ERROR_CODE_MAX + 1],
         )
         _d, _t, source = load(PREFIX + "wasm-vm-index-bounds")
-        self.assertEqual([i for i, (a, b) in enumerate(zip(words(source), words(raw), strict=True)) if a != b], [2])
+        self.assertEqual(
+            [i for i, (a, b) in enumerate(zip(words(source), words(raw), strict=True)) if a != b],
+            [2],
+        )
         with self.assertRaisesRegex(scval_xdr.XdrDecodeError, "SCErrorCode"):
             scval_xdr.decode(raw)
 
@@ -95,7 +109,9 @@ class ScErrorVariantFixtureTests(unittest.TestCase):
         for code in (10, 0xFFFFFFFF):
             with self.subTest(code=code):
                 raw = scval_xdr.encode(("error", {"type": "contract", "code": code}))
-                self.assertEqual(scval_xdr.decode(raw), ("error", {"type": "contract", "code": code}))
+                self.assertEqual(
+                    scval_xdr.decode(raw), ("error", {"type": "contract", "code": code})
+                )
 
     def test_headers_state_the_malformation_and_the_check(self) -> None:
         for fixture_id in REJECTED:
@@ -109,10 +125,14 @@ class ScErrorVariantFixtureTests(unittest.TestCase):
         for fixture_id in (*ACCEPTED, *REJECTED):
             with self.subTest(fixture_id=fixture_id):
                 record = json.loads(
-                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(encoding="utf-8")
+                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(
+                        encoding="utf-8"
+                    )
                 )
-                self.assertEqual((record["fixtureId"], record["method"], record["outcome"]),
-                                 (fixture_id, "structural", "matched"))
+                self.assertEqual(
+                    (record["fixtureId"], record["method"], record["outcome"]),
+                    (fixture_id, "structural", "matched"),
+                )
                 self.assertEqual(
                     record["fixtureSha256"],
                     hashlib.sha256((SCVAL / f"{fixture_id}.toml").read_bytes()).hexdigest(),

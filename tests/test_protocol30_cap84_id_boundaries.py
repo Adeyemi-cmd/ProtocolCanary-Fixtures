@@ -1,4 +1,5 @@
 """Focused tests for CAP-84 muxed-contract id endpoints (issue #516)."""
+
 from __future__ import annotations
 
 import base64
@@ -23,7 +24,9 @@ class Cap84IdBoundaryTests(unittest.TestCase):
     def test_endpoints_decode_and_roundtrip(self) -> None:
         for fixture_id, expected_id in CASES.items():
             with self.subTest(fixture_id):
-                data = tomllib.loads((FIXTURE_DIR / f"{fixture_id}.toml").read_text(encoding="utf-8"))
+                data = tomllib.loads(
+                    (FIXTURE_DIR / f"{fixture_id}.toml").read_text(encoding="utf-8")
+                )
                 raw = base64.b64decode(data["value_base64"], validate=True)
                 self.assertEqual(data["id"], fixture_id)
                 self.assertEqual(data["protocol"], 30)
@@ -35,8 +38,10 @@ class Cap84IdBoundaryTests(unittest.TestCase):
                 decoded = scval_xdr.decode(raw)
                 self.assertEqual(
                     decoded,
-                    ("address", {"type": "muxed-contract", "id": expected_id,
-                                 "contract_id": b"\x22" * 32}),
+                    (
+                        "address",
+                        {"type": "muxed-contract", "id": expected_id, "contract_id": b"\x22" * 32},
+                    ),
                 )
                 self.assertEqual(raw, scval_xdr.encode(decoded))
 

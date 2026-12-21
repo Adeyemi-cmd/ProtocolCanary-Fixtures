@@ -2,6 +2,7 @@
 
 Run with: python3 -m unittest tests/test_conformance_vectors.py
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -83,12 +84,8 @@ class ConformanceVectorTests(unittest.TestCase):
 
     def test_soroban_vectors_cover_expect_and_error_diagnostics(self) -> None:
         """Soroban conformance vectors cover both valid expectations and Soroban error diagnostics."""
-        accepted_soroban = [
-            v for v in self.manifest["accepted"] if v["surface"] == "soroban"
-        ]
-        rejected_soroban = [
-            v for v in self.manifest["rejected"] if v["surface"] == "soroban"
-        ]
+        accepted_soroban = [v for v in self.manifest["accepted"] if v["surface"] == "soroban"]
+        rejected_soroban = [v for v in self.manifest["rejected"] if v["surface"] == "soroban"]
         self.assertGreater(len(accepted_soroban), 0)
         self.assertGreater(len(rejected_soroban), 0)
 

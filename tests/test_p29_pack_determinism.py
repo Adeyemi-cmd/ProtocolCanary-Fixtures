@@ -1,4 +1,5 @@
 """Protocol 29 release archive reproducibility (CF-06)."""
+
 from __future__ import annotations
 
 import gzip
@@ -99,8 +100,12 @@ class Protocol29PackDeterminismTests(unittest.TestCase):
         directories = set(pack.directories_of(members))
         names = sorted(set(members) | directories, key=lambda name: name.encode("utf-8"))
         raw = io.BytesIO()
-        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=9, mtime=0) as stream:
-            with tarfile.open(fileobj=stream, mode="w", format=tarfile.PAX_FORMAT, encoding="utf-8") as archive:
+        with gzip.GzipFile(
+            filename="", mode="wb", fileobj=raw, compresslevel=9, mtime=0
+        ) as stream:
+            with tarfile.open(
+                fileobj=stream, mode="w", format=tarfile.PAX_FORMAT, encoding="utf-8"
+            ) as archive:
                 for name in reversed(names):
                     if name in members:
                         data = members[name]

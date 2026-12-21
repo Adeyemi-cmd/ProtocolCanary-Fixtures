@@ -17,6 +17,7 @@ The rules this file pins down are the ones issue #366 states:
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -89,9 +90,7 @@ class CommittedRecordTests(unittest.TestCase):
             set(self.fixtures),
             "the records and the pack's fixtures do not describe the same set",
         )
-        self.assertEqual(
-            len(self.paths), len(self.fixtures), "a fixture has more than one record"
-        )
+        self.assertEqual(len(self.paths), len(self.fixtures), "a fixture has more than one record")
 
     def test_every_record_is_accepted_by_the_validator(self) -> None:
         for name, record in self.records.items():
@@ -385,9 +384,7 @@ class GitRevisionFallbackTests(unittest.TestCase):
 
     REVISION = "0123456789abcdef0123456789abcdef01234567"
 
-    def revision_with(
-        self, *, rev_parse=None, status="", side_effect=None
-    ) -> str:
+    def revision_with(self, *, rev_parse=None, status="", side_effect=None) -> str:
         """Run ``git_revision`` against a fake git.
 
         ``rev_parse`` answers ``git rev-parse HEAD`` and ``status`` answers
@@ -402,9 +399,7 @@ class GitRevisionFallbackTests(unittest.TestCase):
                 return self.completed(0, status)
             return rev_parse
 
-        with mock.patch.object(
-            record_structural.subprocess, "run", side_effect=fake_run
-        ):
+        with mock.patch.object(record_structural.subprocess, "run", side_effect=fake_run):
             return record_structural.git_revision(REPO_ROOT)
 
     @staticmethod
@@ -424,9 +419,7 @@ class GitRevisionFallbackTests(unittest.TestCase):
 
     def test_a_timeout_means_unknown(self) -> None:
         self.assertEqual(
-            self.revision_with(
-                side_effect=subprocess.TimeoutExpired(cmd="git", timeout=30)
-            ),
+            self.revision_with(side_effect=subprocess.TimeoutExpired(cmd="git", timeout=30)),
             "unknown",
         )
 
@@ -461,14 +454,10 @@ class GitRevisionFallbackTests(unittest.TestCase):
             "?? new-file.txt\n",
         ):
             with self.subTest(dirty=dirty):
-                self.assertEqual(
-                    self.revision_with(rev_parse=clean, status=dirty), "unknown"
-                )
+                self.assertEqual(self.revision_with(rev_parse=clean, status=dirty), "unknown")
 
     def test_a_failing_status_check_means_unknown(self) -> None:
-        with mock.patch.object(
-            record_structural.subprocess, "run"
-        ) as run:
+        with mock.patch.object(record_structural.subprocess, "run") as run:
             run.side_effect = [
                 self.completed(0, self.REVISION),
                 self.completed(128, ""),
@@ -504,9 +493,7 @@ class RenderRecordTests(unittest.TestCase):
         self.assertNotIn("\\u", text)
 
     def test_the_text_parses_back_to_the_record(self) -> None:
-        self.assertEqual(
-            json.loads(record_structural.render_record(self.record)), self.record
-        )
+        self.assertEqual(json.loads(record_structural.render_record(self.record)), self.record)
 
 
 class WriteRecordsTests(unittest.TestCase):
@@ -532,9 +519,7 @@ class WriteRecordsTests(unittest.TestCase):
             )
             self.assertEqual(written, [output / "p28-xdr-record-test.json"])
             self.assertTrue(written[0].is_file())
-            self.assertEqual(
-                json.loads(written[0].read_text(encoding="utf-8")), self.record
-            )
+            self.assertEqual(json.loads(written[0].read_text(encoding="utf-8")), self.record)
 
     def test_writing_twice_into_the_same_directory_succeeds_and_overwrites(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

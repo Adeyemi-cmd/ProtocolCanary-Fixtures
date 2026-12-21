@@ -1,4 +1,5 @@
 """Focused test for claim and clawback claimable-balance OperationBody variants (issue #546)."""
+
 from __future__ import annotations
 
 import base64
@@ -14,17 +15,33 @@ if str(REPO_ROOT) not in sys.path:
 from tests import operation_xdr, xdr_codec
 
 CLAIM_FIXTURE = (
-    REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-operation-claim_claimable_balance.toml"
+    REPO_ROOT
+    / "protocol-28"
+    / "xdr"
+    / "campaign"
+    / "p28-xdr-operation-claim_claimable_balance.toml"
 )
 CLAWBACK_FIXTURE = (
-    REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-operation-clawback_claimable_balance.toml"
+    REPO_ROOT
+    / "protocol-28"
+    / "xdr"
+    / "campaign"
+    / "p28-xdr-operation-clawback_claimable_balance.toml"
 )
 
 CLAIM_RECORD = (
-    REPO_ROOT / "protocol-28" / "evidence" / "records" / "p28-xdr-operation-claim_claimable_balance.json"
+    REPO_ROOT
+    / "protocol-28"
+    / "evidence"
+    / "records"
+    / "p28-xdr-operation-claim_claimable_balance.json"
 )
 CLAWBACK_RECORD = (
-    REPO_ROOT / "protocol-28" / "evidence" / "records" / "p28-xdr-operation-clawback_claimable_balance.json"
+    REPO_ROOT
+    / "protocol-28"
+    / "evidence"
+    / "records"
+    / "p28-xdr-operation-clawback_claimable_balance.json"
 )
 
 

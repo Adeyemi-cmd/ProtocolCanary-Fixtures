@@ -18,6 +18,7 @@ What this module can check offline, and does:
 
 What it cannot check: that a live endpoint still returns these results.
 """
+
 from __future__ import annotations
 
 import base64
@@ -62,13 +63,27 @@ ZERO_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
 # 9c9c145953e80990d6ff1ae3a6a973a0ce6d0694 (tag v28.0). SCE_CONTRACT is excluded: it carries a
 # contract-defined uint32, so the host cannot render it as Error(<type>, <code>).
 SC_ERROR_TYPES = (
-    "SCE_WASM_VM", "SCE_CONTEXT", "SCE_STORAGE", "SCE_OBJECT", "SCE_CRYPTO",
-    "SCE_EVENTS", "SCE_BUDGET", "SCE_VALUE", "SCE_AUTH",
+    "SCE_WASM_VM",
+    "SCE_CONTEXT",
+    "SCE_STORAGE",
+    "SCE_OBJECT",
+    "SCE_CRYPTO",
+    "SCE_EVENTS",
+    "SCE_BUDGET",
+    "SCE_VALUE",
+    "SCE_AUTH",
 )
 SC_ERROR_CODES = (
-    "SCEC_ARITH_DOMAIN", "SCEC_INDEX_BOUNDS", "SCEC_INVALID_INPUT", "SCEC_MISSING_VALUE",
-    "SCEC_EXISTING_VALUE", "SCEC_EXCEEDED_LIMIT", "SCEC_INVALID_ACTION", "SCEC_INTERNAL_ERROR",
-    "SCEC_UNEXPECTED_TYPE", "SCEC_UNEXPECTED_SIZE",
+    "SCEC_ARITH_DOMAIN",
+    "SCEC_INDEX_BOUNDS",
+    "SCEC_INVALID_INPUT",
+    "SCEC_MISSING_VALUE",
+    "SCEC_EXISTING_VALUE",
+    "SCEC_EXCEEDED_LIMIT",
+    "SCEC_INVALID_ACTION",
+    "SCEC_INTERNAL_ERROR",
+    "SCEC_UNEXPECTED_TYPE",
+    "SCEC_UNEXPECTED_SIZE",
 )
 ERROR_PATTERN = re.compile(r"^Error\(([A-Za-z]+), ([A-Za-z]+)\)$")
 
@@ -79,7 +94,11 @@ def rendered(member: str, prefix: str) -> str:
 
 def load(fixture_id: str) -> tuple[dict, str, bytes]:
     path = SOROBAN / f"{fixture_id}.toml"
-    return tomllib.loads(path.read_text(encoding="utf-8")), path.read_text(encoding="utf-8"), path.read_bytes()
+    return (
+        tomllib.loads(path.read_text(encoding="utf-8")),
+        path.read_text(encoding="utf-8"),
+        path.read_bytes(),
+    )
 
 
 def crc16_xmodem(data: bytes) -> int:
@@ -94,7 +113,9 @@ def crc16_xmodem(data: bytes) -> int:
 def strkey_payload(address: str) -> bytes:
     raw = base64.b32decode(address + "=" * (-len(address) % 8))
     assert len(raw) == 35, f"{address} decodes to {len(raw)} bytes"
-    assert crc16_xmodem(raw[:-2]).to_bytes(2, "little") == raw[-2:], f"{address} has a bad checksum"
+    assert crc16_xmodem(raw[:-2]).to_bytes(2, "little") == raw[-2:], (
+        f"{address} has a bad checksum"
+    )
     return raw[0], raw[1:-2]
 
 
@@ -110,38 +131,47 @@ def build_envelope(fixture: dict) -> bytes:
     """The unsigned envelope the observation script posted, built field by field."""
     _version, source = strkey_payload(fixture["source_account"])
     _version, contract = strkey_payload(fixture["contract_id"])
-    tx = u32(0) + source                                  # MuxedAccount::Ed25519
+    tx = u32(0) + source  # MuxedAccount::Ed25519
     tx += u32(100) + struct.pack(">q", fixture["sequence_number"])
-    tx += u32(0) + u32(0)                                 # Preconditions::None, Memo::None
-    tx += u32(1) + u32(0)                                 # one operation, no operation source
-    tx += u32(24) + u32(0)                                # InvokeHostFunction, InvokeContract
+    tx += u32(0) + u32(0)  # Preconditions::None, Memo::None
+    tx += u32(1) + u32(0)  # one operation, no operation source
+    tx += u32(24) + u32(0)  # InvokeHostFunction, InvokeContract
     tx += u32(1) + contract + opaque(fixture["function"].encode()) + u32(0)
-    tx += u32(0) + u32(0)                                 # empty auth, TransactionExt::V0
-    return u32(2) + tx + u32(0)                           # ENVELOPE_TYPE_TX, no signatures
+    tx += u32(0) + u32(0)  # empty auth, TransactionExt::V0
+    return u32(2) + tx + u32(0)  # ENVELOPE_TYPE_TX, no signatures
 
 
 class Protocol30SorobanBaselineTests(unittest.TestCase):
     def test_metadata_and_expectations(self) -> None:
         expected = {
             SMOKE: ("smoke", {"kind": "simulation-success"}),
-            UNKNOWN_FUNCTION: ("simulation-error", {"kind": "simulation-error",
-                                                    "message_contains": "Error(Value, InvalidInput)"}),
-            MISSING_CONTRACT: ("simulation-error", {"kind": "simulation-error",
-                                                    "message_contains": "Error(Storage, MissingValue)"}),
+            UNKNOWN_FUNCTION: (
+                "simulation-error",
+                {"kind": "simulation-error", "message_contains": "Error(Value, InvalidInput)"},
+            ),
+            MISSING_CONTRACT: (
+                "simulation-error",
+                {"kind": "simulation-error", "message_contains": "Error(Storage, MissingValue)"},
+            ),
         }
         for fixture_id, (category, expect) in expected.items():
             with self.subTest(fixture_id=fixture_id):
                 data, _text, _raw = load(fixture_id)
                 self.assertEqual(data["id"], fixture_id)
-                self.assertEqual((data["protocol"], data["surface"], data["category"]),
-                                 (30, "soroban", category))
+                self.assertEqual(
+                    (data["protocol"], data["surface"], data["category"]),
+                    (30, "soroban", category),
+                )
                 self.assertEqual(data["expect"], expect)
                 self.assertEqual(data["source_account"], ZERO_ACCOUNT)
                 self.assertEqual(data["sequence_number"], 1)
 
     def test_only_the_two_allowed_contracts_are_invoked(self) -> None:
-        for fixture_id, contract in ((SMOKE, NATIVE_SAC), (UNKNOWN_FUNCTION, NATIVE_SAC),
-                                     (MISSING_CONTRACT, NONEXISTENT_CONTRACT)):
+        for fixture_id, contract in (
+            (SMOKE, NATIVE_SAC),
+            (UNKNOWN_FUNCTION, NATIVE_SAC),
+            (MISSING_CONTRACT, NONEXISTENT_CONTRACT),
+        ):
             with self.subTest(fixture_id=fixture_id):
                 self.assertEqual(load(fixture_id)[0]["contract_id"], contract)
 
@@ -164,9 +194,13 @@ class Protocol30SorobanBaselineTests(unittest.TestCase):
     def test_invocations_differ_only_as_documented(self) -> None:
         smoke, unknown, missing = (load(i)[0] for i in ALL_IDS)
         self.assertEqual((smoke["function"], smoke["contract_id"]), ("name", NATIVE_SAC))
-        self.assertEqual((unknown["function"], unknown["contract_id"]),
-                         ("canary_nonexistent_function", NATIVE_SAC))
-        self.assertEqual((missing["function"], missing["contract_id"]), ("name", NONEXISTENT_CONTRACT))
+        self.assertEqual(
+            (unknown["function"], unknown["contract_id"]),
+            ("canary_nonexistent_function", NATIVE_SAC),
+        )
+        self.assertEqual(
+            (missing["function"], missing["contract_id"]), ("name", NONEXISTENT_CONTRACT)
+        )
         self.assertNotIn("args", smoke)
 
     def test_observation_envelope_decodes_to_the_documented_shape(self) -> None:
@@ -191,11 +225,14 @@ class Protocol30SorobanBaselineTests(unittest.TestCase):
                 call = invoke.host_function.invoke_contract
                 self.assertEqual(call.function_name, data["function"])
                 self.assertEqual(call.args, [])
-                self.assertEqual(call.contract_address.contract_id, strkey_payload(data["contract_id"])[1])
+                self.assertEqual(
+                    call.contract_address.contract_id, strkey_payload(data["contract_id"])[1]
+                )
 
     def test_recorded_positive_control_values_decode(self) -> None:
-        self.assertEqual(scval_xdr.decode(base64.b64decode("AAAADgAAAAZuYXRpdmUAAA==")),
-                         ("string", "native"))
+        self.assertEqual(
+            scval_xdr.decode(base64.b64decode("AAAADgAAAAZuYXRpdmUAAA==")), ("string", "native")
+        )
         self.assertEqual(scval_xdr.decode(base64.b64decode("AAAAAwAAAAc=")), ("u32", 7))
 
     def test_headers_record_the_observation(self) -> None:
@@ -218,11 +255,17 @@ class Protocol30SorobanBaselineTests(unittest.TestCase):
         for fixture_id in ALL_IDS:
             with self.subTest(fixture_id=fixture_id):
                 record = json.loads(
-                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(encoding="utf-8")
+                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(
+                        encoding="utf-8"
+                    )
                 )
-                self.assertEqual((record["fixtureId"], record["method"], record["outcome"]),
-                                 (fixture_id, "structural", "matched"))
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(load(fixture_id)[2]).hexdigest())
+                self.assertEqual(
+                    (record["fixtureId"], record["method"], record["outcome"]),
+                    (fixture_id, "structural", "matched"),
+                )
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(load(fixture_id)[2]).hexdigest()
+                )
 
 
 if __name__ == "__main__":

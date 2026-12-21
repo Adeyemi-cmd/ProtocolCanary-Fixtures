@@ -1,4 +1,5 @@
 """Deterministic release notes from uniquely named changelog fragments."""
+
 from __future__ import annotations
 
 import contextlib
@@ -57,9 +58,7 @@ class ReleaseChangelogTests(unittest.TestCase):
         self.write_fragment(
             "changelog.d/protocol-28/z-last.md", "- Test-only second contribution.\n"
         )
-        self.write_fragment(
-            "changelog.d/common/a-common.md", "- Test-only common tooling note.\n"
-        )
+        self.write_fragment("changelog.d/common/a-common.md", "- Test-only common tooling note.\n")
         self.write_fragment(
             "changelog.d/protocol-28/a-first.md", "- Test-only first contribution.\n"
         )
@@ -203,7 +202,16 @@ class ReleaseChangelogTests(unittest.TestCase):
 
         with contextlib.redirect_stderr(io.StringIO()) as stderr:
             bad_version = changelog.main(
-                ["--protocol", "28", "--version", "1.1", "--output", str(self.root / "out.md"), "--repo-root", str(self.root)]
+                [
+                    "--protocol",
+                    "28",
+                    "--version",
+                    "1.1",
+                    "--output",
+                    str(self.root / "out.md"),
+                    "--repo-root",
+                    str(self.root),
+                ]
             )
         self.assertEqual(bad_version, 1)
         self.assertIn("invalid release version", stderr.getvalue())

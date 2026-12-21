@@ -1,4 +1,5 @@
 """Focused test for non-empty InvokeContract arguments and authorization entries (issue #720)."""
+
 from __future__ import annotations
 
 import base64
@@ -37,8 +38,8 @@ def invoke_op(slug: str) -> xdr_codec.InvokeHostFunctionOp:
 
 
 def patched(raw: bytes, offset: int, old: int, new: int) -> bytes:
-    assert int.from_bytes(raw[offset:offset + 4], "big") == old
-    return raw[:offset] + new.to_bytes(4, "big") + raw[offset + 4:]
+    assert int.from_bytes(raw[offset : offset + 4], "big") == old
+    return raw[:offset] + new.to_bytes(4, "big") + raw[offset + 4 :]
 
 
 class FixtureTests(unittest.TestCase):
@@ -64,7 +65,9 @@ class FixtureTests(unittest.TestCase):
             with self.subTest(slug):
                 record = json.loads((RECORDS / f"{PREFIX}{slug}.json").read_text(encoding="utf-8"))
                 self.assertEqual(record["fixtureId"], PREFIX + slug)
-                digest = hashlib.sha256((CATEGORY / f"{PREFIX}{slug}.toml").read_bytes()).hexdigest()
+                digest = hashlib.sha256(
+                    (CATEGORY / f"{PREFIX}{slug}.toml").read_bytes()
+                ).hexdigest()
                 self.assertEqual(record["fixtureSha256"], digest)
                 self.assertEqual(record["outcome"], "matched")
 
@@ -72,8 +75,9 @@ class FixtureTests(unittest.TestCase):
 class ArgumentTests(unittest.TestCase):
     def test_arguments_decode_to_the_expected_scvals(self) -> None:
         args = invoke_op("invoke-args").host_function.invoke_contract.args
-        self.assertEqual([kind for kind, _ in args],
-                         ["address", "address", "i128", "bytes", "void"])
+        self.assertEqual(
+            [kind for kind, _ in args], ["address", "address", "i128", "bytes", "void"]
+        )
         self.assertEqual(args[3][1], bytes([0xDE, 0xAD, 0xBE, 0xEF, 0x01]))
 
     def test_invalid_scval_inside_the_vector_is_a_codec_error(self) -> None:
@@ -104,8 +108,9 @@ class ArgumentTests(unittest.TestCase):
 class AuthorizationTests(unittest.TestCase):
     def test_source_account_entry(self) -> None:
         (entry,) = invoke_op("auth-source-account").auth
-        self.assertEqual(entry.credentials.credentials_type,
-                         xdr_codec.SOROBAN_CREDENTIALS_SOURCE_ACCOUNT)
+        self.assertEqual(
+            entry.credentials.credentials_type, xdr_codec.SOROBAN_CREDENTIALS_SOURCE_ACCOUNT
+        )
         self.assertIsNone(entry.credentials.address)
         self.assertEqual(entry.root_invocation.function.function_name, "hello")
         self.assertEqual(entry.root_invocation.sub_invocations, [])
@@ -120,8 +125,9 @@ class AuthorizationTests(unittest.TestCase):
         (inner,) = first.root_invocation.sub_invocations
         self.assertEqual(inner.function.function_name, "inner")
         self.assertEqual(inner.function.args, [("u32", 2)])
-        self.assertEqual(second.credentials.credentials_type,
-                         xdr_codec.SOROBAN_CREDENTIALS_SOURCE_ACCOUNT)
+        self.assertEqual(
+            second.credentials.credentials_type, xdr_codec.SOROBAN_CREDENTIALS_SOURCE_ACCOUNT
+        )
 
     def test_unknown_credentials_discriminant_names_the_value(self) -> None:
         _, raw = load("auth-unknown-credentials-discriminant")

@@ -8,6 +8,7 @@ Asserts:
 - Structural rejections (truncation, trailing bytes, invalid discriminant)
   are rejected by the independent codec.
 """
+
 from __future__ import annotations
 
 import base64
@@ -24,11 +25,7 @@ if str(REPO_ROOT) not in sys.path:
 from tests import operation_xdr, xdr_codec
 
 FIXTURE_PATH = (
-    REPO_ROOT
-    / "protocol-28"
-    / "xdr"
-    / "campaign"
-    / "p28-xdr-operation-create_account.toml"
+    REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-operation-create_account.toml"
 )
 
 INT64_MAX = (1 << 63) - 1
@@ -64,9 +61,7 @@ class OperationCreateAccountTests(unittest.TestCase):
         # Operation assertions
         op = v1.tx.operations[0]
         self.assertIsNone(op.source_account)
-        self.assertEqual(
-            op.body.op_type, operation_xdr.OPERATION_TYPE_CREATE_ACCOUNT
-        )
+        self.assertEqual(op.body.op_type, operation_xdr.OPERATION_TYPE_CREATE_ACCOUNT)
         self.assertEqual(op.body.op_type, 0)
 
         # CreateAccountOp payload assertions
@@ -124,14 +119,10 @@ class OperationCreateAccountTests(unittest.TestCase):
             op,
             body=replace(
                 op.body,
-                operation=replace(
-                    op.body.operation, starting_balance=(1 << 63)
-                ),
+                operation=replace(op.body.operation, starting_balance=(1 << 63)),
             ),
         )
-        invalid_tx_overflow = replace(
-            envelope.v1.tx, operations=[invalid_op_overflow]
-        )
+        invalid_tx_overflow = replace(envelope.v1.tx, operations=[invalid_op_overflow])
         invalid_envelope_overflow = replace(
             envelope,
             v1=replace(envelope.v1, tx=invalid_tx_overflow),
@@ -144,14 +135,10 @@ class OperationCreateAccountTests(unittest.TestCase):
             op,
             body=replace(
                 op.body,
-                operation=replace(
-                    op.body.operation, starting_balance=-(1 << 63) - 1
-                ),
+                operation=replace(op.body.operation, starting_balance=-(1 << 63) - 1),
             ),
         )
-        invalid_tx_underflow = replace(
-            envelope.v1.tx, operations=[invalid_op_underflow]
-        )
+        invalid_tx_underflow = replace(envelope.v1.tx, operations=[invalid_op_underflow])
         invalid_envelope_underflow = replace(
             envelope,
             v1=replace(envelope.v1, tx=invalid_tx_underflow),

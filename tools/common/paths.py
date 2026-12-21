@@ -2,6 +2,7 @@
 
 Prevents tools from overwriting protected input files, archives, directories or devices.
 """
+
 from __future__ import annotations
 
 import os
@@ -62,9 +63,7 @@ def check_target_safety(
         protected = Path(protected_path)
         if is_same_file(target_path, protected):
             if str(target) == str(protected):
-                raise ValueError(
-                    f"refusing to write {target}: it is the same file as {role}"
-                )
+                raise ValueError(f"refusing to write {target}: it is the same file as {role}")
             else:
                 raise ValueError(
                     f"refusing to write {target}: it is the same file as {role} ({protected})"

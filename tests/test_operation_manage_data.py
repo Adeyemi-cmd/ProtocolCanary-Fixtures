@@ -1,4 +1,5 @@
 """Focused tests for the MANAGE_DATA Operation TransactionEnvelope fixture (issue #544)."""
+
 from __future__ import annotations
 
 import base64
@@ -48,7 +49,9 @@ class OperationManageDataFixtureTests(unittest.TestCase):
         self.assertEqual(self.data["category"], "transaction-envelope")
         self.assertIn("`stellar-xdr` 28.0.1", self.text)
         self.assertIn("OperationBody::ManageData", self.text)
-        self.assertIn("/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", self.data["source_reference"])
+        self.assertIn(
+            "/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", self.data["source_reference"]
+        )
 
     def test_manage_data_operation_discriminant_and_fields(self) -> None:
         self.assertEqual(self.decoded.envelope_type, xdr_codec.ENVELOPE_TYPE_TX)

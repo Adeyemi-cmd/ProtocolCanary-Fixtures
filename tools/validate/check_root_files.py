@@ -10,6 +10,7 @@ directories found at the repository root.
 
 Standard library only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,35 +23,37 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Explicit allow-list of legitimate repository root entries.
-DEFAULT_ALLOWLIST: frozenset[str] = frozenset({
-    ".coveragerc",
-    ".git",
-    ".gitattributes",
-    ".github",
-    ".gitignore",
-    "CHANGELOG.md",
-    "CODE_OF_CONDUCT.md",
-    "CONTRIBUTING.md",
-    "LICENSE",
-    "Makefile",
-    "README.md",
-    "SECURITY.md",
-    "assets",
-    "changelog.d",
-    "docs",
-    "protocol-27",
-    "protocol-28",
-    "protocol-29",
-    "pyproject.toml",
-    "requirements-coverage.txt",
-    "requirements-differential.txt",
-    "requirements-ruff.txt",
-    "ruff.toml",
-    "schemas",
-    "tests",
-    "tools",
-    "upstream-matrix.json",
-})
+DEFAULT_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        ".coveragerc",
+        ".git",
+        ".gitattributes",
+        ".github",
+        ".gitignore",
+        "CHANGELOG.md",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "Makefile",
+        "README.md",
+        "SECURITY.md",
+        "assets",
+        "changelog.d",
+        "docs",
+        "protocol-27",
+        "protocol-28",
+        "protocol-29",
+        "pyproject.toml",
+        "requirements-coverage.txt",
+        "requirements-differential.txt",
+        "requirements-ruff.txt",
+        "ruff.toml",
+        "schemas",
+        "tests",
+        "tools",
+        "upstream-matrix.json",
+    }
+)
 
 # Pattern matching protocol pack directories (e.g. protocol-28, protocol-30).
 PROTOCOL_PACK_PATTERN = re.compile(r"^protocol-\d+$")
@@ -112,7 +115,15 @@ def get_root_entries(repo_root: Path | None = None) -> list[str]:
     # Attempt git ls-files if inside a git repository
     try:
         proc = subprocess.run(
-            ["git", "-c", "core.quotePath=false", "ls-files", "--cached", "--others", "--exclude-standard"],
+            [
+                "git",
+                "-c",
+                "core.quotePath=false",
+                "ls-files",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ],
             cwd=repo_root,
             capture_output=True,
             text=True,

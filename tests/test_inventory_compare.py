@@ -15,6 +15,7 @@ guard, standard input) and a comparison against this repository's committed
 
 Run with: python3 -m unittest tests/test_inventory_compare.py
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -165,9 +166,7 @@ class ComparisonTests(unittest.TestCase):
 
     def test_a_fixture_the_engine_discovered_but_the_registry_lacks_is_extra(self) -> None:
         result = compare.compare_inventories(
-            inventory(
-                [engine_fixture("p28-only-engine", surface="rpc", path="rpc/only.toml")]
-            ),
+            inventory([engine_fixture("p28-only-engine", surface="rpc", path="rpc/only.toml")]),
             registry([]),
         )
         self.assertFalse(result["match"])
@@ -284,9 +283,7 @@ class InventoryValidationTests(unittest.TestCase):
         )
 
     def test_a_non_object_is_refused(self) -> None:
-        self.assertEqual(
-            self.problems([]), ["an engine inventory must be a JSON object"]
-        )
+        self.assertEqual(self.problems([]), ["an engine inventory must be a JSON object"])
 
     def test_an_unknown_inventory_version_is_refused(self) -> None:
         problems = self.problems(inventory([], version=2))
@@ -402,9 +399,7 @@ class RegistryValidationTests(unittest.TestCase):
         self.assertEqual(self.problems(registry([])), [])
 
     def test_a_duplicate_fixture_id_is_refused(self) -> None:
-        problems = self.problems(
-            registry([registry_fixture("p28-a"), registry_fixture("p28-a")])
-        )
+        problems = self.problems(registry([registry_fixture("p28-a"), registry_fixture("p28-a")]))
         self.assertTrue(any("appears twice" in p for p in problems), problems)
 
     def test_an_unknown_registry_version_is_refused(self) -> None:
@@ -597,7 +592,10 @@ class CommandLineTests(unittest.TestCase):
         original = sys.stdin
         sys.stdin = io.StringIO("{}")
         try:
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with (
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
                 code = compare.main(["-", str(self.registry_path)])
         finally:
             sys.stdin = original
@@ -659,9 +657,7 @@ class CommandLineTests(unittest.TestCase):
 
     def test_a_duplicate_json_key_exits_two(self) -> None:
         bad = self.tmp / "bad.json"
-        bad.write_text(
-            '{"inventoryVersion": 1, "inventoryVersion": 1}', encoding="utf-8"
-        )
+        bad.write_text('{"inventoryVersion": 1, "inventoryVersion": 1}', encoding="utf-8")
         code, _, err = self.run_tool(str(bad), str(self.registry_path))
         self.assertEqual(code, 2)
         self.assertIn("duplicate object key", err)
@@ -714,9 +710,7 @@ class CommandLineTests(unittest.TestCase):
 
     def test_an_unknown_format_exits_two(self) -> None:
         with self.assertRaises(SystemExit) as caught:
-            self.run_tool(
-                str(self.inventory_path), str(self.registry_path), "--format", "yaml"
-            )
+            self.run_tool(str(self.inventory_path), str(self.registry_path), "--format", "yaml")
         self.assertEqual(caught.exception.code, 2)
 
     def test_a_missing_argument_exits_two(self) -> None:
@@ -766,14 +760,10 @@ class EmptyBaselineTests(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def empty_inventory(self, protocol: int = 29) -> Path:
-        return write_json(
-            self.tmp / "inventory.json", inventory([], protocol=protocol)
-        )
+        return write_json(self.tmp / "inventory.json", inventory([], protocol=protocol))
 
     def test_empty_inventory_reports_fixture_in_generated_registry(self) -> None:
-        code, out, _ = self.run_tool(
-            str(self.empty_inventory()), str(self.registry_path)
-        )
+        code, out, _ = self.run_tool(str(self.empty_inventory()), str(self.registry_path))
         self.assertEqual(code, 1)
         self.assertIn("missing from the engine inventory (1)", out)
         self.assertIn("p29-rpc-version-info-protocol-29", out)

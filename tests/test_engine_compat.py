@@ -1,4 +1,5 @@
 """Run a deterministic fixture-pack archive against a pinned engine binary."""
+
 from __future__ import annotations
 
 import json
@@ -21,9 +22,7 @@ class EngineCommandError(AssertionError):
     """A command failed, with its exit code and captured output preserved."""
 
 
-def run_checked(
-    command: list[str], cwd: Path | None = None
-) -> subprocess.CompletedProcess[str]:
+def run_checked(command: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         command,
         cwd=cwd,
@@ -49,9 +48,7 @@ class EngineCompatibilityTests(unittest.TestCase):
     def test_built_archive_passes_pinned_engine(self) -> None:
         engine = Path(ENGINE_BIN or "")
         self.assertTrue(engine.is_file(), f"engine binary does not exist: {engine}")
-        self.assertTrue(
-            os.access(engine, os.X_OK), f"engine binary is not executable: {engine}"
-        )
+        self.assertTrue(os.access(engine, os.X_OK), f"engine binary is not executable: {engine}")
 
         with tempfile.TemporaryDirectory(prefix="canary-engine-compat-") as directory:
             work = Path(directory)

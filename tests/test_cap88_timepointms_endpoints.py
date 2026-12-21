@@ -12,6 +12,7 @@ Asserts:
 - Structural rejections (truncation, trailing bytes, invalid discriminants)
   are rejected by both decoders.
 """
+
 from __future__ import annotations
 
 import base64
@@ -77,12 +78,8 @@ class Cap88TimePointMsEndpointsTests(unittest.TestCase):
             signed_ms.lc_value_signature.node_id.key_type,
             xdr_codec.PUBLIC_KEY_TYPE_ED25519,
         )
-        self.assertEqual(
-            signed_ms.lc_value_signature.node_id.ed25519, bytes([0x66]) * 32
-        )
-        self.assertEqual(
-            signed_ms.lc_value_signature.signature, bytes([0x55]) * 64
-        )
+        self.assertEqual(signed_ms.lc_value_signature.node_id.ed25519, bytes([0x66]) * 32)
+        self.assertEqual(signed_ms.lc_value_signature.signature, bytes([0x55]) * 64)
 
         # Exact byte roundtrip with both encoders
         self.assertEqual(raw, xdr_codec.encode_stellar_value(decoded))
@@ -125,12 +122,8 @@ class Cap88TimePointMsEndpointsTests(unittest.TestCase):
             proposed_ms.lc_value_signature.node_id.key_type,
             xdr_codec.PUBLIC_KEY_TYPE_ED25519,
         )
-        self.assertEqual(
-            proposed_ms.lc_value_signature.node_id.ed25519, bytes([0x66]) * 32
-        )
-        self.assertEqual(
-            proposed_ms.lc_value_signature.signature, bytes([0x55]) * 64
-        )
+        self.assertEqual(proposed_ms.lc_value_signature.node_id.ed25519, bytes([0x66]) * 32)
+        self.assertEqual(proposed_ms.lc_value_signature.signature, bytes([0x55]) * 64)
 
         # Exact byte roundtrip with both encoders
         self.assertEqual(raw, xdr_codec.encode_stellar_value(decoded))
@@ -170,12 +163,8 @@ class Cap88TimePointMsEndpointsTests(unittest.TestCase):
             signed_ms.lc_value_signature.node_id.key_type,
             xdr_codec.PUBLIC_KEY_TYPE_ED25519,
         )
-        self.assertEqual(
-            signed_ms.lc_value_signature.node_id.ed25519, bytes([0x66]) * 32
-        )
-        self.assertEqual(
-            signed_ms.lc_value_signature.signature, bytes([0x55]) * 64
-        )
+        self.assertEqual(signed_ms.lc_value_signature.node_id.ed25519, bytes([0x66]) * 32)
+        self.assertEqual(signed_ms.lc_value_signature.signature, bytes([0x55]) * 64)
 
         # Exact byte roundtrip with both encoders
         self.assertEqual(raw, xdr_codec.encode_stellar_value(decoded))
@@ -218,12 +207,8 @@ class Cap88TimePointMsEndpointsTests(unittest.TestCase):
             proposed_ms.lc_value_signature.node_id.key_type,
             xdr_codec.PUBLIC_KEY_TYPE_ED25519,
         )
-        self.assertEqual(
-            proposed_ms.lc_value_signature.node_id.ed25519, bytes([0x66]) * 32
-        )
-        self.assertEqual(
-            proposed_ms.lc_value_signature.signature, bytes([0x55]) * 64
-        )
+        self.assertEqual(proposed_ms.lc_value_signature.node_id.ed25519, bytes([0x66]) * 32)
+        self.assertEqual(proposed_ms.lc_value_signature.signature, bytes([0x55]) * 64)
 
         # Exact byte roundtrip with both encoders
         self.assertEqual(raw, xdr_codec.encode_stellar_value(decoded))
@@ -254,19 +239,27 @@ class Cap88TimePointMsEndpointsTests(unittest.TestCase):
                     with self.assertRaises(xdr_codec.XdrCodecError):
                         decoder(raw[:-4])
 
-                with self.subTest(fixture=path.name, decoder=decoder_name, case="truncation_interior"):
+                with self.subTest(
+                    fixture=path.name, decoder=decoder_name, case="truncation_interior"
+                ):
                     with self.assertRaises(xdr_codec.XdrCodecError):
                         decoder(raw[:40])
 
-                with self.subTest(fixture=path.name, decoder=decoder_name, case="trailing_bytes_1"):
+                with self.subTest(
+                    fixture=path.name, decoder=decoder_name, case="trailing_bytes_1"
+                ):
                     with self.assertRaises(xdr_codec.XdrCodecError):
                         decoder(raw + b"\x00")
 
-                with self.subTest(fixture=path.name, decoder=decoder_name, case="trailing_bytes_4"):
+                with self.subTest(
+                    fixture=path.name, decoder=decoder_name, case="trailing_bytes_4"
+                ):
                     with self.assertRaises(xdr_codec.XdrCodecError):
                         decoder(raw + b"\x00\x00\x00\x00")
 
-                with self.subTest(fixture=path.name, decoder=decoder_name, case="invalid_discriminant"):
+                with self.subTest(
+                    fixture=path.name, decoder=decoder_name, case="invalid_discriminant"
+                ):
                     # Offset 40..44 is the ext discriminant in these fixtures (32 bytes hash + 8 bytes close_time + 4 bytes upgrades length 0)
                     mutated = bytearray(raw)
                     mutated[40:44] = (99).to_bytes(4, "big")
@@ -289,9 +282,7 @@ class Cap88TimePointMsEndpointsTests(unittest.TestCase):
                 signed,
                 ext=replace(
                     signed.ext,
-                    signed_ms_value=replace(
-                        signed.ext.signed_ms_value, close_time_ms=1 << 64
-                    ),
+                    signed_ms_value=replace(signed.ext.signed_ms_value, close_time_ms=1 << 64),
                 ),
             )
             with self.subTest(encoder=encoder_name, case="overflow_signed"):
@@ -303,9 +294,7 @@ class Cap88TimePointMsEndpointsTests(unittest.TestCase):
                 signed,
                 ext=replace(
                     signed.ext,
-                    signed_ms_value=replace(
-                        signed.ext.signed_ms_value, close_time_ms=-1
-                    ),
+                    signed_ms_value=replace(signed.ext.signed_ms_value, close_time_ms=-1),
                 ),
             )
             with self.subTest(encoder=encoder_name, case="negative_signed"):
@@ -334,9 +323,7 @@ class Cap88TimePointMsEndpointsTests(unittest.TestCase):
                 proposed,
                 ext=replace(
                     proposed.ext,
-                    proposed_ms_value=replace(
-                        proposed.ext.proposed_ms_value, close_time_ms=-1
-                    ),
+                    proposed_ms_value=replace(proposed.ext.proposed_ms_value, close_time_ms=-1),
                 ),
             )
             with self.subTest(encoder=encoder_name, case="negative_proposed"):

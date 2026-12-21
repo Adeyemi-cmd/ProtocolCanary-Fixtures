@@ -39,6 +39,7 @@ Usage:
 
 Requires Python 3.11+ and nothing outside the standard library.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -185,8 +186,7 @@ def run(
     fixtures, problems = structural_check(pack)
     if problems:
         raise RecordError(
-            "the pack does not validate, so no record was written:\n  "
-            + "\n  ".join(problems)
+            "the pack does not validate, so no record was written:\n  " + "\n  ".join(problems)
         )
     if not fixtures:
         raise RecordError(f"{pack} holds no fixture to record")
@@ -194,9 +194,7 @@ def run(
     checked_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     verifier_version = version if version else git_revision(REPO_ROOT)
     records = {
-        fixture_id: build_record(
-            fixture_id, sha256_of(path), checked_at, verifier_version
-        )
+        fixture_id: build_record(fixture_id, sha256_of(path), checked_at, verifier_version)
         for fixture_id, path in fixtures
     }
 

@@ -10,6 +10,7 @@ Classifies records as:
 
 Fails with exit code 1 when --strict is passed and stale records exist.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,9 +24,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-ISO_INSTANT_RE = re.compile(
-    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$"
-)
+ISO_INSTANT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
 
 
 class FreshnessFormatError(Exception):
@@ -65,9 +64,7 @@ def parse_checked_at(value: object, now: datetime | None = None) -> datetime:
     try:
         if fraction:
             micros = int(fraction[:6].ljust(6, "0"))
-            dt = datetime.strptime(head, "%Y-%m-%dT%H:%M:%S").replace(
-                microsecond=micros
-            )
+            dt = datetime.strptime(head, "%Y-%m-%dT%H:%M:%S").replace(microsecond=micros)
         else:
             dt = datetime.strptime(head, "%Y-%m-%dT%H:%M:%S")
     except ValueError as exc:
@@ -187,8 +184,13 @@ def format_table(results: list[RecordFreshness]) -> str:
     sep = "-" * len(header)
     rows = [sep, header, sep]
 
-    for r in sorted(results, key=lambda x: (x.status != "stale", x.status != "aging", -x.age_days, x.fixture_id)):
-        rows.append(f"{r.fixture_id:<{max_id_len}}  {r.checked_at_str:<{max_cat_len}}  {r.age_days:>10}  {r.status:<8}")
+    for r in sorted(
+        results,
+        key=lambda x: (x.status != "stale", x.status != "aging", -x.age_days, x.fixture_id),
+    ):
+        rows.append(
+            f"{r.fixture_id:<{max_id_len}}  {r.checked_at_str:<{max_cat_len}}  {r.age_days:>10}  {r.status:<8}"
+        )
 
     rows.append(sep)
     return "\n".join(rows)
@@ -241,7 +243,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.strict and stale_count > 0:
-        print(f"\nERROR: --strict enabled and {stale_count} stale record(s) found.", file=sys.stderr)
+        print(
+            f"\nERROR: --strict enabled and {stale_count} stale record(s) found.", file=sys.stderr
+        )
         return 1
 
     return 0

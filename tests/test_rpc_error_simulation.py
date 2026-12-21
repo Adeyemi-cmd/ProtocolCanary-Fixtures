@@ -28,6 +28,7 @@ does not ship ``schemas/rpc-error.schema.json``, so the schema used here is
 defined in this module from the JSON-RPC 2.0 and RFC 9110 rules and is run
 with the repository's own jsonschema_lite engine).
 """
+
 from __future__ import annotations
 
 import json
@@ -136,7 +137,9 @@ class ReplayServer:
         ThreadingHTTPServer.daemon_threads = True
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         # A short poll interval keeps shutdown() from waiting half a second per server.
-        threading.Thread(target=lambda: self._server.serve_forever(poll_interval=0.01), daemon=True).start()
+        threading.Thread(
+            target=lambda: self._server.serve_forever(poll_interval=0.01), daemon=True
+        ).start()
         return self
 
     def __exit__(self, *exc: object) -> bool:
@@ -164,7 +167,10 @@ class VectorFileTests(unittest.TestCase):
         for url in (VECTORS["sources"]["contract"], VECTORS["sources"]["engine_client"]):
             self.assertIn(VECTORS["sources"]["engine_commit"], url)
         policy = VECTORS["retry_policy"]
-        self.assertEqual((policy["max_attempts"], policy["base_delay_ms"], policy["backoff"]), (MAX_ATTEMPTS, 200, "linear"))
+        self.assertEqual(
+            (policy["max_attempts"], policy["base_delay_ms"], policy["backoff"]),
+            (MAX_ATTEMPTS, 200, "linear"),
+        )
         self.assertEqual(policy["retried_classes"], [RETRIED_CLASS])
 
     def test_every_vector_is_complete_and_ids_are_unique(self) -> None:
@@ -173,7 +179,10 @@ class VectorFileTests(unittest.TestCase):
         for vector in VECTORS["vectors"]:
             with self.subTest(vector=vector["id"]):
                 self.assertRegex(vector["id"], r"^[a-z0-9][a-z0-9-]*$")
-                self.assertEqual(set(vector), {"id", "summary", "ca01_row", "responses", "engine", "capture_live"})
+                self.assertEqual(
+                    set(vector),
+                    {"id", "summary", "ca01_row", "responses", "engine", "capture_live"},
+                )
                 self.assertTrue(vector["responses"])
                 for step in vector["responses"]:
                     self.assertIsInstance(step["http_status"], int)
@@ -216,7 +225,11 @@ class VectorFileTests(unittest.TestCase):
                 if vector["ca01_row"].startswith("JSON-RPC"):
                     self.assertEqual(klass, "application")
                     self.assertFalse(vector["engine"]["retried"])
-                if vector["ca01_row"] in {"HTTP 429", "Timeout", "Transport error, HTTP 5xx, TLS failure"}:
+                if vector["ca01_row"] in {
+                    "HTTP 429",
+                    "Timeout",
+                    "Transport error, HTTP 5xx, TLS failure",
+                }:
                     self.assertEqual(klass, "transport")
                     self.assertTrue(vector["engine"]["retried"])
 
@@ -236,7 +249,9 @@ class CaptureToolClassificationTests(unittest.TestCase):
                         self.assertNotIn(needle, message)
                 else:
                     result = call(server)
-                    problems = capture_live.evaluate_asserts([{"kind": "field-exists", "field": "x"}], result)
+                    problems = capture_live.evaluate_asserts(
+                        [{"kind": "field-exists", "field": "x"}], result
+                    )
                     for needle in expectation["evaluate_problem_contains"]:
                         self.assertTrue(any(needle in problem for problem in problems), problems)
                 self.assertGreaterEqual(len(server.requests), 1)
@@ -271,7 +286,9 @@ class CaptureToolClassificationTests(unittest.TestCase):
 
 class RateLimitSequenceTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.vector = next(v for v in VECTORS["vectors"] if v["id"] == "rate-limited-then-recovers")
+        self.vector = next(
+            v for v in VECTORS["vectors"] if v["id"] == "rate-limited-then-recovers"
+        )
 
     def test_the_tool_surfaces_every_429_and_then_the_recovered_answer(self) -> None:
         # capture_live makes one call per method and does not retry; the engine
@@ -298,7 +315,9 @@ class RateLimitSequenceTests(unittest.TestCase):
         with ReplayServer(self.vector["responses"]) as server:
             capture_error(server)
         request = server.requests[0]
-        self.assertEqual((request["jsonrpc"], request["method"], request["id"]), ("2.0", "getNetwork", 1))
+        self.assertEqual(
+            (request["jsonrpc"], request["method"], request["id"]), ("2.0", "getNetwork", 1)
+        )
         self.assertNotIn("params", request)
 
 
@@ -324,7 +343,9 @@ class UnrecognizedErrorFormatTests(unittest.TestCase):
                 self.assertIn("JSON-RPC error", message)
 
     def test_an_error_next_to_a_result_is_still_an_error(self) -> None:
-        message = self.play({"jsonrpc": "2.0", "id": 1, "error": {"code": 1, "message": "x"}, "result": {"a": 1}})
+        message = self.play(
+            {"jsonrpc": "2.0", "id": 1, "error": {"code": 1, "message": "x"}, "result": {"a": 1}}
+        )
         self.assertIn("JSON-RPC error", message)
 
     def test_shapes_that_are_not_json_rpc_at_all_are_errors(self) -> None:
@@ -342,7 +363,9 @@ class UnrecognizedErrorFormatTests(unittest.TestCase):
         self.assertIn("does not match", message)
 
     def test_a_non_object_result_cannot_be_asserted_on(self) -> None:
-        with ReplayServer([{"http_status": 200, "body_json": {"jsonrpc": "2.0", "id": 1, "result": "ok"}}]) as server:
+        with ReplayServer(
+            [{"http_status": 200, "body_json": {"jsonrpc": "2.0", "id": 1, "result": "ok"}}]
+        ) as server:
             result = call(server)
         problems = capture_live.evaluate_asserts([{"kind": "field-exists", "field": "x"}], result)
         self.assertEqual(len(problems), 1)
@@ -350,12 +373,13 @@ class UnrecognizedErrorFormatTests(unittest.TestCase):
 
     def test_other_http_statuses_are_transport_errors_not_results(self) -> None:
         for status in (400, 403, 404, 429, 500, 502, 503):
-            with self.subTest(status=status), ReplayServer([{"http_status": status, "body_text": "no"}]) as server:
+            with (
+                self.subTest(status=status),
+                ReplayServer([{"http_status": status, "body_text": "no"}]) as server,
+            ):
                 message = capture_error(server)
                 self.assertIn(f"HTTP {status}", message)
                 self.assertNotIn("JSON-RPC error", message)
-
-
 
 
 # JSON-RPC 2.0 section 5.1: the error code is an integer and the message is a
@@ -589,16 +613,39 @@ class RateLimitAndJsonRpcErrorSchemaTests(unittest.TestCase):
 
     def test_the_file_schema_rejects_broken_documents(self) -> None:
         mutations = (
-            (lambda data: data.__setitem__("schema", "rpc-error-simulation-vectors/2"), "$.schema"),
-            (lambda data: data["sources"].__setitem__("engine_commit", "HEAD"), "does not match pattern"),
-            (lambda data: data["sources"].pop("engine_commit"), "missing required property 'engine_commit'"),
+            (
+                lambda data: data.__setitem__("schema", "rpc-error-simulation-vectors/2"),
+                "$.schema",
+            ),
+            (
+                lambda data: data["sources"].__setitem__("engine_commit", "HEAD"),
+                "does not match pattern",
+            ),
+            (
+                lambda data: data["sources"].pop("engine_commit"),
+                "missing required property 'engine_commit'",
+            ),
             (lambda data: data["retry_policy"].__setitem__("max_attempts", 0), "less than 1"),
             (lambda data: data["retry_policy"].__setitem__("backoff", "random"), "is not one of"),
             (lambda data: data["retry_policy"].__setitem__("retried_classes", []), "fewer than 1"),
-            (lambda data: data["vectors"][0].__setitem__("surprise", True), "unexpected property 'surprise'"),
-            (lambda data: data["vectors"][0]["responses"][0].pop("http_status"), "missing required property 'http_status'"),
-            (lambda data: data["vectors"][0]["responses"][0].__setitem__("http_status", "429"), "expected integer"),
-            (lambda data: data["vectors"][0]["responses"][0]["headers"].__setitem__("Retry-After", 1), "expected string"),
+            (
+                lambda data: data["vectors"][0].__setitem__("surprise", True),
+                "unexpected property 'surprise'",
+            ),
+            (
+                lambda data: data["vectors"][0]["responses"][0].pop("http_status"),
+                "missing required property 'http_status'",
+            ),
+            (
+                lambda data: data["vectors"][0]["responses"][0].__setitem__("http_status", "429"),
+                "expected integer",
+            ),
+            (
+                lambda data: data["vectors"][0]["responses"][0]["headers"].__setitem__(
+                    "Retry-After", 1
+                ),
+                "expected string",
+            ),
         )
         for mutate, expected in mutations:
             with self.subTest(expected=expected):
@@ -654,7 +701,11 @@ class RateLimitAndJsonRpcErrorSchemaTests(unittest.TestCase):
         checked = 0
         for vector, step in response_steps("body_json"):
             error = step["body_json"].get("error") if isinstance(step["body_json"], dict) else None
-            if not isinstance(error, dict) or not isinstance(error.get("code"), int) or not isinstance(error.get("message"), str):
+            if (
+                not isinstance(error, dict)
+                or not isinstance(error.get("code"), int)
+                or not isinstance(error.get("message"), str)
+            ):
                 continue
             checked += 1
             with self.subTest(vector=vector["id"]):
@@ -671,13 +722,33 @@ class RateLimitAndJsonRpcErrorSchemaTests(unittest.TestCase):
     def test_the_schema_rejects_error_objects_that_break_the_json_rpc_rules(self) -> None:
         broken = (
             ("missing code", {"jsonrpc": "2.0", "id": 1, "error": {"message": "boom"}}),
-            ("code as text", {"jsonrpc": "2.0", "id": 1, "error": {"code": "-32601", "message": "method not found"}}),
-            ("empty message", {"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": ""}}),
+            (
+                "code as text",
+                {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "error": {"code": "-32601", "message": "method not found"},
+                },
+            ),
+            (
+                "empty message",
+                {"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": ""}},
+            ),
             ("error as text", {"jsonrpc": "2.0", "id": 1, "error": "boom"}),
             ("error as null", {"jsonrpc": "2.0", "id": 1, "error": None}),
             ("error as list", {"jsonrpc": "2.0", "id": 1, "error": [{"code": 1}]}),
-            ("wrong version", {"jsonrpc": "1.0", "id": 1, "error": {"code": -32601, "message": "method not found"}}),
-            ("unexpected member", {"jsonrpc": "2.0", "id": 1, "error": {"code": 1, "message": "x", "retry": True}}),
+            (
+                "wrong version",
+                {
+                    "jsonrpc": "1.0",
+                    "id": 1,
+                    "error": {"code": -32601, "message": "method not found"},
+                },
+            ),
+            (
+                "unexpected member",
+                {"jsonrpc": "2.0", "id": 1, "error": {"code": 1, "message": "x", "retry": True}},
+            ),
         )
         for label, payload in broken:
             with self.subTest(case=label):

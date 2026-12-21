@@ -131,6 +131,7 @@ instead of being silently accepted:
   other entries' ``ext``, and the embedded ``SCVal`` key/value decoded in full by
   ``tests/scval_xdr.py`` (every ScVal arm that module implements).
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -293,7 +294,9 @@ class ContractExecutableExternalRef:
 class ContractExecutable:
     executable_type: int
     wasm_hash: bytes | None = None  # for CONTRACT_EXECUTABLE_WASM (32 bytes)
-    external_ref: ContractExecutableExternalRef | None = None  # for CONTRACT_EXECUTABLE_EXTERNAL_REF
+    external_ref: ContractExecutableExternalRef | None = (
+        None  # for CONTRACT_EXECUTABLE_EXTERNAL_REF
+    )
 
 
 # ------------------------------------------- TransactionEnvelope data models
@@ -712,7 +715,9 @@ class InvokeHostFunctionOp:
 class OperationBody:
     op_type: int  # OperationType
     payment: PaymentOp | None = None  # for OPERATION_TYPE_PAYMENT
-    invoke_host_function: InvokeHostFunctionOp | None = None  # for OPERATION_TYPE_INVOKE_HOST_FUNCTION
+    invoke_host_function: InvokeHostFunctionOp | None = (
+        None  # for OPERATION_TYPE_INVOKE_HOST_FUNCTION
+    )
     operation: Any | None = None  # selected payload from tests/operation_xdr.py
 
 
@@ -844,6 +849,7 @@ class TransactionEnvelope:
 
 # ---------------------------------------------------------------- Wire Buffer
 
+
 class XdrReader:
     def __init__(self, data: bytes) -> None:
         self.data = data
@@ -862,36 +868,36 @@ class XdrReader:
 
     def read_int32(self) -> int:
         self._require(4, "int32")
-        val = struct.unpack(">i", self.data[self.pos:self.pos + 4])[0]
+        val = struct.unpack(">i", self.data[self.pos : self.pos + 4])[0]
         self.pos += 4
         return val
 
     def read_int64(self) -> int:
         self._require(8, "int64")
-        val = struct.unpack(">q", self.data[self.pos:self.pos + 8])[0]
+        val = struct.unpack(">q", self.data[self.pos : self.pos + 8])[0]
         self.pos += 8
         return val
 
     def read_uint32(self) -> int:
         self._require(4, "uint32")
-        val = struct.unpack(">I", self.data[self.pos:self.pos + 4])[0]
+        val = struct.unpack(">I", self.data[self.pos : self.pos + 4])[0]
         self.pos += 4
         return val
 
     def read_uint64(self) -> int:
         self._require(8, "uint64")
-        val = struct.unpack(">Q", self.data[self.pos:self.pos + 8])[0]
+        val = struct.unpack(">Q", self.data[self.pos : self.pos + 8])[0]
         self.pos += 8
         return val
 
     def read_fixed_opaque(self, n: int) -> bytes:
         self._require(n, f"fixed opaque ({n} bytes)")
-        raw = self.data[self.pos:self.pos + n]
+        raw = self.data[self.pos : self.pos + n]
         self.pos += n
         padding = (4 - (n % 4)) % 4
         if padding > 0:
             self._require(padding, "padding")
-            pad_bytes = self.data[self.pos:self.pos + padding]
+            pad_bytes = self.data[self.pos : self.pos + padding]
             if pad_bytes != b"\x00" * padding:
                 raise XdrCodecError(
                     f"non-zero padding in fixed opaque: expected zeros, got {pad_bytes!r}"
@@ -902,16 +908,14 @@ class XdrReader:
     def read_var_opaque(self, max_length: int | None = None) -> bytes:
         length = self.read_uint32()
         if max_length is not None and length > max_length:
-            raise XdrCodecError(
-                f"length prefix {length} exceeds maximum allowed {max_length}"
-            )
+            raise XdrCodecError(f"length prefix {length} exceeds maximum allowed {max_length}")
         self._require(length, f"var opaque payload ({length} bytes)")
-        raw = self.data[self.pos:self.pos + length]
+        raw = self.data[self.pos : self.pos + length]
         self.pos += length
         padding = (4 - (length % 4)) % 4
         if padding > 0:
             self._require(padding, "var opaque padding")
-            pad_bytes = self.data[self.pos:self.pos + padding]
+            pad_bytes = self.data[self.pos : self.pos + padding]
             if pad_bytes != b"\x00" * padding:
                 raise XdrCodecError(
                     f"non-zero padding in variable-length opaque: got {pad_bytes!r}"
@@ -941,9 +945,7 @@ class XdrWriter:
     @staticmethod
     def _check_int(val: int, name: str, bits: int, signed: bool) -> None:
         if isinstance(val, bool) or not isinstance(val, int):
-            raise XdrCodecError(
-                f"{name} value must be an int, got {type(val).__name__}"
-            )
+            raise XdrCodecError(f"{name} value must be an int, got {type(val).__name__}")
         if signed:
             low = -(1 << (bits - 1))
             high = (1 << (bits - 1)) - 1
@@ -984,9 +986,7 @@ class XdrWriter:
 
     def write_var_opaque(self, data: bytes, max_length: int | None = None) -> None:
         if max_length is not None and len(data) > max_length:
-            raise XdrCodecError(
-                f"length {len(data)} exceeds maximum allowed {max_length}"
-            )
+            raise XdrCodecError(f"length {len(data)} exceeds maximum allowed {max_length}")
         self.write_uint32(len(data))
         self.write_fixed_opaque(data)
 
@@ -999,6 +999,7 @@ class XdrWriter:
 
 
 # ------------------------------------------------------------ Helpers
+
 
 def _decode_public_key(reader: XdrReader) -> PublicKey:
     pk_type = reader.read_int32()
@@ -1114,6 +1115,7 @@ def _encode_sc_address(writer: XdrWriter, addr: SCAddress) -> None:
 
 # ------------------------------------------- TransactionEnvelope helpers
 
+
 def _read_optional_flag(reader: XdrReader, field_name: str) -> bool:
     flag = reader.read_int32()
     if flag not in (0, 1):
@@ -1128,9 +1130,7 @@ def _write_optional_flag(writer: XdrWriter, present: bool) -> None:
 def _read_vector_length(reader: XdrReader, max_length: int, field_name: str) -> int:
     count = reader.read_uint32()
     if count > max_length:
-        raise XdrCodecError(
-            f"{field_name} length prefix {count} exceeds maximum {max_length}"
-        )
+        raise XdrCodecError(f"{field_name} length prefix {count} exceeds maximum {max_length}")
     return count
 
 
@@ -1342,7 +1342,9 @@ def _decode_asset(reader: XdrReader) -> Asset:
     elif asset_type == ASSET_TYPE_CREDIT_ALPHANUM4:
         asset_code = reader.read_fixed_opaque(4)
         issuer = _decode_public_key(reader)
-        return Asset(asset_type=asset_type, alpha_num4=AlphaNum4(asset_code=asset_code, issuer=issuer))
+        return Asset(
+            asset_type=asset_type, alpha_num4=AlphaNum4(asset_code=asset_code, issuer=issuer)
+        )
     elif asset_type == ASSET_TYPE_CREDIT_ALPHANUM12:
         asset_code = reader.read_fixed_opaque(12)
         issuer = _decode_public_key(reader)
@@ -1438,10 +1440,14 @@ def _encode_contract_id_preimage(writer: XdrWriter, preimage: ContractIDPreimage
             raise XdrCodecError("asset required for CONTRACT_ID_PREIMAGE_FROM_ASSET")
         _encode_asset(writer, preimage.asset)
     else:
-        raise XdrCodecError(f"unknown ContractIDPreimageType discriminant: {preimage.preimage_type}")
+        raise XdrCodecError(
+            f"unknown ContractIDPreimageType discriminant: {preimage.preimage_type}"
+        )
 
 
-def _decode_create_contract_args(reader: XdrReader, with_constructor_args: bool) -> CreateContractArgs:
+def _decode_create_contract_args(
+    reader: XdrReader, with_constructor_args: bool
+) -> CreateContractArgs:
     preimage = _decode_contract_id_preimage(reader)
     executable = _decode_contract_executable(reader)
     constructor_args = _decode_scval_vector(reader) if with_constructor_args else None
@@ -1689,8 +1695,7 @@ def _decode_operation(reader: XdrReader) -> Operation:
         body = OperationBody(op_type=op_type, operation=payload)
     else:
         raise XdrCodecError(
-            f"unsupported OperationType arm: {op_type} is not implemented by the "
-            "independent codec"
+            f"unsupported OperationType arm: {op_type} is not implemented by the independent codec"
         )
     return Operation(source_account=source_account, body=body)
 
@@ -1710,7 +1715,9 @@ def _encode_operation(writer: XdrWriter, op: Operation) -> None:
     elif op.body.op_type == OPERATION_TYPE_INVOKE_HOST_FUNCTION:
         invoke = op.body.invoke_host_function
         if invoke is None:
-            raise XdrCodecError("invoke_host_function required for OPERATION_TYPE_INVOKE_HOST_FUNCTION")
+            raise XdrCodecError(
+                "invoke_host_function required for OPERATION_TYPE_INVOKE_HOST_FUNCTION"
+            )
         _encode_host_function(writer, invoke.host_function)
         _encode_authorization_entries(writer, invoke.auth)
     elif operation_xdr.supports_operation_type(op.body.op_type):
@@ -1741,9 +1748,7 @@ def _decode_operations(reader: XdrReader) -> list:
 
 def _encode_operations(writer: XdrWriter, operations: list) -> None:
     if len(operations) > MAX_OPS_PER_TX:
-        raise XdrCodecError(
-            f"operations count {len(operations)} exceeds maximum {MAX_OPS_PER_TX}"
-        )
+        raise XdrCodecError(f"operations count {len(operations)} exceeds maximum {MAX_OPS_PER_TX}")
     writer.write_uint32(len(operations))
     for op in operations:
         _encode_operation(writer, op)
@@ -1756,9 +1761,7 @@ def _decode_signatures(reader: XdrReader) -> list:
 
 def _encode_signatures(writer: XdrWriter, signatures: list) -> None:
     if len(signatures) > MAX_SIGNATURES:
-        raise XdrCodecError(
-            f"signatures count {len(signatures)} exceeds maximum {MAX_SIGNATURES}"
-        )
+        raise XdrCodecError(f"signatures count {len(signatures)} exceeds maximum {MAX_SIGNATURES}")
     writer.write_uint32(len(signatures))
     for sig in signatures:
         _encode_decorated_signature(writer, sig)
@@ -1769,9 +1772,7 @@ def _decode_soroban_transaction_data(reader: XdrReader) -> SorobanTransactionDat
     if ext_type == 0:
         data_ext = SorobanTransactionDataExt(ext_type=ext_type)
     elif ext_type == 1:
-        entry_count = _read_vector_length(
-            reader, MAX_OPS_PER_TX, "archivedSorobanEntries"
-        )
+        entry_count = _read_vector_length(reader, MAX_OPS_PER_TX, "archivedSorobanEntries")
         entries = [reader.read_uint32() for _ in range(entry_count)]
         data_ext = SorobanTransactionDataExt(
             ext_type=ext_type, resource_ext=SorobanResourcesExtV0(archived_soroban_entries=entries)
@@ -2005,7 +2006,9 @@ def _decode_transaction(reader: XdrReader) -> Transaction:
     if ext_type == 0:
         ext = TransactionExt(ext_type=ext_type)
     elif ext_type == 1:
-        ext = TransactionExt(ext_type=ext_type, soroban_data=_decode_soroban_transaction_data(reader))
+        ext = TransactionExt(
+            ext_type=ext_type, soroban_data=_decode_soroban_transaction_data(reader)
+        )
     else:
         raise XdrCodecError(
             f"unsupported Transaction ext arm: {ext_type} is not implemented by the "
@@ -2084,9 +2087,7 @@ def _decode_fee_bump_transaction(reader: XdrReader) -> FeeBumpTransaction:
             f"unsupported FeeBumpTransaction ext arm: {ext_type} is not implemented by "
             "the independent codec"
         )
-    return FeeBumpTransaction(
-        fee_source=fee_source, fee=fee, inner_tx=inner_tx, ext_type=ext_type
-    )
+    return FeeBumpTransaction(fee_source=fee_source, fee=fee, inner_tx=inner_tx, ext_type=ext_type)
 
 
 def _encode_fee_bump_transaction(writer: XdrWriter, tx: FeeBumpTransaction) -> None:
@@ -2116,6 +2117,7 @@ def _encode_fee_bump_transaction_envelope(
 
 
 # ------------------------------------------------- StellarValue Codec
+
 
 def decode_stellar_value(raw: bytes) -> StellarValue:
     reader = XdrReader(raw)
@@ -2238,9 +2240,7 @@ def _write_stellar_value(writer: XdrWriter, val: StellarValue) -> None:
     elif val.ext.ext_type == STELLAR_VALUE_EMPTY_TX_SET_MS:
         proposed_ms = val.ext.proposed_ms_value
         if proposed_ms is None:
-            raise XdrCodecError(
-                "proposed_ms_value required for STELLAR_VALUE_EMPTY_TX_SET_MS"
-            )
+            raise XdrCodecError("proposed_ms_value required for STELLAR_VALUE_EMPTY_TX_SET_MS")
         if (
             not isinstance(proposed_ms.close_time_ms, int)
             or isinstance(proposed_ms.close_time_ms, bool)
@@ -2406,6 +2406,7 @@ def encode_ledger_close_meta(meta: LedgerCloseMeta) -> bytes:
 
 # --------------------------------------------- ContractExecutable Codec
 
+
 def _decode_contract_executable(reader: XdrReader) -> ContractExecutable:
     exec_type = reader.read_int32()
     if exec_type == CONTRACT_EXECUTABLE_WASM:
@@ -2454,6 +2455,7 @@ def encode_contract_executable(val: ContractExecutable) -> bytes:
 
 
 # ------------------------------------------- TransactionEnvelope Codec
+
 
 def decode_transaction_envelope(raw: bytes) -> TransactionEnvelope:
     reader = XdrReader(raw)
@@ -2508,6 +2510,7 @@ def encode_transaction_envelope(val: TransactionEnvelope) -> bytes:
 # (106-110), ContractDataEntry (490-497), ContractDataDurability (485-488),
 # ContractCodeEntry (513-528) and TTLEntry (530-534). Extension arms other
 # than the ones listed in the coverage boundary above are rejected rather than guessed.
+
 
 def _decode_scval_used(reader: XdrReader) -> tuple[str, Any]:
     """Decode a full ``SCVal`` at the reader's position, through ``tests/scval_xdr.py``."""
@@ -2578,8 +2581,10 @@ def _decode_account_entry_ext_v2(reader: XdrReader) -> AccountEntryExtensionV2:
     v = _decode_union_v(reader, "AccountEntryExtensionV2.ext", (0, 3))
     v3 = _decode_account_entry_ext_v3(reader) if v == 3 else None
     return AccountEntryExtensionV2(
-        num_sponsored=num_sponsored, num_sponsoring=num_sponsoring,
-        signer_sponsoring_ids=ids, v3=v3,
+        num_sponsored=num_sponsored,
+        num_sponsoring=num_sponsoring,
+        signer_sponsoring_ids=ids,
+        v3=v3,
     )
 
 
@@ -2678,7 +2683,9 @@ def _decode_account_entry(reader: XdrReader) -> AccountEntry:
     balance = reader.read_int64()
     seq_num = reader.read_int64()
     num_sub_entries = reader.read_uint32()
-    inflation_dest = _decode_public_key(reader) if _read_optional_flag(reader, "inflationDest") else None
+    inflation_dest = (
+        _decode_public_key(reader) if _read_optional_flag(reader, "inflationDest") else None
+    )
     flags = reader.read_uint32()
     home_domain = reader.read_string(32)
     thresholds = reader.read_fixed_opaque(4)
@@ -2688,7 +2695,11 @@ def _decode_account_entry(reader: XdrReader) -> AccountEntry:
         key_type = reader.read_int32()
         if key_type not in (0, 1, 2):
             raise XdrCodecError(f"unsupported SignerKeyType discriminant: {key_type}")
-        signers.append(Signer(key_type=key_type, key=reader.read_fixed_opaque(32), weight=reader.read_uint32()))
+        signers.append(
+            Signer(
+                key_type=key_type, key=reader.read_fixed_opaque(32), weight=reader.read_uint32()
+            )
+        )
     ext_v1 = _decode_account_entry_ext(reader)
     return AccountEntry(
         account_id=account_id,
@@ -2718,9 +2729,7 @@ def _encode_account_entry(writer: XdrWriter, entry: AccountEntry) -> None:
         raise XdrCodecError("thresholds must be 4 bytes")
     writer.write_fixed_opaque(entry.thresholds)
     if len(entry.signers) > MAX_SIGNERS:
-        raise XdrCodecError(
-            f"signers count {len(entry.signers)} exceeds maximum {MAX_SIGNERS}"
-        )
+        raise XdrCodecError(f"signers count {len(entry.signers)} exceeds maximum {MAX_SIGNERS}")
     writer.write_uint32(len(entry.signers))
     for signer in entry.signers:
         writer.write_int32(signer.key_type)
@@ -2748,9 +2757,7 @@ def _decode_trustline_asset(reader: XdrReader) -> TrustLineAsset:
             ),
         )
     if asset_type == ASSET_TYPE_POOL_SHARE:
-        return TrustLineAsset(
-            asset_type=asset_type, pool_id=reader.read_fixed_opaque(32)
-        )
+        return TrustLineAsset(asset_type=asset_type, pool_id=reader.read_fixed_opaque(32))
     raise XdrCodecError(f"unknown TrustLineAssetType discriminant: {asset_type}")
 
 
@@ -2786,7 +2793,11 @@ def _decode_trustline_entry(reader: XdrReader) -> TrustLineEntry:
     flags = reader.read_uint32()
     ext_v1 = _decode_trustline_entry_ext(reader)
     return TrustLineEntry(
-        account_id=account_id, asset=asset, balance=balance, limit=limit, flags=flags,
+        account_id=account_id,
+        asset=asset,
+        balance=balance,
+        limit=limit,
+        flags=flags,
         ext_v1=ext_v1,
     )
 
@@ -2925,7 +2936,9 @@ def _decode_claimable_balance_entry(reader: XdrReader) -> ClaimableBalanceEntry:
     if ext == 1:
         inner = reader.read_int32()
         if inner != 0:
-            raise XdrCodecError(f"unsupported ClaimableBalanceEntryExtensionV1 ext discriminant: {inner}")
+            raise XdrCodecError(
+                f"unsupported ClaimableBalanceEntryExtensionV1 ext discriminant: {inner}"
+            )
         flags = reader.read_uint32()
     elif ext != 0:
         raise XdrCodecError(f"unsupported ClaimableBalanceEntry ext discriminant: {ext}")
@@ -3123,6 +3136,7 @@ def encode_ledger_entry(value: LedgerEntry) -> bytes:
 
 
 # --------------------------------------------------- Generic Interface
+
 
 def decode_xdr(type_name: str, raw: bytes) -> Any:
     if type_name == "StellarValue":

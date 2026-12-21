@@ -4,6 +4,7 @@ The fixture is synthetic structural data. It keeps the baseline symbol key and
 U32 value and changes only the durability discriminant, so the test can pin the
 exact field that differs as well as the crate-produced byte-for-byte roundtrip.
 """
+
 from __future__ import annotations
 
 import base64

@@ -78,7 +78,10 @@ def decode_predicate(reader: Any, depth: int = 0) -> ClaimPredicate:
             raise ClaimantCodecError(f"invalid optional presence flag for notPredicate: {present}")
         child = decode_predicate(reader, depth + 1) if present else None
         return ClaimPredicate(predicate_type=predicate_type, child=child)
-    if predicate_type in (CLAIM_PREDICATE_BEFORE_ABSOLUTE_TIME, CLAIM_PREDICATE_BEFORE_RELATIVE_TIME):
+    if predicate_type in (
+        CLAIM_PREDICATE_BEFORE_ABSOLUTE_TIME,
+        CLAIM_PREDICATE_BEFORE_RELATIVE_TIME,
+    ):
         return ClaimPredicate(predicate_type=predicate_type, time=reader.read_int64())
     raise ClaimantCodecError(f"unknown ClaimPredicateType discriminant: {predicate_type}")
 

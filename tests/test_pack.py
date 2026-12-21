@@ -5,6 +5,7 @@ interpreter.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -228,7 +229,9 @@ class InvalidInputTests(Scratch):
     def test_cli_reports_failure_with_exit_code_1(self) -> None:
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            code = pack.main(["absent-pack-dir", "--version", "1.0.0", "--output-dir", str(self.root)])
+            code = pack.main(
+                ["absent-pack-dir", "--version", "1.0.0", "--output-dir", str(self.root)]
+            )
         self.assertEqual(code, 1)
         self.assertIn("FAILED: no archive written", err.getvalue())
 
@@ -237,7 +240,13 @@ class InvalidInputTests(Scratch):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = pack.main(
-                [str(self.root / "pack"), "--version", "2.0.0", "--output-dir", str(self.root / "o")]
+                [
+                    str(self.root / "pack"),
+                    "--version",
+                    "2.0.0",
+                    "--output-dir",
+                    str(self.root / "o"),
+                ]
             )
         self.assertEqual(code, 0)
         archive = self.root / "o" / "protocolcanary-fixtures-2.0.0.tar.gz"
@@ -293,9 +302,7 @@ class ReadAndWriteFailureTests(Scratch):
         )
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("OK: wrote", run.stdout)
-        self.assertTrue(
-            (self.root / "dist" / "protocolcanary-fixtures-3.1.4.tar.gz").is_file()
-        )
+        self.assertTrue((self.root / "dist" / "protocolcanary-fixtures-3.1.4.tar.gz").is_file())
 
     def test_module_entry_point_exits_one_on_failure(self) -> None:
         run = subprocess.run(
@@ -332,13 +339,9 @@ class ReadAndWriteFailureTests(Scratch):
         self.addCleanup(setattr, sys, "argv", argv)
         with contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(SystemExit) as caught:
-                runpy.run_path(
-                    str(REPO_ROOT / "tools" / "pack" / "pack.py"), run_name="__main__"
-                )
+                runpy.run_path(str(REPO_ROOT / "tools" / "pack" / "pack.py"), run_name="__main__")
         self.assertEqual(caught.exception.code, 0)
-        self.assertTrue(
-            (self.root / "dist" / "protocolcanary-fixtures-1.0.0.tar.gz").is_file()
-        )
+        self.assertTrue((self.root / "dist" / "protocolcanary-fixtures-1.0.0.tar.gz").is_file())
 
 
 class VerifiedPackTests(Scratch):
@@ -357,15 +360,11 @@ class VerifiedPackTests(Scratch):
                 "fixtureId": fixture["id"],
                 "fixtureSha256": digest,
                 "method": "structural",
-                "checkedAt": datetime.datetime.now(datetime.UTC).strftime(
-                    "%Y-%m-%dT%H:%M:%SZ"
-                ),
+                "checkedAt": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "verifier": {"name": "test", "version": "1"},
                 "outcome": outcome,
             }
-            (records / f"{fixture['id']}.json").write_text(
-                json.dumps(record), encoding="utf-8"
-            )
+            (records / f"{fixture['id']}.json").write_text(json.dumps(record), encoding="utf-8")
 
     def run_verified(self) -> int:
         return pack.main(
@@ -489,9 +488,7 @@ class VerifiedPackTests(Scratch):
                     f"{pack_dir.name}/evidence/live/{network}/captures/get-version-info.json"
                 ),
             }
-            (record_dir / f"{fixture_id}.json").write_text(
-                json.dumps(record), encoding="utf-8"
-            )
+            (record_dir / f"{fixture_id}.json").write_text(json.dumps(record), encoding="utf-8")
 
     def test_protocol29_verified_pack_requires_both_network_captures(self) -> None:
         pack_dir = self.root / "protocol-29"
@@ -600,11 +597,31 @@ class CompressionFormatTests(Scratch):
 
         out_dir = self.root / "dist_once"
         with (
-            mock.patch.object(pack, "check_verified_evidence", return_value=({"a.toml": b"x"}, {"protocol": 28, "packDigest": "0" * 64, "fixtures": []})),
-            mock.patch.object(pack.generate, "scan_pack", wraps=pack.generate.scan_pack) as scan_spy,
-            mock.patch.object(pack.generate, "build_registry", wraps=pack.generate.build_registry) as reg_spy,
+            mock.patch.object(
+                pack,
+                "check_verified_evidence",
+                return_value=(
+                    {"a.toml": b"x"},
+                    {"protocol": 28, "packDigest": "0" * 64, "fixtures": []},
+                ),
+            ),
+            mock.patch.object(
+                pack.generate, "scan_pack", wraps=pack.generate.scan_pack
+            ) as scan_spy,
+            mock.patch.object(
+                pack.generate, "build_registry", wraps=pack.generate.build_registry
+            ) as reg_spy,
         ):
-            code = pack.main([str(self.root / "dummy"), "--version", "1.0.0", "--output-dir", str(out_dir), "--verified"])
+            code = pack.main(
+                [
+                    str(self.root / "dummy"),
+                    "--version",
+                    "1.0.0",
+                    "--output-dir",
+                    str(out_dir),
+                    "--verified",
+                ]
+            )
         self.assertEqual(code, 0)
         self.assertEqual(scan_spy.call_count, 0)
         self.assertEqual(reg_spy.call_count, 0)

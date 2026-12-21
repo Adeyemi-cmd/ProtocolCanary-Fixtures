@@ -5,6 +5,7 @@ transaction-level source. This one sets `Transaction.sourceAccount` to a
 KEY_TYPE_MUXED_ED25519 account; it must decode with the muxed arm present,
 stay unsigned, and round-trip byte for byte.
 """
+
 from __future__ import annotations
 
 import base64
@@ -39,7 +40,9 @@ class MuxedTransactionSourceFixtureTests(unittest.TestCase):
         self.assertEqual(self.data["id"], FIXTURE_ID)
         self.assertEqual(self.data["type"], "TransactionEnvelope")
         self.assertEqual(self.data["kind"], "roundtrip")
-        self.assertIn("/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", self.data["source_reference"])
+        self.assertIn(
+            "/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", self.data["source_reference"]
+        )
         self.assertIn("stellar-xdr 28.0.1", self.text)
         self.assertIn("unsigned", self.text)
 

@@ -1,4 +1,5 @@
 """Keep engine builds locked and archive comparisons isolated by protocol."""
+
 import re
 import unittest
 from pathlib import Path
@@ -9,9 +10,12 @@ STEP = re.compile(r"(?ms)^      - .*?(?=^      - |\Z)")
 
 
 def checkout_errors(source: str) -> list[str]:
-    return [step for step in STEP.findall(source)
-            if "uses: actions/checkout@" in step
-            and not re.search(r"(?m)^          persist-credentials: false$", step)]
+    return [
+        step
+        for step in STEP.findall(source)
+        if "uses: actions/checkout@" in step
+        and not re.search(r"(?m)^          persist-credentials: false$", step)
+    ]
 
 
 class WorkflowCachingAndProtocolsTests(unittest.TestCase):
@@ -28,11 +32,15 @@ class WorkflowCachingAndProtocolsTests(unittest.TestCase):
         for setting in ("", "        with:\n          persist-credentials: true\n"):
             with self.subTest(setting=setting):
                 self.assertTrue(checkout_errors(base + setting))
-        self.assertFalse(checkout_errors(base + "        with:\n          persist-credentials: false\n"))
+        self.assertFalse(
+            checkout_errors(base + "        with:\n          persist-credentials: false\n")
+        )
 
     def test_cargo_caches_are_bound_to_checked_out_engine_and_locked_inputs(self):
-        for filename, commit in (("pack-engine-compat.yml", "env.ENGINE_COMMIT"),
-                                 ("engine-drift.yml", "steps.context.outputs.commit")):
+        for filename, commit in (
+            ("pack-engine-compat.yml", "env.ENGINE_COMMIT"),
+            ("engine-drift.yml", "steps.context.outputs.commit"),
+        ):
             with self.subTest(filename=filename):
                 source = (WORKFLOWS / filename).read_text(encoding="utf-8")
                 caches = [s for s in STEP.findall(source) if "uses: actions/cache@" in s]
@@ -40,12 +48,27 @@ class WorkflowCachingAndProtocolsTests(unittest.TestCase):
                 cache = caches[0]
                 self.assertRegex(cache, r"actions/cache@[0-9a-f]{40}")
                 self.assertIn(commit, cache)
-                for value in ("runner.os", "runner.arch", "engine/Cargo.lock", "engine/rust-toolchain.toml",
-                              "~/.cargo/registry/index", "~/.cargo/registry/cache", "~/.cargo/git/db", "engine/target"):
+                for value in (
+                    "runner.os",
+                    "runner.arch",
+                    "engine/Cargo.lock",
+                    "engine/rust-toolchain.toml",
+                    "~/.cargo/registry/index",
+                    "~/.cargo/registry/cache",
+                    "~/.cargo/git/db",
+                    "engine/target",
+                ):
                     self.assertIn(value, cache)
                 self.assertNotIn("restore-keys:", cache)
                 self.assertLess(source.index("path: engine"), source.index(cache))
-                self.assertLess(source.index(cache), source.index("\n          cargo build" if filename.startswith("pack") else "run: cargo build"))
+                self.assertLess(
+                    source.index(cache),
+                    source.index(
+                        "\n          cargo build"
+                        if filename.startswith("pack")
+                        else "run: cargo build"
+                    ),
+                )
                 self.assertIn("cargo build --release --locked", source)
                 self.assertNotIn("continue-on-error: true", source)
         pinned = (WORKFLOWS / "pack-engine-compat.yml").read_text(encoding="utf-8")
@@ -59,20 +82,27 @@ class WorkflowCachingAndProtocolsTests(unittest.TestCase):
         self.assertIn('options: ["28", "30"]', source)
         self.assertIn("PROTOCOL: ${{ inputs.protocol || '28' }}", source)
         self.assertIn('case "$PROTOCOL" in', source)
-        self.assertIn('28|30) ;;', source)
-        self.assertIn('exit 1', source)
+        self.assertIn("28|30) ;;", source)
+        self.assertIn("exit 1", source)
         self.assertIn('pack="$GITHUB_WORKSPACE/protocol-$PROTOCOL"', source)
-        self.assertIn('protocol = %s\\n', source)
+        self.assertIn("protocol = %s\\n", source)
         self.assertIn('"$PROTOCOL" > "$work/.stellar-canary.toml"', source)
         self.assertIn('"$engine" fixtures --fixtures-dir "$pack" --protocol "$PROTOCOL"', source)
-        self.assertIn('"$engine" check --fixtures-dir "$pack" --protocol "$PROTOCOL" --json --no-cache', source)
-        self.assertNotIn('--protocol 28', source)
+        self.assertIn(
+            '"$engine" check --fixtures-dir "$pack" --protocol "$PROTOCOL" --json --no-cache',
+            source,
+        )
+        self.assertNotIn("--protocol 28", source)
         for step in STEP.findall(source):
             if "run:" in step:
-                self.assertNotIn("${{ inputs.", step, "dispatch inputs must reach shell only through environment")
-        self.assertIn('schedule:', source)
-        self.assertNotIn('  pull_request:', source)
-        self.assertNotIn('  push:', source)
+                self.assertNotIn(
+                    "${{ inputs.",
+                    step,
+                    "dispatch inputs must reach shell only through environment",
+                )
+        self.assertIn("schedule:", source)
+        self.assertNotIn("  pull_request:", source)
+        self.assertNotIn("  push:", source)
 
     def test_archive_comparison_keeps_protocol_results_separate(self):
         source = (WORKFLOWS / "archive-baseline.yml").read_text(encoding="utf-8")
@@ -80,12 +110,15 @@ class WorkflowCachingAndProtocolsTests(unittest.TestCase):
             self.assertEqual(source.count(f'      - "{pack}/**"'), 2)
         self.assertEqual(source.count('pack: ["protocol-28", "protocol-29", "protocol-30"]'), 2)
         self.assertIn('--pack "${{ matrix.pack }}"', source)
-        self.assertIn('name: digests-${{ matrix.pack }}-${{ matrix.os }}-py${{ matrix.python-version }}', source)
-        self.assertIn('pattern: digests-${{ matrix.pack }}-*', source)
+        self.assertIn(
+            "name: digests-${{ matrix.pack }}-${{ matrix.os }}-py${{ matrix.python-version }}",
+            source,
+        )
+        self.assertIn("pattern: digests-${{ matrix.pack }}-*", source)
         self.assertIn('--cell "${{ matrix.os }}-py${{ matrix.python-version }}"', source)
         self.assertIn('--expected-matrix "$ARCHIVE_MATRIX"', source)
-        self.assertIn('if: always()', source)
-        self.assertNotIn('continue-on-error: true', source)
+        self.assertIn("if: always()", source)
+        self.assertNotIn("continue-on-error: true", source)
 
     def test_live_evidence_keeps_failure_diagnostics_like_protocol30(self):
         source = (WORKFLOWS / "live-evidence.yml").read_text(encoding="utf-8")

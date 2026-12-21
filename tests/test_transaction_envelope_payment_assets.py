@@ -5,6 +5,7 @@ AlphaNum12 asset codes and issuer fields inside a Payment; they do not claim
 either asset is issued, funded or present on a network, and neither envelope
 is a submitted transaction.
 """
+
 from __future__ import annotations
 
 import base64
@@ -71,9 +72,7 @@ class IssuedAssetPaymentEnvelopeTests(unittest.TestCase):
                 self.assertEqual(len(raw), expected["length"])
                 envelope = xdr_codec.decode_transaction_envelope(raw)
                 operation = envelope.v1.tx.operations[0]
-                self.assertEqual(
-                    operation.body.op_type, xdr_codec.OPERATION_TYPE_PAYMENT
-                )
+                self.assertEqual(operation.body.op_type, xdr_codec.OPERATION_TYPE_PAYMENT)
                 payment = operation.body.payment
                 self.assertEqual(
                     payment.destination,
@@ -97,9 +96,7 @@ class IssuedAssetPaymentEnvelopeTests(unittest.TestCase):
                     issuer = alpha.issuer
 
                 self.assertEqual(issuer.key_type, xdr_codec.PUBLIC_KEY_TYPE_ED25519)
-                self.assertEqual(
-                    issuer.ed25519, bytes([expected["issuer_byte"]]) * 32
-                )
+                self.assertEqual(issuer.ed25519, bytes([expected["issuer_byte"]]) * 32)
                 self.assertIn(expected["code"], raw)
                 self.assertEqual(xdr_codec.encode_transaction_envelope(envelope), raw)
 

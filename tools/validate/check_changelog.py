@@ -17,6 +17,7 @@ Exemptions:
 
 Standard library only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -75,10 +76,13 @@ def normalize_path(path: str | Path, repo_root: Path | None = None) -> str:
 def is_changelog_file(path: str | Path) -> bool:
     """Check whether *path* is a protocol or common changelog fragment."""
     norm = normalize_path(path).lower()
-    return re.fullmatch(
-        r"changelog\.d/(?:common|protocol-[0-9]+)/[a-z0-9][a-z0-9._-]*\.md",
-        norm,
-    ) is not None
+    return (
+        re.fullmatch(
+            r"changelog\.d/(?:common|protocol-[0-9]+)/[a-z0-9][a-z0-9._-]*\.md",
+            norm,
+        )
+        is not None
+    )
 
 
 def is_governed_path(path: str | Path) -> bool:
@@ -299,9 +303,10 @@ def check_changelog(
         for fragment in fragments:
             fragment_path = Path(repo_root) / fragment
             try:
-                if not fragment_path.is_file() or not fragment_path.read_text(
-                    encoding="utf-8"
-                ).removeprefix("\ufeff").strip():
+                if (
+                    not fragment_path.is_file()
+                    or not fragment_path.read_text(encoding="utf-8").removeprefix("\ufeff").strip()
+                ):
                     empty_fragments.append(fragment)
             except (OSError, UnicodeDecodeError):
                 empty_fragments.append(fragment)
@@ -336,9 +341,8 @@ def check_changelog(
         )
 
     if empty_fragments:
-        msg = (
-            "ERROR: changelog fragment(s) must contain non-empty UTF-8 Markdown: "
-            + ", ".join(empty_fragments)
+        msg = "ERROR: changelog fragment(s) must contain non-empty UTF-8 Markdown: " + ", ".join(
+            empty_fragments
         )
         return ChangelogCheckResult(
             passed=False,

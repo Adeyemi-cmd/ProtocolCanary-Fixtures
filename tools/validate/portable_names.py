@@ -21,6 +21,7 @@ depth, case folding) around it, and all three call ``check_path`` or
 
 Standard library only.
 """
+
 from __future__ import annotations
 
 # Windows reserves these names as device names. The comparison is

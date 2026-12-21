@@ -7,6 +7,7 @@ interpreter.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -69,9 +70,7 @@ class PositiveTests(VerifyBase):
     def test_archive_hash_and_manifest_pins_are_accepted(self) -> None:
         manifest = support.manifest
         archive = self.valid_archive()
-        document = manifest.build_manifest(
-            archive, revision=support.REVISION, engines=["0.2.0"]
-        )
+        document = manifest.build_manifest(archive, revision=support.REVISION, engines=["0.2.0"])
         result = verify.verify_archive(
             archive,
             expected_sha256=document["archive"]["sha256"],
@@ -103,7 +102,9 @@ class ContentFailureTests(VerifyBase):
         archive = support.tar_gz(entries, self.root / "corrupt.tar.gz")
         result = verify.verify_archive(archive)
         self.assertFalse(result.ok)
-        self.assertTrue(any("digest" in p or "surface" in p for p in result.problems), result.problems)
+        self.assertTrue(
+            any("digest" in p or "surface" in p for p in result.problems), result.problems
+        )
 
     def test_a_missing_file_is_reported(self) -> None:
         entries = [
@@ -116,7 +117,9 @@ class ContentFailureTests(VerifyBase):
 
     def test_a_missing_registry_is_reported(self) -> None:
         entries = [
-            (i, d) for i, d in support.valid_members(self.root / "src") if i.name != "registry.json"
+            (i, d)
+            for i, d in support.valid_members(self.root / "src")
+            if i.name != "registry.json"
         ]
         self.check_refused(support.tar_gz(entries, self.root / "noreg.tar.gz"), "registry.json")
 
@@ -132,7 +135,9 @@ class ContentFailureTests(VerifyBase):
 
     def test_a_non_json_registry_is_reported(self) -> None:
         entries = [
-            (i, d) for i, d in support.valid_members(self.root / "src") if i.name != "registry.json"
+            (i, d)
+            for i, d in support.valid_members(self.root / "src")
+            if i.name != "registry.json"
         ]
         entries.append(support.entry("registry.json", b"{not json"))
         self.check_refused(support.tar_gz(entries, self.root / "bad.tar.gz"), "not valid JSON")
@@ -393,9 +398,7 @@ class ArchiveHeaderIntegrityTests(VerifyBase):
         # The archive remains structurally readable because the checksum is
         # repaired; the member it describes is unsafe, so this is a content
         # verification failure (exit 1), not an unreadable-input error (2).
-        tampered = self.rewrite_first_tar_header(
-            self.valid_archive(), name="../escaped.toml"
-        )
+        tampered = self.rewrite_first_tar_header(self.valid_archive(), name="../escaped.toml")
         result = verify.verify_archive(tampered)
         self.assertFalse(result.ok)
         self.assertRegex("\n".join(result.problems), r"\.\.")
@@ -417,9 +420,7 @@ class PathRuleGapTests(VerifyBase):
             verify._check_member_path("a\0b.toml")
 
     def test_an_empty_path_segment_is_refused(self) -> None:
-        self.check_refused(
-            self.hostile([support.entry("a//b.toml", b"x")]), "empty path segment"
-        )
+        self.check_refused(self.hostile([support.entry("a//b.toml", b"x")]), "empty path segment")
 
     def test_a_control_character_in_a_name_is_refused(self) -> None:
         self.check_refused(
@@ -455,9 +456,7 @@ class ExtractAndSchemaGapTests(VerifyBase):
         archive = support.tar_gz(entries, self.root / "schema-bad.tar.gz")
         result = verify.verify_archive(archive)
         self.assertFalse(result.ok)
-        self.assertTrue(
-            any("does not conform" in p for p in result.problems), result.problems
-        )
+        self.assertTrue(any("does not conform" in p for p in result.problems), result.problems)
 
     def test_a_registry_with_a_wrong_pack_digest_is_reported(self) -> None:
         entries = []
@@ -471,9 +470,7 @@ class ExtractAndSchemaGapTests(VerifyBase):
         archive = support.tar_gz(entries, self.root / "wrong-digest.tar.gz")
         result = verify.verify_archive(archive)
         self.assertFalse(result.ok)
-        self.assertTrue(
-            any("declares packDigest" in p for p in result.problems), result.problems
-        )
+        self.assertTrue(any("declares packDigest" in p for p in result.problems), result.problems)
 
     def test_a_malformed_manifest_is_unreadable(self) -> None:
         archive = self.valid_archive()
@@ -492,9 +489,7 @@ class ExtractAndSchemaGapTests(VerifyBase):
         missing_key = self.root / "missing-key.json"
         missing_key.write_text('{"archive": {"sha256": "aa"}}', encoding="utf-8")
         with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(
-                verify.main([str(archive), "--manifest", str(missing_key)]), 2
-            )
+            self.assertEqual(verify.main([str(archive), "--manifest", str(missing_key)]), 2)
 
     def test_module_entry_point_exits_zero_on_success(self) -> None:
         run = subprocess.run(

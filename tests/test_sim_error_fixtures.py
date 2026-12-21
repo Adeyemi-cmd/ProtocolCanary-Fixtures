@@ -27,6 +27,7 @@ asserting less than it appears to.
 
 Run with: python3 -m unittest tests/test_sim_error_fixtures.py
 """
+
 from __future__ import annotations
 
 import base64
@@ -311,9 +312,10 @@ class ResourceLimitErrorTests(unittest.TestCase):
     }
 
     def write_fixture(self, root: Path, slug: str, message: str) -> Path:
-        contents = BASE_FIXTURE.replace(
-            'id = "p28-soroban-example"', f'id = "p28-soroban-{slug}"'
-        ) + f'message_contains = "{message}"\n'
+        contents = (
+            BASE_FIXTURE.replace('id = "p28-soroban-example"', f'id = "p28-soroban-{slug}"')
+            + f'message_contains = "{message}"\n'
+        )
         path = root / f"p28-soroban-{slug}.toml"
         path.write_text(contents, encoding="utf-8")
         return path
@@ -383,9 +385,7 @@ class ResourceLimitErrorTests(unittest.TestCase):
         # staged structural vector verified by StagedBudgetExceededVectorTests
         # rather than a live fixture with a fabricated observation.
         for fixture_id in SIM_ERROR_IDS:
-            fx = validate.load_fixture(
-                SOROBAN_DIR / f"{fixture_id}.toml", validate.Report()
-            )
+            fx = validate.load_fixture(SOROBAN_DIR / f"{fixture_id}.toml", validate.Report())
             needle = fx.data["expect"].get("message_contains", "")
             with self.subTest(fixture=fixture_id):
                 self.assertNotIn("ExceededLimit", needle)
@@ -426,26 +426,25 @@ class StagedBudgetExceededVectorTests(unittest.TestCase):
         known_codes = {rendered_error_name(name, "SCEC_") for name in SC_ERROR_CODES}
         self.assertIn(match.group(1), known_types)
         self.assertIn(match.group(2), known_codes)
-        self.assertEqual(
-            self.vector["expect"]["message_contains"], "Error(Budget, ExceededLimit)"
-        )
+        self.assertEqual(self.vector["expect"]["message_contains"], "Error(Budget, ExceededLimit)")
 
     def test_expect_block_is_accepted_by_the_shipped_validator(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            contents = BASE_FIXTURE.replace(
-                'id = "p28-soroban-example"',
-                'id = "p28-soroban-sim-error-budget-exceeded"',
-            ) + f'message_contains = "{self.vector["expect"]["message_contains"]}"\n'
+            contents = (
+                BASE_FIXTURE.replace(
+                    'id = "p28-soroban-example"',
+                    'id = "p28-soroban-sim-error-budget-exceeded"',
+                )
+                + f'message_contains = "{self.vector["expect"]["message_contains"]}"\n'
+            )
             (root / "budget.toml").write_text(contents, encoding="utf-8")
             report = validate.validate_directory(root)
         self.assertEqual(report.errors, [])
 
     def test_vector_pins_no_live_varying_counts(self) -> None:
         self.assertEqual(sorted(self.vector["response"]), ["error", "events"])
-        self.assertEqual(
-            sorted(self.vector["expect"]), ["kind", "message_contains"]
-        )
+        self.assertEqual(sorted(self.vector["expect"]), ["kind", "message_contains"])
         for field in ("consumed_instructions", "consumed_memory_bytes"):
             self.assertNotIn(field, self.vector["expect"])
 
@@ -456,9 +455,7 @@ class DeterminismTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.suite = [
-            validate.load_fixture(
-                SOROBAN_DIR / f"{fixture_id}.toml", validate.Report()
-            )
+            validate.load_fixture(SOROBAN_DIR / f"{fixture_id}.toml", validate.Report())
             for fixture_id in SIM_ERROR_IDS
         ]
 
@@ -509,7 +506,7 @@ class ValidatorNegativeTests(unittest.TestCase):
         # canary-soroban reads the field with `.and_then(toml::Value::as_str)`,
         # so an integer here is silently dropped and the fixture degrades to
         # "the simulation failed" while still looking like it pins a message.
-        bad = BASE_FIXTURE + 'message_contains = 42\n'
+        bad = BASE_FIXTURE + "message_contains = 42\n"
         errors = self.run_validation(bad)
         self.assertTrue(
             any("message_contains" in e and "string" in e for e in errors),
@@ -561,16 +558,12 @@ class ValidatorNegativeTests(unittest.TestCase):
         soroban_block = next(
             block
             for block in schema["allOf"]
-            if block.get("if", {}).get("properties", {})
-            .get("surface", {})
-            .get("const")
+            if block.get("if", {}).get("properties", {}).get("surface", {}).get("const")
             == "soroban"
         )
         expect = soroban_block["then"]["properties"]["expect"]
         self.assertFalse(expect["additionalProperties"])
-        self.assertEqual(
-            sorted(expect["properties"]), sorted(validate.SOROBAN_EXPECT_FIELDS)
-        )
+        self.assertEqual(sorted(expect["properties"]), sorted(validate.SOROBAN_EXPECT_FIELDS))
         self.assertEqual(expect["properties"]["message_contains"]["minLength"], 1)
 
 

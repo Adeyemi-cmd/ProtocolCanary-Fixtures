@@ -6,6 +6,7 @@ keywords it supports and (b) refuse, loudly, any keyword it does not.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -114,9 +115,7 @@ class KeywordTests(unittest.TestCase):
                         {"id": "x"},
                         {
                             "type": "object",
-                            "properties": {
-                                "id": {"type": "string", "pattern": pattern}
-                            },
+                            "properties": {"id": {"type": "string", "pattern": pattern}},
                         },
                     )
                 self.assertIn("$.id", str(caught.exception))
@@ -152,8 +151,13 @@ class KeywordTests(unittest.TestCase):
         self.assertNotEqual(self.errors(0, neg_schema), [])
 
     def test_array_keywords(self) -> None:
-        schema = {"type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": True,
-                  "items": {"type": "integer"}}
+        schema = {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": True,
+            "items": {"type": "integer"},
+        }
         self.assertEqual(self.errors([1, 2], schema), [])
         self.assertNotEqual(self.errors([], schema), [])
         self.assertNotEqual(self.errors([1, 2, 3], schema), [])
@@ -210,8 +214,16 @@ class KeywordTests(unittest.TestCase):
         self.assertNotEqual(self.errors({"x": ""}, schema), [])
 
     def test_annotations_are_ignored(self) -> None:
-        schema = {"$schema": "x", "$id": "y", "title": "t", "description": "d",
-                  "$comment": "c", "examples": [1], "default": 2, "type": "integer"}
+        schema = {
+            "$schema": "x",
+            "$id": "y",
+            "title": "t",
+            "description": "d",
+            "$comment": "c",
+            "examples": [1],
+            "default": 2,
+            "type": "integer",
+        }
         self.assertEqual(self.errors(1, schema), [])
 
     def test_a_keyword_the_validator_does_not_implement_is_an_error(self) -> None:
@@ -329,9 +341,7 @@ class ConditionalTests(unittest.TestCase):
     def test_an_if_on_an_absent_property_passes(self) -> None:
         # properties only constrains members that are present, so {} passes the
         # if and the then applies: the reference implementation does the same.
-        self.assertEqual(
-            self.errors({}, self.SCHEMA), ["$: missing required property 'method'"]
-        )
+        self.assertEqual(self.errors({}, self.SCHEMA), ["$: missing required property 'method'"])
 
     def test_if_without_then_or_else_constrains_nothing(self) -> None:
         self.assertEqual(self.errors({"surface": "xdr"}, {"if": {"required": ["x"]}}), [])
@@ -357,8 +367,9 @@ class ConditionalTests(unittest.TestCase):
             "type": "object",
             "properties": {"items": {"items": self.SCHEMA}},
         }
-        errors = self.errors({"items": [{"surface": "rpc", "method": "m"}, {"surface": "rpc"}]},
-                             schema)
+        errors = self.errors(
+            {"items": [{"surface": "rpc", "method": "m"}, {"surface": "rpc"}]}, schema
+        )
         self.assertEqual(errors, ["$.items[1]: missing required property 'method'"])
 
     def test_malformed_conditionals_are_schema_errors(self) -> None:
@@ -554,4 +565,3 @@ class RegistrySchemaTests(unittest.TestCase):
         self.assertIn("$.fixtures[0].path", text)
         self.assertIn("$.packDigest", text)
         self.assertIn("does not match pattern", text)
-

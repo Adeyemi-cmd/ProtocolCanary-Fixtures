@@ -29,7 +29,13 @@ class ConfigSettingCodecError(ValueError):
 
 # Field kinds. A struct is ("struct", (kind, ...)); a vector is ("vec", kind, max).
 U32, I64, U64, BOOL, EXT, HASH, ENCODED_KEY = (
-    "u32", "i64", "u64", "bool", "ext", "hash", "encoded_key",
+    "u32",
+    "i64",
+    "u64",
+    "bool",
+    "ext",
+    "hash",
+    "encoded_key",
 )
 
 # ``const CONTRACT_COST_COUNT_LIMIT = 1024``
@@ -41,8 +47,10 @@ _COST_PARAMS = ("vec", ("struct", (EXT, I64, I64)), CONTRACT_COST_COUNT_LIMIT)
 SPECS: dict[int, tuple[str, Any]] = {
     0: ("contractMaxSizeBytes", U32),
     1: ("contractCompute", ("struct", (I64, I64, I64, U32))),
-    2: ("contractLedgerCost", ("struct", (U32, U32, U32, U32, U32, U32, U32, U32,
-                                          I64, I64, I64, I64, I64, I64, U32))),
+    2: (
+        "contractLedgerCost",
+        ("struct", (U32, U32, U32, U32, U32, U32, U32, U32, I64, I64, I64, I64, I64, I64, U32)),
+    ),
     3: ("contractHistoricalData", ("struct", (I64,))),
     4: ("contractEvents", ("struct", (U32, I64))),
     5: ("contractBandwidth", ("struct", (U32, U32, I64))),
@@ -58,7 +66,10 @@ SPECS: dict[int, tuple[str, Any]] = {
     15: ("contractLedgerCostExt", ("struct", (U32, I64))),
     16: ("contractSCPTiming", ("struct", (U32, U32, U32, U32, U32))),
     17: ("frozenLedgerKeys", ("struct", (("vec", ENCODED_KEY, None),))),
-    18: ("frozenLedgerKeysDelta", ("struct", (("vec", ENCODED_KEY, None), ("vec", ENCODED_KEY, None)))),
+    18: (
+        "frozenLedgerKeysDelta",
+        ("struct", (("vec", ENCODED_KEY, None), ("vec", ENCODED_KEY, None))),
+    ),
     19: ("freezeBypassTxs", ("struct", (("vec", HASH, None),))),
     20: ("freezeBypassTxsDelta", ("struct", (("vec", HASH, None), ("vec", HASH, None)))),
 }

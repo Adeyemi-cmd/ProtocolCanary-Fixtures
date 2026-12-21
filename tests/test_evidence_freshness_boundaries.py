@@ -7,6 +7,7 @@ with deterministic mocked UTC time.
 Stdlib only: the CI ``validate`` job runs ``unittest discover`` on a bare
 interpreter.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -155,12 +156,15 @@ class MockedClockCliAndScanTests(unittest.TestCase):
 
             stdout_strict = io.StringIO()
             stderr_strict = io.StringIO()
-            with contextlib.redirect_stdout(stdout_strict), contextlib.redirect_stderr(
-                stderr_strict
+            with (
+                contextlib.redirect_stdout(stdout_strict),
+                contextlib.redirect_stderr(stderr_strict),
             ):
                 strict_code = freshness.main([str(self.root), "--strict"])
             self.assertEqual(strict_code, 1)
-            self.assertIn("ERROR: --strict enabled and 1 stale record(s) found.", stderr_strict.getvalue())
+            self.assertIn(
+                "ERROR: --strict enabled and 1 stale record(s) found.", stderr_strict.getvalue()
+            )
 
     def test_mocked_clock_strict_passes_with_only_fresh_and_aging_records(self) -> None:
         self._write_record("fresh.json", "f-fresh", "2026-09-23T00:00:00Z")

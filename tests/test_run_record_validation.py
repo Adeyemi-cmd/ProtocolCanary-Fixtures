@@ -8,6 +8,7 @@ verifier metadata validation, evidenceRef path checks, and fail-closed loading.
 Stdlib only: the CI ``validate`` job runs ``unittest discover`` on a bare
 interpreter.
 """
+
 from __future__ import annotations
 
 import copy
@@ -22,9 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "tests"))
 import pack_support as support  # noqa: E402
 
-schema_validator = support.load_tool(
-    "canary_jsonschema_lite", "tools/validate/jsonschema_lite.py"
-)
+schema_validator = support.load_tool("canary_jsonschema_lite", "tools/validate/jsonschema_lite.py")
 run_records = support.load_tool("canary_run_records", "tools/release/run_records.py")
 
 SCHEMA = json.loads(
@@ -257,7 +256,9 @@ class RunRecordLoadingTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
 
-    def test_load_run_records_sorts_valid_records_and_lookup_helpers_match_exact_pair(self) -> None:
+    def test_load_run_records_sorts_valid_records_and_lookup_helpers_match_exact_pair(
+        self,
+    ) -> None:
         r1 = {**MINIMAL_RECORD, "engineVersion": "0.2.0"}
         r2 = {
             **FULL_RECORD,

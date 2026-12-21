@@ -6,6 +6,7 @@ with plain predicates instead of importing a validator.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import copy
@@ -39,9 +40,7 @@ def check_record(record: dict) -> None:
     assert _SHA.match(record["fixtureSha256"]), "fixtureSha256 must be 64 lowercase hex"
     assert record["method"] in _METHODS
     assert _CHECKED_AT.fullmatch(record["checkedAt"]), "checkedAt must be RFC 3339 UTC"
-    datetime.strptime(
-        record["checkedAt"].split(".")[0].rstrip("Z"), "%Y-%m-%dT%H:%M:%S"
-    )
+    datetime.strptime(record["checkedAt"].split(".")[0].rstrip("Z"), "%Y-%m-%dT%H:%M:%S")
     verifier = record["verifier"]
     assert isinstance(verifier.get("name"), str) and verifier["name"]
     assert isinstance(verifier.get("version"), str) and verifier["version"]

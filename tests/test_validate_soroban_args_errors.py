@@ -33,6 +33,7 @@ modified by anything in this file.
 
 Run with: python3 -m unittest tests.test_validate_soroban_args_errors
 """
+
 from __future__ import annotations
 
 import base64
@@ -218,7 +219,7 @@ ARG_ROWS = [
         why="kind selects the ScVal constructor and is read as a string; a "
         "TOML integer cannot name one",
         good_args='[[args]]\nkind = "u32"\nvalue = 1\n',
-        bad_args='[[args]]\nkind = 3\nvalue = 1\n',
+        bad_args="[[args]]\nkind = 3\nvalue = 1\n",
         expected=(
             "args[0] must define a string 'kind'; expected one of",
             "got 3",
@@ -226,12 +227,10 @@ ARG_ROWS = [
     ),
     ArgRow(
         label="duration value is not an integer",
-        why="duration/timepoint encode a UInt64 seconds count; a string is not "
-        "an integer",
+        why="duration/timepoint encode a UInt64 seconds count; a string is not an integer",
         good_args='[[args]]\nkind = "duration"\nvalue = 5\n',
         bad_args='[[args]]\nkind = "duration"\nvalue = "5"\n',
-        expected="args[0].value for kind 'duration' must be a non-negative "
-        "integer, got str",
+        expected="args[0].value for kind 'duration' must be a non-negative integer, got str",
     ),
     ArgRow(
         label="symbol value is not a string",
@@ -250,8 +249,7 @@ ARG_ROWS = [
     ArgRow(
         label="address value is not a string",
         why="an address is a G.../C... strkey string; a TOML boolean is not",
-        good_args='[[args]]\nkind = "address"\nvalue = "'
-        f'{real_strkeys()[0]}"\n',
+        good_args=f'[[args]]\nkind = "address"\nvalue = "{real_strkeys()[0]}"\n',
         bad_args='[[args]]\nkind = "address"\nvalue = true\n',
         expected="args[0].value for kind 'address' must be a string, got bool",
     ),
@@ -262,8 +260,7 @@ ARG_ROWS = [
         good_args='[[args]]\nkind = "map"\nvalue = [{ key = { kind = "symbol", '
         'value = "k" }, value = { kind = "u32", value = 1 } }]\n',
         bad_args='[[args]]\nkind = "map"\nvalue = ["x"]\n',
-        expected="args[0].value[0] must be a table with 'key' and 'value' "
-        "entries, got str",
+        expected="args[0].value[0] must be a table with 'key' and 'value' entries, got str",
     ),
 ]
 
@@ -381,8 +378,7 @@ class SorobanArgErrorBranchTests(unittest.TestCase):
                 for fragment in row.fragments:
                     self.assertTrue(
                         any(fragment in e for e in errors),
-                        f"expected {fragment!r} for {row.label!r} ({row.why}), "
-                        f"got: {errors}",
+                        f"expected {fragment!r} for {row.label!r} ({row.why}), got: {errors}",
                     )
 
     def test_strkey_rows_change_exactly_one_property(self) -> None:
@@ -410,9 +406,7 @@ class SorobanArgErrorBranchTests(unittest.TestCase):
                     differing = [
                         i for i, (a, b) in enumerate(zip(row.good, row.bad, strict=True)) if a != b
                     ]
-                    self.assertEqual(
-                        differing, [0], "only the prefix char may differ"
-                    )
+                    self.assertEqual(differing, [0], "only the prefix char may differ")
 
 
 @unittest.skipUnless(

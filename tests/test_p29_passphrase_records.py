@@ -1,4 +1,5 @@
 """Preserve the historical Protocol 29 structural records by network."""
+
 from __future__ import annotations
 
 import hashlib
@@ -11,9 +12,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 HISTORICAL = REPO_ROOT / "protocol-29" / "evidence" / "history" / "verification"
 LIVE_RECORDS = REPO_ROOT / "protocol-29" / "evidence" / "live"
-CURRENT_FIXTURE = (
-    REPO_ROOT / "protocol-29" / "rpc" / "p29-rpc-version-info-protocol-29.toml"
-)
+CURRENT_FIXTURE = REPO_ROOT / "protocol-29" / "rpc" / "p29-rpc-version-info-protocol-29.toml"
 VERIFICATION_SCHEMA_PATH = REPO_ROOT / "schemas" / "verification-v1.schema.json"
 JSONSCHEMA_LITE_PATH = REPO_ROOT / "tools" / "validate" / "jsonschema_lite.py"
 
@@ -110,8 +109,14 @@ class Protocol29PassphraseValidationTests(unittest.TestCase):
         record_paths = [
             HISTORICAL / "testnet" / "p29-rpc-network-mismatch.json",
             HISTORICAL / "futurenet" / "p29-rpc-network-mismatch.json",
-            LIVE_RECORDS / "testnet" / "records" / "p29-rpc-version-info-protocol-29.live-read-only.json",
-            LIVE_RECORDS / "futurenet" / "records" / "p29-rpc-version-info-protocol-29.live-read-only.json",
+            LIVE_RECORDS
+            / "testnet"
+            / "records"
+            / "p29-rpc-version-info-protocol-29.live-read-only.json",
+            LIVE_RECORDS
+            / "futurenet"
+            / "records"
+            / "p29-rpc-version-info-protocol-29.live-read-only.json",
         ]
         for path in record_paths:
             with self.subTest(path=str(path.relative_to(REPO_ROOT))):

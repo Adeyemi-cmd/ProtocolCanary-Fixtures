@@ -4,6 +4,7 @@ The fixtures are synthetic structural data. They exercise an empty code vector
 and a three-byte code vector with one zero padding byte, next to the existing
 four-byte baseline that needs no padding.
 """
+
 from __future__ import annotations
 
 import base64
@@ -106,12 +107,16 @@ class ContractCodeOpaquePaddingFixtureTests(unittest.TestCase):
         for fixture_id in IDS:
             with self.subTest(fixture_id=fixture_id):
                 record = json.loads(
-                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(encoding="utf-8")
+                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(
+                        encoding="utf-8"
+                    )
                 )
                 fixture_bytes = (PACK / "xdr" / "campaign" / f"{fixture_id}.toml").read_bytes()
                 self.assertEqual(record["fixtureId"], fixture_id)
                 self.assertEqual(record["method"], "structural")
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(fixture_bytes).hexdigest())
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(fixture_bytes).hexdigest()
+                )
 
 
 if __name__ == "__main__":

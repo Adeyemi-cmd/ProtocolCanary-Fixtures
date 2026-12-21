@@ -6,6 +6,7 @@ to their structural limits: uint32 maximum for the ledger sequence, and i64
 minimum / maximum for the trustline int64 fields. Each must decode to the
 documented values and re-encode byte-for-byte.
 """
+
 from __future__ import annotations
 
 import base64
@@ -87,18 +88,23 @@ class LedgerEntryScalarBoundaryTests(unittest.TestCase):
     def test_u32_max_first_four_bytes(self) -> None:
         _, _, raw = _load(FIXTURE_U32MAX)
         import struct
+
         self.assertEqual(struct.unpack(">I", raw[:4])[0], UINT32_MAX)
 
     def test_evidence_records_bind_the_fixture_bytes(self) -> None:
         for fixture_id in (FIXTURE_U32MAX, FIXTURE_I64):
             with self.subTest(fixture_id=fixture_id):
                 record = json.loads(
-                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(encoding="utf-8")
+                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(
+                        encoding="utf-8"
+                    )
                 )
                 fixture_bytes = (DIRECTORY / f"{fixture_id}.toml").read_bytes()
                 self.assertEqual(record["fixtureId"], fixture_id)
                 self.assertEqual(record["method"], "structural")
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(fixture_bytes).hexdigest())
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(fixture_bytes).hexdigest()
+                )
 
 
 if __name__ == "__main__":

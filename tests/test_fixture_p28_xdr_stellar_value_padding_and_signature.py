@@ -8,6 +8,7 @@ fixture. The upgrade-bounds tests cover counts and lengths; these cover alignmen
 Everything here is structural and offline and uses the repository's independent codec in
 ``tests/xdr_codec.py``. The bytes are synthetic sentinels, not a real ledger value or signature.
 """
+
 from __future__ import annotations
 
 import base64
@@ -45,23 +46,25 @@ class StellarValuePaddingAndSignatureTests(unittest.TestCase):
                 self.assertEqual(data["id"], fixture_id)
                 self.assertEqual((data["protocol"], data["surface"]), (28, "xdr"))
                 self.assertEqual((data["type"], data["kind"]), ("StellarValue", "decode-failure"))
-                self.assertIn("/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", data["source_reference"])
+                self.assertIn(
+                    "/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/", data["source_reference"]
+                )
 
     def test_padding_is_a_single_byte_mutation_of_six_upgrades(self) -> None:
         _d, _t, source = load(PREFIX + "six-upgrades-boundary")
         _data, _text, raw = load(PADDING)
         self.assertEqual(len(raw), len(source))
         self.assertEqual(source[44:52], (1).to_bytes(4, "big") + b"\xb1\x00\x00\x00")
-        self.assertEqual([i for i, (a, b) in enumerate(zip(source, raw, strict=True)) if a != b], [49])
+        self.assertEqual(
+            [i for i, (a, b) in enumerate(zip(source, raw, strict=True)) if a != b], [49]
+        )
         self.assertEqual(raw[49], 0x01)
 
     def test_signature_is_a_length_mutation_of_the_signed_roundtrip(self) -> None:
         _d, _t, source = load(PREFIX + "signed-roundtrip")
         _data, _text, raw = load(SIGNATURE)
         self.assertEqual(source[84:88], (64).to_bytes(4, "big"))
-        self.assertEqual(
-            raw, source[:84] + (65).to_bytes(4, "big") + b"\x33" * 65 + b"\x00" * 3
-        )
+        self.assertEqual(raw, source[:84] + (65).to_bytes(4, "big") + b"\x33" * 65 + b"\x00" * 3)
         self.assertEqual(len(raw) % 4, 0)
 
     def test_valid_sources_decode_and_the_mutations_do_not(self) -> None:
@@ -94,10 +97,14 @@ class StellarValuePaddingAndSignatureTests(unittest.TestCase):
         for fixture_id in (PADDING, SIGNATURE):
             with self.subTest(fixture_id=fixture_id):
                 record = json.loads(
-                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(encoding="utf-8")
+                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(
+                        encoding="utf-8"
+                    )
                 )
-                self.assertEqual((record["fixtureId"], record["method"], record["outcome"]),
-                                 (fixture_id, "structural", "matched"))
+                self.assertEqual(
+                    (record["fixtureId"], record["method"], record["outcome"]),
+                    (fixture_id, "structural", "matched"),
+                )
                 self.assertEqual(
                     record["fixtureSha256"],
                     hashlib.sha256((DIR / f"{fixture_id}.toml").read_bytes()).hexdigest(),

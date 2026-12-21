@@ -1,4 +1,5 @@
 """Offline local-mock checks for the Protocol 30 fixture pack."""
+
 from __future__ import annotations
 
 import base64
@@ -37,9 +38,15 @@ ALL_RPC_IDS = (
     "p30-rpc-network",
     *PAGED_FIXTURES,
 )
-CAP84_FIXTURE = PACK30 / "xdr" / "cap-0084" / "p30-xdr-cap0084-muxed-contract-address-roundtrip.toml"
-CAP88_SIGNED_FIXTURE = PACK30 / "xdr" / "cap-0088" / "p30-xdr-cap0088-stellar-value-signed-ms-roundtrip.toml"
-CAP88_EMPTY_FIXTURE = PACK30 / "xdr" / "cap-0088" / "p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip.toml"
+CAP84_FIXTURE = (
+    PACK30 / "xdr" / "cap-0084" / "p30-xdr-cap0084-muxed-contract-address-roundtrip.toml"
+)
+CAP88_SIGNED_FIXTURE = (
+    PACK30 / "xdr" / "cap-0088" / "p30-xdr-cap0088-stellar-value-signed-ms-roundtrip.toml"
+)
+CAP88_EMPTY_FIXTURE = (
+    PACK30 / "xdr" / "cap-0088" / "p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip.toml"
+)
 
 
 def load_xdr_fixture(path: Path) -> tuple[dict, bytes]:
@@ -54,9 +61,9 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
         self.assertEqual(data["protocol"], 30)
         self.assertEqual(data["surface"], "rpc")
         self.assertEqual(data["method"], "get-version-info")
-        self.assertEqual(data["assert"], [
-            {"kind": "field-equals", "field": "protocolVersion", "value": 30}
-        ])
+        self.assertEqual(
+            data["assert"], [{"kind": "field-equals", "field": "protocolVersion", "value": 30}]
+        )
 
     def test_registry_pins_fixture_bytes(self) -> None:
         registry = json.loads(registry_generate.generate(PACK30))
@@ -69,7 +76,8 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
                 "p30-xdr-cap0084-muxed-contract-address-roundtrip",
                 "p30-xdr-cap0088-stellar-value-signed-ms-roundtrip",
                 "p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip",
-            } <= set(entries),
+            }
+            <= set(entries),
             "required Protocol 30 baseline fixtures must stay in the generated registry",
         )
         paths = {
@@ -82,9 +90,7 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
             with self.subTest(fixture_id=fixture_id):
                 entry = entries[fixture_id]
                 self.assertEqual(entry["path"], path.relative_to(PACK30).as_posix())
-                self.assertEqual(
-                    entry["sha256"], hashlib.sha256(path.read_bytes()).hexdigest()
-                )
+                self.assertEqual(entry["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
 
     def test_cap84_muxed_contract_address_fields(self) -> None:
         data, raw = load_xdr_fixture(CAP84_FIXTURE)
@@ -258,7 +264,9 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
                 path = PACK30 / "rpc" / f"{fixture_id}.toml"
                 data = tomllib.loads(path.read_text(encoding="utf-8"))
                 record = json.loads(
-                    (LIVE / "records" / f"{fixture_id}.live-read-only.json").read_text(encoding="utf-8")
+                    (LIVE / "records" / f"{fixture_id}.live-read-only.json").read_text(
+                        encoding="utf-8"
+                    )
                 )
                 self.assertEqual(record["outcome"], "matched")
                 self.assertEqual(
@@ -266,12 +274,15 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
                 )
                 self.assertEqual(record["network"]["observedProtocol"], 30)
                 capture = json.loads((ROOT / record["evidenceRef"]).read_text(encoding="utf-8"))
-                self.assertEqual(capture["request"]["method"], capture_live.FIXTURE_METHODS[method])
+                self.assertEqual(
+                    capture["request"]["method"], capture_live.FIXTURE_METHODS[method]
+                )
                 self.assertEqual(capture["request"]["params"], data["request"])
                 self.assertEqual(capture["capturedAt"], record["checkedAt"])
                 self.assertEqual(capture["endpointHost"], record["endpointHost"])
                 self.assertEqual(
-                    capture_live.evaluate_asserts(data["assert"], capture["response"]["result"]), []
+                    capture_live.evaluate_asserts(data["assert"], capture["response"]["result"]),
+                    [],
                 )
 
     def test_health_and_fee_stats_pin_no_volatile_values(self) -> None:
@@ -286,13 +297,20 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
             with self.subTest(fixture=path.stem):
                 data = tomllib.loads(path.read_text(encoding="utf-8"))
                 record = json.loads(
-                    (LIVE / "records" / f"{data['id']}.live-read-only.json").read_text(encoding="utf-8")
+                    (LIVE / "records" / f"{data['id']}.live-read-only.json").read_text(
+                        encoding="utf-8"
+                    )
                 )
                 self.assertEqual(record["outcome"], "matched")
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest()
+                )
                 capture = json.loads((ROOT / record["evidenceRef"]).read_text(encoding="utf-8"))
                 self.assertEqual(capture["capturedAt"], record["checkedAt"])
-                self.assertEqual(capture_live.evaluate_asserts(data["assert"], capture["response"]["result"]), [])
+                self.assertEqual(
+                    capture_live.evaluate_asserts(data["assert"], capture["response"]["result"]),
+                    [],
+                )
 
     def test_p29_fails_p30_mock(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock_rpc.MockRpcServer(protocol=30) as server:

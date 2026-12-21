@@ -55,6 +55,7 @@ Exit codes:
 
 Requires Python 3.11+ and nothing outside the standard library.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -217,9 +218,7 @@ def check_inventory(inventory: object) -> list[str]:
             seen.add(identifier)
         surface = entry.get("surface")
         if surface not in SURFACES:
-            problems.append(
-                f"{where}.surface must be one of {list(SURFACES)}, got {surface!r}"
-            )
+            problems.append(f"{where}.surface must be one of {list(SURFACES)}, got {surface!r}")
         category = entry.get("category")
         if not isinstance(category, str) or not category:
             problems.append(f"{where}.category must be a non-empty string")
@@ -280,8 +279,7 @@ def check_registry(registry: object) -> list[str]:
     version = registry.get("registryVersion")
     if _is_integer(version) and version != REGISTRY_VERSION:
         problems.append(
-            f"'registryVersion' is {version}; this tool compares version "
-            f"{REGISTRY_VERSION} only"
+            f"'registryVersion' is {version}; this tool compares version {REGISTRY_VERSION} only"
         )
 
     return problems
@@ -297,9 +295,7 @@ def load_registry(path: Path) -> dict:
 
 
 def _problem_message(source: str, label: str, problems: list[str]) -> str:
-    return (
-        f"{source}: is not a usable {label}:\n  - " + "\n  - ".join(problems)
-    )
+    return f"{source}: is not a usable {label}:\n  - " + "\n  - ".join(problems)
 
 
 # ---------------------------------------------------------------- comparing
@@ -414,12 +410,9 @@ def render_text(result: dict, inventory: dict, registry: dict) -> str:
         )
         return "\n".join(lines) + "\n"
 
-    differences = (
-        len(result["missing"]) + len(result["extra"]) + len(result["mismatched"])
-    )
+    differences = len(result["missing"]) + len(result["extra"]) + len(result["mismatched"])
     lines.append(
-        f"FAILED: {differences} difference(s) between the engine inventory and "
-        "the registry."
+        f"FAILED: {differences} difference(s) between the engine inventory and the registry."
     )
     lines.append("")
     lines.append(

@@ -10,6 +10,7 @@ this repository's own pack at two different states.
 
 Run with: python3 -m unittest tests/test_registry_diff.py
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -124,7 +125,10 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(result["moved"][0]["new_path"], "xdr/moved/a.toml")
 
     def test_an_unchanged_fixture_is_not_listed(self) -> None:
-        listed = [entry["id"] for entry in self.diff["added"] + self.diff["removed"] + self.diff["changed"]]
+        listed = [
+            entry["id"]
+            for entry in self.diff["added"] + self.diff["removed"] + self.diff["changed"]
+        ]
         self.assertNotIn("p28-a", listed)
         self.assertEqual(self.diff["unchanged"], 1)
 
@@ -262,9 +266,7 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn(SHA_B, out)
 
     def test_the_json_format_is_machine_readable(self) -> None:
-        _, out, _ = self.run_tool(
-            str(self.old_path), str(self.new_path), "--format", "json"
-        )
+        _, out, _ = self.run_tool(str(self.old_path), str(self.new_path), "--format", "json")
         document = json.loads(out)
         self.assertEqual([entry["id"] for entry in document["added"]], ["p28-b"])
         self.assertEqual([entry["id"] for entry in document["changed"]], ["p28-a"])
@@ -274,18 +276,14 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(document["new"]["packDigest"], DIGEST_B)
 
     def test_the_markdown_format_is_a_changelog_block(self) -> None:
-        _, out, _ = self.run_tool(
-            str(self.old_path), str(self.new_path), "--format", "markdown"
-        )
+        _, out, _ = self.run_tool(str(self.old_path), str(self.new_path), "--format", "markdown")
         self.assertIn("### Added", out)
         self.assertIn("### Changed", out)
         self.assertIn("`p28-b`", out)
         self.assertNotIn("### Removed", out)
 
     def test_the_markdown_format_says_when_nothing_changed(self) -> None:
-        _, out, _ = self.run_tool(
-            str(self.old_path), str(self.old_path), "--format", "markdown"
-        )
+        _, out, _ = self.run_tool(str(self.old_path), str(self.old_path), "--format", "markdown")
         self.assertIn("No fixture changed", out)
 
     def test_a_missing_base_file_exits_two(self) -> None:
@@ -329,9 +327,7 @@ class CommandLineTests(unittest.TestCase):
             self.tmp / "other.json",
             registry([fixture("p29-a", "xdr/a.toml", SHA_A)], protocol=29),
         )
-        code, out, _ = self.run_tool(
-            str(self.old_path), str(other), "--allow-protocol-mismatch"
-        )
+        code, out, _ = self.run_tool(str(self.old_path), str(other), "--allow-protocol-mismatch")
         self.assertEqual(code, 0)
         self.assertIn("p29-a", out)
 
@@ -408,9 +404,7 @@ class RealRegistryTests(unittest.TestCase):
 
         new = self.generate(self.new_path)
 
-        result = diff.diff_registries(
-            diff.load_registry(old), diff.load_registry(new)
-        )
+        result = diff.diff_registries(diff.load_registry(old), diff.load_registry(new))
         self.assertEqual(
             [entry["id"] for entry in result["added"]],
             ["p28-xdr-cap83-empty-tx-set-copy"],
@@ -423,9 +417,7 @@ class RealRegistryTests(unittest.TestCase):
             [entry["id"] for entry in result["changed"]],
             ["p28-xdr-cap83-empty-tx-set"],
         )
-        self.assertEqual(
-            result["unchanged"], len(diff.load_registry(old)["fixtures"]) - 2
-        )
+        self.assertEqual(result["unchanged"], len(diff.load_registry(old)["fixtures"]) - 2)
 
     def test_the_two_registries_differ_in_their_pack_digest(self) -> None:
         old = self.generate(self.old_path)
@@ -576,9 +568,7 @@ class OutputFormatTests(unittest.TestCase):
         self.assertNotIn("###", out)
 
     def test_the_json_format_pins_keys_layout_and_encoding(self) -> None:
-        code, out, err = self.run_tool(
-            str(self.old_path), str(self.new_path), "--format", "json"
-        )
+        code, out, err = self.run_tool(str(self.old_path), str(self.new_path), "--format", "json")
         self.assertEqual(code, 0, err)
         document = json.loads(out)
         self.assertEqual(
@@ -630,8 +620,7 @@ class UnusableInputTests(unittest.TestCase):
         code, out, err = self.run_tool(str(directory), str(self.valid_path))
         self.assert_refused(code, out, err, str(directory))
         self.assertTrue(
-            "is a directory, not a registry file" in err
-            or "could not be read" in err,
+            "is a directory, not a registry file" in err or "could not be read" in err,
             err,
         )
 

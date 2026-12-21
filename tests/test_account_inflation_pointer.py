@@ -1,4 +1,5 @@
 """Focused test for a present AccountEntry.inflationDest pointer (issue #523)."""
+
 from __future__ import annotations
 
 import base64
@@ -48,9 +49,7 @@ class AccountInflationPointerTests(unittest.TestCase):
         base = xdr_codec.decode_ledger_entry(base_raw)
         new = xdr_codec.decode_ledger_entry(raw)
         self.assertIsNone(base.account.inflation_dest)
-        self.assertEqual(
-            replace(new, account=replace(new.account, inflation_dest=None)), base
-        )
+        self.assertEqual(replace(new, account=replace(new.account, inflation_dest=None)), base)
         # presence word + 4-byte key type + 32-byte key shift later fields by 36 bytes
         self.assertEqual(len(raw) - len(base_raw), 36)
 

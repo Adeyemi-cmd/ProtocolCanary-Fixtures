@@ -11,6 +11,7 @@ run, so the corpus can be regenerated and compared.
 This module is not a test module: `unittest discover` ignores it because its
 name does not start with `test`.
 """
+
 from __future__ import annotations
 
 import gzip
@@ -103,10 +104,7 @@ def tar_info(
 def base_entries() -> list[tuple[tarfile.TarInfo, bytes | None]]:
     """The real pack as archive entries, in sorted path order."""
     members = protocol28_members()
-    return [
-        (tar_info(name, len(data)), data)
-        for name, data in sorted(members.items())
-    ]
+    return [(tar_info(name, len(data)), data) for name, data in sorted(members.items())]
 
 
 def tar_bytes(entries, *, fmt: int = tarfile.PAX_FORMAT) -> bytes:
@@ -335,9 +333,7 @@ def _case_case_fold_duplicate(directory: Path) -> Path:
 
 def _case_gnu_long_name_reserved(directory: Path) -> Path:
     entries = base_entries()
-    entries.append(
-        (tar_info("xdr/CON" + "a" * 150 + ".toml", 4), b"data")
-    )
+    entries.append((tar_info("xdr/CON" + "a" * 150 + ".toml", 4), b"data"))
     return _with_entries(
         directory, "gnu-long-name-reserved.tar.gz", entries, fmt=tarfile.GNU_FORMAT
     )
@@ -345,9 +341,7 @@ def _case_gnu_long_name_reserved(directory: Path) -> Path:
 
 def _case_gnu_long_name_dot_dot(directory: Path) -> Path:
     entries = base_entries()
-    entries.append(
-        (tar_info("xdr/" + "b" * 120 + "/../escape.toml", 4), b"data")
-    )
+    entries.append((tar_info("xdr/" + "b" * 120 + "/../escape.toml", 4), b"data"))
     return _with_entries(
         directory, "gnu-long-name-dot-dot.tar.gz", entries, fmt=tarfile.GNU_FORMAT
     )
@@ -761,9 +755,7 @@ CASES: tuple[HostileCase, ...] = (
 # The cases whose behaviour CF-06 does not settle. A maintainer has to
 # decide what the contract says about them; see the required_follow_up of
 # each case.
-POLICY_DECISION_CASES = tuple(
-    case for case in CASES if case.classification == POLICY_DECISION
-)
+POLICY_DECISION_CASES = tuple(case for case in CASES if case.classification == POLICY_DECISION)
 
 
 # The attack shapes the issue names. The corpus has to cover every one of

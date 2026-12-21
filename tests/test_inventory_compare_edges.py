@@ -10,6 +10,7 @@ contradictory counts, duplicate IDs, and protocol mismatches without crashing.
 
 Run with: python3 -m unittest tests/test_inventory_compare_edges.py
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -189,7 +190,10 @@ class InventoryCompareEdgeTests(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertIn("OK: both inventories hold the same 0 fixture(s)", out)
 
-        pop_inv = self.write_json("pop-inv.json", make_inventory([make_engine_fixture("p28-z"), make_engine_fixture("p28-a")]))
+        pop_inv = self.write_json(
+            "pop-inv.json",
+            make_inventory([make_engine_fixture("p28-z"), make_engine_fixture("p28-a")]),
+        )
         code, out, _ = self.run_cli(str(pop_inv), str(empty_reg), "--format", "json")
         self.assertEqual(code, 1)
         report = json.loads(out)
