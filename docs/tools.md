@@ -379,7 +379,7 @@ python3 tools/validate/validate.py [--evidence PATH] [-q] [--format {text,json}]
 
 ## `tools/validate/schema_sync.py`
 
-Verifies that `schemas/fixture-v1.schema.json` mirrors the constants in `tools/validate/validate.py`.
+Verifies that `schemas/fixture-v1.schema.json` mirrors the constants in `tools/validate/validate.py`, and that the `surface` and `requiredCapabilities` enums of each entry in `schemas/registry-v1.schema.json` list exactly the validator's surfaces and capabilities.
 
 ### Synopsis
 
@@ -397,13 +397,13 @@ Without arguments the tool performs the sync check.
 
 | Exit Code | Meaning |
 |---|---|
-| `0` | Success: schema matches validator constants; or `--help` requested. |
-| `1` | Schema drift: one or more discrepancies found between schema and validator. |
+| `0` | Success: both schemas match the validator constants; or `--help` requested. |
+| `1` | Schema drift: one or more discrepancies found between a schema and the validator. |
 | `2` | Command-line syntax error: any argument other than `-h`/`--help` (usage printed to stderr). |
 
 ### Output Streams
 
-- **stdout**: `OK: schemas/fixture-v1.schema.json matches tools/validate/validate.py` on success; help text on `--help`.
+- **stdout**: `OK: schemas/fixture-v1.schema.json matches tools/validate/validate.py` and `OK: schemas/registry-v1.schema.json matches tools/validate/validate.py` on success; help text on `--help`.
 - **stderr**: Drift errors and summary on failure; usage on a command-line syntax error.
 
 ---

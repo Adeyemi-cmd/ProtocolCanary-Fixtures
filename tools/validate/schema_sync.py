@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that schemas/fixture-v1.schema.json stays in sync with validate.py.
+"""Checks that the fixture and registry schemas stay in sync with validate.py.
 
 ``schemas/fixture-v1.schema.json`` is this repository's editor-facing mirror
 of the fixture contract described in ``CONTRIBUTING.md``. Nothing consumes it
@@ -8,13 +8,17 @@ at run time, so without an explicit check a rule change in
 method -- could land without a matching schema update, silently leaving the
 schema stale for anyone relying on editor-side validation.
 
+``schemas/registry-v1.schema.json`` repeats two of those vocabularies for each
+registry entry -- its ``surface`` enum and its ``requiredCapabilities`` enum --
+so the same check covers them too.
+
 This tool closes that gap using only the Python standard library: there is no
 third-party JSON Schema engine in this repository's dependency set. It loads
-the schema and compares its declared enums and required-field lists against
-the corresponding constants in ``tools/validate/validate.py``. Any
+both schemas and compares their declared enums and required-field lists
+against the corresponding constants in ``tools/validate/validate.py``. Any
 disagreement is reported as an error and exits non-zero, so drift fails CI
 (via ``tests/test_validate.py``, which runs this check against the shipped
-schema).
+schemas).
 
 It does not execute fixtures, contact the network, or validate fixture files
 end to end -- that remains ``tools/validate/validate.py``'s job.
@@ -39,6 +43,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VALIDATE_PATH = REPO_ROOT / "tools" / "validate" / "validate.py"
 SCHEMA_PATH = REPO_ROOT / "schemas" / "fixture-v1.schema.json"
+REGISTRY_SCHEMA_PATH = REPO_ROOT / "schemas" / "registry-v1.schema.json"
+FIXTURE_SCHEMA_NAME = "schemas/fixture-v1.schema.json"
+REGISTRY_SCHEMA_NAME = "schemas/registry-v1.schema.json"
 
 
 def load_validator(path: Path = VALIDATE_PATH):
@@ -53,6 +60,11 @@ def load_validator(path: Path = VALIDATE_PATH):
 
 def load_schema(path: Path = SCHEMA_PATH) -> dict:
     """Load the fixture JSON Schema as a plain dict."""
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_registry_schema(path: Path = REGISTRY_SCHEMA_PATH) -> dict:
+    """Load the registry JSON Schema as a plain dict."""
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -89,7 +101,9 @@ def _required_fields(node) -> list:
     return value if isinstance(value, list) else []
 
 
-def _compare(label: str, expected, actual, errors: list[str]) -> None:
+def _compare(
+    label: str, expected, actual, errors: list[str], schema_name: str = FIXTURE_SCHEMA_NAME
+) -> None:
     """Record an error when the schema's ``actual`` set differs from ``expected``."""
     expected_set, actual_set = set(expected), set(actual)
     if expected_set == actual_set:
@@ -102,8 +116,7 @@ def _compare(label: str, expected, actual, errors: list[str]) -> None:
     if extra:
         details.append(f"schema lists unsupported {extra}")
     errors.append(
-        f"{label}: tools/validate/validate.py and schemas/fixture-v1.schema.json "
-        f"disagree ({'; '.join(details)})"
+        f"{label}: tools/validate/validate.py and {schema_name} disagree ({'; '.join(details)})"
     )
 
 
@@ -300,13 +313,42 @@ def check_sync(schema: dict, validator) -> list[str]:
     return errors
 
 
+def check_registry_sync(schema: dict, validator) -> list[str]:
+    """Return one message per registry-schema/validator disagreement.
+
+    Each ``fixtures[]`` entry of ``schemas/registry-v1.schema.json`` repeats a
+    fixture's ``surface`` and its required capabilities, so both enums must
+    list exactly ``validate.py``'s ``SURFACES`` and ``CAPABILITIES``.
+    """
+    errors: list[str] = []
+    entry = _get(schema, "properties", "fixtures", "items", "properties")
+    if not isinstance(entry, dict):
+        return ["registry fixtures: schema has no properties.fixtures.items.properties object"]
+    _compare(
+        "registry surface enum",
+        validator.SURFACES,
+        _enum_values(_get(entry, "surface")),
+        errors,
+        REGISTRY_SCHEMA_NAME,
+    )
+    _compare(
+        "registry requiredCapabilities enum",
+        validator.CAPABILITIES,
+        _enum_values(_get(entry, "requiredCapabilities", "items")),
+        errors,
+        REGISTRY_SCHEMA_NAME,
+    )
+    return errors
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command-line contract: no options besides the implicit ``--help``."""
     return argparse.ArgumentParser(
         prog=Path(__file__).name,
         allow_abbrev=False,
         description=(
-            "Check that schemas/fixture-v1.schema.json stays in sync with "
+            "Check that schemas/fixture-v1.schema.json and "
+            "schemas/registry-v1.schema.json stay in sync with "
             "tools/validate/validate.py."
         ),
     )
@@ -324,14 +366,16 @@ def main(argv: list[str]) -> int:
         # code is unchanged).
         return exc.code if isinstance(exc.code, int) else 0
     schema = load_schema()
+    registry_schema = load_registry_schema()
     validator = load_validator()
-    errors = check_sync(schema, validator)
+    errors = check_sync(schema, validator) + check_registry_sync(registry_schema, validator)
     for error in errors:
         print(f"error: {error}", file=sys.stderr)
     if errors:
         print(f"FAILED: {len(errors)} schema/validator drift error(s)", file=sys.stderr)
         return 1
-    print("OK: schemas/fixture-v1.schema.json matches tools/validate/validate.py")
+    print(f"OK: {FIXTURE_SCHEMA_NAME} matches tools/validate/validate.py")
+    print(f"OK: {REGISTRY_SCHEMA_NAME} matches tools/validate/validate.py")
     return 0
 
 

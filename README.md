@@ -267,6 +267,9 @@ The document is `{"valid": bool, "errors": [...], "warnings": [...],
 "message"}`. `line` is the fixture's 1-based line number when the validator
 can attribute one (a TOML syntax error, or a located top-level field) and
 `null` otherwise — it is never guessed.
+[`schemas/validator-report-v1.schema.json`](schemas/validator-report-v1.schema.json)
+describes this document. Every object in it is closed (an unknown key is
+rejected), the `summary` counts are at least 0, and `line` is at least 1.
 
 [`schemas/fixture-v1.schema.json`](schemas/fixture-v1.schema.json) is this
 repository's editor-facing mirror of the validator's rules. It is kept
