@@ -13,9 +13,10 @@ These tests check the schema files as files:
   parses, is a JSON object, declares a non-empty ``title`` and a ``$id`` that
   no other schema under ``schemas/`` reuses;
 * a top-level schema declares ``$schema``
-  ``https://json-schema.org/draft/2020-12/schema``; a file under
-  ``schemas/proposed/`` is a proposal and may declare another draft, but it
-  must declare some draft;
+  ``https://json-schema.org/draft/2020-12/schema``; the draft rule lets a file
+  under ``schemas/proposed/`` declare another draft, but every schema shipped
+  today, proposals included, declares Draft 2020-12 and uses no keyword that
+  Draft 2020-12 replaced (issue #716);
 * every local ``$ref`` (one that starts with ``#``) resolves to a JSON
   pointer inside the same file;
 * every keyword a schema uses is implemented by
@@ -114,6 +115,13 @@ VALIDATED_BY_OTHER_MEANS = {
     "verification-v1.schema.json": "tools/validate/validate.py",
 }
 
+# Draft-07 keywords that Draft 2020-12 replaced: `definitions` by `$defs`,
+# `dependencies` by `dependentRequired`/`dependentSchemas`, and
+# `additionalItems` plus the array form of `items` by `prefixItems`/`items`.
+# A 2020-12 validator ignores the first three and reads an `items` array
+# differently, so a schema that still uses them constrains less than it says.
+DRAFT_07_ONLY_KEYWORDS = ("definitions", "dependencies", "additionalItems")
+
 # Keywords whose value is a single subschema.
 _SUBSCHEMA_KEYWORDS = (
     "additionalItems",
@@ -190,6 +198,19 @@ def used_keywords(schema: object) -> set[str]:
     for _, subschema in schema_positions(schema):
         keywords.update(subschema)
     return keywords
+
+
+def draft_07_only_keywords(schema: object) -> list[str]:
+    """Where the schema uses a keyword Draft 2020-12 replaced, as 'pointer: keyword'."""
+    found: list[str] = []
+    for pointer, subschema in schema_positions(schema):
+        where = "/" + "/".join(pointer) if pointer else "/"
+        for keyword in DRAFT_07_ONLY_KEYWORDS:
+            if keyword in subschema:
+                found.append(f"{where}: {keyword}")
+        if isinstance(subschema.get("items"), list):
+            found.append(f"{where}: items (array form)")
+    return found
 
 
 def local_refs(schema: object) -> list[tuple[str, object]]:
@@ -437,6 +458,20 @@ class SchemaFileTests(unittest.TestCase):
                 proposed = name.startswith("proposed/")
                 self.assertEqual(check_draft(name, document, proposed=proposed), [])
 
+    def test_every_schema_declares_draft_2020_12(self) -> None:
+        # Issue #716: proposals included, so every file under schemas/
+        # targets the same draft.
+        for path in schema_files():
+            name = relative_name(path)
+            with self.subTest(schema=name):
+                self.assertEqual(load_schema(path).get("$schema"), DRAFT_2020_12)
+
+    def test_no_schema_uses_a_keyword_draft_2020_12_replaced(self) -> None:
+        for path in schema_files():
+            name = relative_name(path)
+            with self.subTest(schema=name):
+                self.assertEqual(draft_07_only_keywords(load_schema(path)), [])
+
     def test_every_local_ref_resolves(self) -> None:
         for name, document in self.documents:
             with self.subTest(schema=name):
@@ -575,6 +610,40 @@ class RuleTests(unittest.TestCase):
         problems = check_draft("proposed/x.json", document, proposed=False)
         self.assertEqual(len(problems), 1)
         self.assertIn("top-level schema", problems[0])
+
+    def test_draft_07_only_keywords_are_found_wherever_they_are_nested(self) -> None:
+        document = {
+            "$schema": DRAFT_2020_12,
+            "definitions": {"old": {"type": "string"}},
+            "properties": {
+                "pair": {"items": [{"type": "string"}], "additionalItems": False},
+                "deps": {"dependencies": {"a": ["b"]}},
+            },
+        }
+        self.assertEqual(
+            draft_07_only_keywords(document),
+            [
+                "/: definitions",
+                "/properties/pair: additionalItems",
+                "/properties/pair: items (array form)",
+                "/properties/deps: dependencies",
+            ],
+        )
+
+    def test_draft_2020_12_keywords_are_not_reported(self) -> None:
+        document = {
+            "$schema": DRAFT_2020_12,
+            "$defs": {"name": {"type": "string"}},
+            "properties": {
+                "pair": {"prefixItems": [{"type": "string"}], "items": False},
+                "list": {"items": {"$ref": "#/$defs/name"}},
+                "deps": {"dependentRequired": {"a": ["b"]}},
+                # A property that happens to be called `definitions` is a
+                # name, not the keyword.
+                "named": {"properties": {"definitions": {"type": "string"}}},
+            },
+        }
+        self.assertEqual(draft_07_only_keywords(document), [])
 
     def test_a_duplicate_id_is_rejected(self) -> None:
         first = {"title": "One", "$id": "https://example.test/same", "$schema": DRAFT_2020_12}

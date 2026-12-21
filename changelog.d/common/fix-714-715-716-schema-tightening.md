@@ -1,2 +1,3 @@
 - Close every object in `schemas/validator-report-v1.schema.json` with `additionalProperties: false`, require the `summary` counts to be at least 0 and a diagnostic `line` to be at least 1 (#714).
 - Extend `tools/validate/schema_sync.py` to check the `surface` and `requiredCapabilities` enums in `schemas/registry-v1.schema.json` against `tools/validate/validate.py` (#715).
+- Move `schemas/proposed/simulation-resource-estimate.expect.json` to JSON Schema Draft 2020-12, so every schema under `schemas/` declares the same draft (#716).
