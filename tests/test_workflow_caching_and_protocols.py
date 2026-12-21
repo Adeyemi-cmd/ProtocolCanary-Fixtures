@@ -129,6 +129,11 @@ class WorkflowCachingAndProtocolsTests(unittest.TestCase):
                 self.assertEqual(requirements, [f"{package}=={version}"])
                 self.assertIn("--hash=sha256:", text)
 
+    def test_protocol28_live_workflow_is_manual_only(self):
+        workflow = (WORKFLOWS / "live-evidence.yml").read_text(encoding="utf-8")
+        self.assertIn("  workflow_dispatch:\n", workflow)
+        self.assertNotIn("schedule:", workflow)
+
     def test_protocol29_live_workflow_and_docs_are_manual_only(self):
         workflow = (WORKFLOWS / "protocol29-live-evidence.yml").read_text(encoding="utf-8")
         self.assertIn("  workflow_dispatch:\n", workflow)
