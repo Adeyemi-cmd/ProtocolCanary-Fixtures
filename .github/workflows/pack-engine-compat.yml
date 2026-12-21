@@ -9,9 +9,17 @@ on:
 permissions:
   contents: read
 
+# Superseded pull request runs are cancelled, but pushes to main and manual
+# runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   pack-engine-compat:
     runs-on: ubuntu-latest
+    # Bounded so a stuck clone or Rust build cannot hold a runner for the 360-minute default.
+    timeout-minutes: 30
     env:
       ENGINE_COMMIT: 91bea52da2f40632116d6a271d4579ab433a5a2a
     steps:

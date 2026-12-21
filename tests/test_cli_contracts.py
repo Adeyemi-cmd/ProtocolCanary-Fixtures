@@ -58,6 +58,7 @@ class CliContractTests(unittest.TestCase):
             ("tools/release/manifest.py", "tools/release/manifest.py"),
             ("tools/evidence/capture_live.py", "tools/evidence/capture_live.py"),
             ("tools/validate/validate.py", "tools/validate/validate.py"),
+            ("tools/validate/schema_sync.py", "tools/validate/schema_sync.py"),
         ]
 
         for script, section in tools_with_help:

@@ -112,6 +112,9 @@ class MakefileAndPyprojectTests(unittest.TestCase):
             tool_cov["report"]["include_namespace_packages"],
             cov.getboolean("report", "include_namespace_packages"),
         )
+        # coverage 7.16.2 registers this option under [report]; placing it in
+        # [run] emits an unrecognized-option warning.
+        self.assertFalse(cov.has_option("run", "include_namespace_packages"))
 
 
 if __name__ == "__main__":

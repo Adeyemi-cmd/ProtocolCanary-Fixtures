@@ -938,16 +938,38 @@ class XdrWriter:
     def __init__(self) -> None:
         self.buf = bytearray()
 
+    @staticmethod
+    def _check_int(val: int, name: str, bits: int, signed: bool) -> None:
+        if isinstance(val, bool) or not isinstance(val, int):
+            raise XdrCodecError(
+                f"{name} value must be an int, got {type(val).__name__}"
+            )
+        if signed:
+            low = -(1 << (bits - 1))
+            high = (1 << (bits - 1)) - 1
+        else:
+            low = 0
+            high = (1 << bits) - 1
+        if val < low or val > high:
+            raise XdrCodecError(
+                f"{name} value {val} is outside the {'signed' if signed else 'unsigned'} "
+                f"{bits}-bit range [{low}, {high}]"
+            )
+
     def write_int32(self, val: int) -> None:
+        self._check_int(val, "int32", 32, True)
         self.buf.extend(struct.pack(">i", val))
 
     def write_int64(self, val: int) -> None:
+        self._check_int(val, "int64", 64, True)
         self.buf.extend(struct.pack(">q", val))
 
     def write_uint32(self, val: int) -> None:
+        self._check_int(val, "uint32", 32, False)
         self.buf.extend(struct.pack(">I", val))
 
     def write_uint64(self, val: int) -> None:
+        self._check_int(val, "uint64", 64, False)
         self.buf.extend(struct.pack(">Q", val))
 
     def write_raw(self, data: bytes) -> None:
@@ -2695,6 +2717,10 @@ def _encode_account_entry(writer: XdrWriter, entry: AccountEntry) -> None:
     if len(entry.thresholds) != 4:
         raise XdrCodecError("thresholds must be 4 bytes")
     writer.write_fixed_opaque(entry.thresholds)
+    if len(entry.signers) > MAX_SIGNERS:
+        raise XdrCodecError(
+            f"signers count {len(entry.signers)} exceeds maximum {MAX_SIGNERS}"
+        )
     writer.write_uint32(len(entry.signers))
     for signer in entry.signers:
         writer.write_int32(signer.key_type)
