@@ -4,6 +4,7 @@ The fixture is synthetic structural data. It places an SCV_U32 key at 7 and a
 nonempty SCV_SYMBOL value, exercising the reciprocal of the baseline key/value
 layout and the length and padding at the value position.
 """
+
 from __future__ import annotations
 
 import base64

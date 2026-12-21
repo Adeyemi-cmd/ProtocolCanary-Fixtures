@@ -8,6 +8,7 @@ canonical encoding fails here instead of silently changing every digest.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -261,9 +262,7 @@ class OrderingAndMetadataTests(PackCase):
             lines.append(f"{hashlib.sha256(data).hexdigest()} {len(data)} {path}\n")
         expected = "sha256:" + hashlib.sha256("".join(lines).encode()).hexdigest()
         self.assertEqual(self.registry(shared, "shared")["packDigest"], expected)
-        self.assertNotEqual(
-            self.registry(only_one, "single")["packDigest"], expected
-        )
+        self.assertNotEqual(self.registry(only_one, "single")["packDigest"], expected)
 
     def test_a_payload_in_a_subdirectory_resolves_relative_to_the_fixture(self) -> None:
         files = {
@@ -276,9 +275,7 @@ class OrderingAndMetadataTests(PackCase):
     def test_optional_metadata_is_mirrored_and_otherwise_absent(self) -> None:
         files = {
             "n/bare.toml": fixture_toml("p28-bare"),
-            "n/empty-caps.toml": fixture_toml(
-                "p28-empty", extra="required_capabilities = []\n"
-            ),
+            "n/empty-caps.toml": fixture_toml("p28-empty", extra="required_capabilities = []\n"),
             "n/with.toml": fixture_toml(
                 "p28-with",
                 extra=(
@@ -308,9 +305,19 @@ class OrderingAndMetadataTests(PackCase):
         }
         text = generate.generate(self.make_pack(files))
         order = [
-            '"registryVersion"', '"protocol"', '"fixtures"', '"id"', '"path"', '"sha256"',
-            '"surface"', '"category"', '"description"', '"sourceReference"',
-            '"requiredCapabilities"', '"payloads"', '"packDigest"',
+            '"registryVersion"',
+            '"protocol"',
+            '"fixtures"',
+            '"id"',
+            '"path"',
+            '"sha256"',
+            '"surface"',
+            '"category"',
+            '"description"',
+            '"sourceReference"',
+            '"requiredCapabilities"',
+            '"payloads"',
+            '"packDigest"',
         ]
         positions = [text.index(key) for key in order]
         self.assertEqual(positions, sorted(positions))
@@ -399,9 +406,7 @@ class InvalidPackTests(PackCase):
                 for line in fixture_toml("p28-f").decode().splitlines(keepends=True)
                 if not line.startswith(field)
             ]
-            self.assert_invalid(
-                {"d/f.toml": "".join(lines).encode()}, "d/f.toml", f"'{field}'"
-            )
+            self.assert_invalid({"d/f.toml": "".join(lines).encode()}, "d/f.toml", f"'{field}'")
 
     def test_missing_protocol(self) -> None:
         text = fixture_toml("p28-f").decode().replace("protocol = 28\n", "")
@@ -477,7 +482,11 @@ class InvalidPackTests(PackCase):
     def test_an_empty_or_dot_segment_in_a_payload_reference(self) -> None:
         for reference in ("", "./a.bin", "a//b.bin"):
             self.assert_invalid(
-                {"d/f.toml": fixture_toml("p28-f", extra=f"input_file = {json.dumps(reference)}\n")},
+                {
+                    "d/f.toml": fixture_toml(
+                        "p28-f", extra=f"input_file = {json.dumps(reference)}\n"
+                    )
+                },
                 "input_file",
             )
 
@@ -536,8 +545,7 @@ class InvalidPackTests(PackCase):
                     generate.check_pack_path(name)
                 message = str(caught.exception)
                 self.assertTrue(
-                    "ends in a dot or a space" in message
-                    or "Windows does not allow" in message,
+                    "ends in a dot or a space" in message or "Windows does not allow" in message,
                     message,
                 )
 
@@ -552,9 +560,7 @@ class InvalidPackTests(PackCase):
                 generate.check_pack_path(name)
 
     def test_a_pack_containing_a_reserved_name_is_rejected(self) -> None:
-        self.assert_invalid(
-            {"xdr/con.toml": fixture_toml("p28-con")}, "con.toml", "device name"
-        )
+        self.assert_invalid({"xdr/con.toml": fixture_toml("p28-con")}, "con.toml", "device name")
 
     def test_names_that_differ_only_by_case(self) -> None:
         root = self.base / "case"
@@ -754,25 +760,19 @@ class CommandLineTests(PackCase):
         empty_pack = self.make_pack({}, "empty")
         for bad in ("0", "-1", "29.5", "abc"):
             with self.subTest(protocol=bad):
-                code, out, err = self.run_main(
-                    str(empty_pack), "--allow-empty", "--protocol", bad
-                )
+                code, out, err = self.run_main(str(empty_pack), "--allow-empty", "--protocol", bad)
                 self.assertEqual(code, 1)
                 self.assertIn("--protocol must be a positive integer", err)
 
     def test_allow_empty_rejects_conflicting_directory_protocol(self) -> None:
         empty_p29 = self.make_pack({}, "protocol-29")
-        code, out, err = self.run_main(
-            str(empty_p29), "--allow-empty", "--protocol", "28"
-        )
+        code, out, err = self.run_main(str(empty_p29), "--allow-empty", "--protocol", "28")
         self.assertEqual(code, 1)
         self.assertIn("--protocol 28 conflicts with pack directory name", err)
 
     def test_allow_empty_rejects_conflicting_fixture_protocol(self) -> None:
         pack = self.make_pack(GOLDEN_FILES, "custom_pack")
-        code, out, err = self.run_main(
-            str(pack), "--allow-empty", "--protocol", "29"
-        )
+        code, out, err = self.run_main(str(pack), "--allow-empty", "--protocol", "29")
         self.assertEqual(code, 1)
         self.assertIn("--protocol 29 conflicts with fixture protocol 28", err)
 
@@ -788,17 +788,19 @@ class CommandLineTests(PackCase):
             str(empty_pack), "--allow-empty", "--protocol", "29", "--stdout"
         )
         self.assertEqual(code, 0, err)
-        expected = json.dumps(
-            {
-                "registryVersion": 1,
-                "protocol": 29,
-                "fixtures": [],
-                "packDigest": "sha256:"
-                + hashlib.sha256(b"canary-pack-v1\n").hexdigest(),
-            },
-            indent=2,
-            ensure_ascii=False,
-        ) + "\n"
+        expected = (
+            json.dumps(
+                {
+                    "registryVersion": 1,
+                    "protocol": 29,
+                    "fixtures": [],
+                    "packDigest": "sha256:" + hashlib.sha256(b"canary-pack-v1\n").hexdigest(),
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
         self.assertEqual(out, expected)
 
     def test_protocol_without_allow_empty(self) -> None:
@@ -829,7 +831,7 @@ class CommandLineTests(PackCase):
             b'surface = "xdr"\n'
             b'category = "valid"\n'
             b'description = "Duplicate capabilities"\n'
-            b'protocol = 28\n'
+            b"protocol = 28\n"
             b'required_capabilities = ["cap-a", "cap-a"]\n'
         )
         with self.assertRaisesRegex(generate.PackError, "must not contain duplicates"):

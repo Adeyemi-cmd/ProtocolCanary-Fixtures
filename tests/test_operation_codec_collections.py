@@ -240,9 +240,7 @@ class CollectionOperationCodecTests(unittest.TestCase):
 
     def test_path_payment_strict_send_and_receive_path_length_boundaries(self) -> None:
         native = xdr_codec.Asset(asset_type=xdr_codec.ASSET_TYPE_NATIVE)
-        dest = xdr_codec.MuxedAccount(
-            key_type=xdr_codec.KEY_TYPE_ED25519, ed25519=b"\x11" * 32
-        )
+        dest = xdr_codec.MuxedAccount(key_type=xdr_codec.KEY_TYPE_ED25519, ed25519=b"\x11" * 32)
 
         # PathPaymentStrictSendOp with 5 assets roundtrips; 6 assets fails on encode & decode.
         send_five = xdr_codec.Operation(

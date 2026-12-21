@@ -4,6 +4,7 @@ The fixture is synthetic structural data. It asserts the field order and
 uint64 encoding of the two time bounds; it does not claim the transaction is
 valid for any current ledger time or was ever submitted.
 """
+
 from __future__ import annotations
 
 import base64
@@ -77,9 +78,7 @@ class TimeBoundsEnvelopeTests(unittest.TestCase):
 
     def test_evidence_record_matches_the_fixture_bytes(self) -> None:
         record = json.loads(RECORD.read_text(encoding="utf-8"))
-        self.assertEqual(
-            record["fixtureId"], "p28-xdr-transaction-envelope-time-bounds"
-        )
+        self.assertEqual(record["fixtureId"], "p28-xdr-transaction-envelope-time-bounds")
         self.assertEqual(record["method"], "structural")
         self.assertEqual(record["outcome"], "matched")
         self.assertEqual(

@@ -5,6 +5,7 @@ zero and maximum coverage for the timepoint and duration arms. The timepoint
 and duration extremes test the XDR integer representation only; they are not
 claims that those timestamps or durations are useful ledger values.
 """
+
 from __future__ import annotations
 
 import base64
@@ -135,7 +136,10 @@ class ScValScalarBoundaryTests(unittest.TestCase):
             with self.subTest(fixture_id=fixture_id):
                 text = self.loaded[fixture_id][1]
                 self.assertIn("XDR integer representation only", text)
-                self.assertNotIn("valid ledger value", text.split("XDR integer representation only", 1)[0].lower())
+                self.assertNotIn(
+                    "valid ledger value",
+                    text.split("XDR integer representation only", 1)[0].lower(),
+                )
 
     def test_evidence_records_bind_the_fixture_bytes(self) -> None:
         for fixture_id, (path, _text, _data, _raw, _kind, _value) in self.loaded.items():

@@ -8,6 +8,7 @@ links that the issue requires.
 
 Stdlib only. Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import json
@@ -148,7 +149,13 @@ class UpstreamMatrixDocsTests(unittest.TestCase):
     def test_the_page_documents_protocols_28_29_and_30(self) -> None:
         self.assertEqual(
             set(self.sections),
-            {("28", "Testnet"), ("28", "Mainnet"), ("29", "Testnet"), ("29", "Mainnet"), ("30", "Testnet")},
+            {
+                ("28", "Testnet"),
+                ("28", "Mainnet"),
+                ("29", "Testnet"),
+                ("29", "Mainnet"),
+                ("30", "Testnet"),
+            },
         )
 
     def test_every_section_lists_core_rpc_horizon_and_the_host_environment(self) -> None:
@@ -262,9 +269,7 @@ class CatalogueSynchronizationTests(unittest.TestCase):
 
     def test_every_release_row_is_parsed_by_the_strict_pattern(self) -> None:
         parsed = [
-            match
-            for line in self.text.split("\n")
-            if (match := ROW.match(line)) is not None
+            match for line in self.text.split("\n") if (match := ROW.match(line)) is not None
         ]
         self.assertEqual(len(parsed), sum(len(rows) for rows in self.sections.values()))
         self.assertEqual(len(parsed), 20)

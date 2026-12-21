@@ -4,6 +4,7 @@ The pack already exercises a present-but-empty SCMap. This module pins the
 distinct absent-pointer encoding and proves it is not collapsed onto the empty
 map.
 """
+
 from __future__ import annotations
 
 import base64

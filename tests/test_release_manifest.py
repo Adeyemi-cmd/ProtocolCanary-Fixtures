@@ -5,6 +5,7 @@ interpreter.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -26,9 +27,7 @@ pack = support.pack
 manifest = support.manifest
 REPO_ROOT = support.REPO_ROOT
 
-_schema_spec = support.load_tool(
-    "canary_jsonschema_lite", "tools/validate/jsonschema_lite.py"
-)
+_schema_spec = support.load_tool("canary_jsonschema_lite", "tools/validate/jsonschema_lite.py")
 run_records = support.load_tool("canary_run_records", "tools/release/run_records.py")
 SCHEMA = json.loads(
     (REPO_ROOT / "schemas" / "release-manifest-v1.schema.json").read_text(encoding="utf-8")
@@ -217,9 +216,7 @@ class ManifestTests(unittest.TestCase):
     def test_cli_exit_code_for_a_missing_archive(self) -> None:
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            code = manifest.main(
-                [str(self.root / "nope.tar.gz"), "--revision", support.REVISION]
-            )
+            code = manifest.main([str(self.root / "nope.tar.gz"), "--revision", support.REVISION])
         self.assertEqual(code, 1)
         self.assertIn("archive not found", err.getvalue())
         self.assertFalse(list(self.root.glob("nope*.json")))
@@ -281,9 +278,7 @@ class MissingDigestTests(unittest.TestCase):
         document["archive"]["sha256"] = "not-a-digest"
         problems = schema_problems(document)
         self.assertTrue(problems)
-        self.assertTrue(
-            any("archive.sha256" in problem for problem in problems), problems
-        )
+        self.assertTrue(any("archive.sha256" in problem for problem in problems), problems)
 
 
 class HostileRegistryArchiveTests(unittest.TestCase):
@@ -535,21 +530,15 @@ class RunRecordTests(unittest.TestCase):
 
     def test_without_records_every_engine_stays_unverified(self) -> None:
         result = self.build(["0.2.0"], None)
-        self.assertEqual(
-            result["compatibleEngines"], [{"version": "0.2.0", "verified": False}]
-        )
+        self.assertEqual(result["compatibleEngines"], [{"version": "0.2.0", "verified": False}])
 
     def test_a_matching_record_verifies_the_engine(self) -> None:
         result = self.build(["0.2.0"], [self.record()])
-        self.assertEqual(
-            result["compatibleEngines"], [{"version": "0.2.0", "verified": True}]
-        )
+        self.assertEqual(result["compatibleEngines"], [{"version": "0.2.0", "verified": True}])
 
     def test_a_record_for_another_engine_does_not_verify(self) -> None:
         result = self.build(["0.2.1"], [self.record(engineVersion="0.2.0")])
-        self.assertEqual(
-            result["compatibleEngines"], [{"version": "0.2.1", "verified": False}]
-        )
+        self.assertEqual(result["compatibleEngines"], [{"version": "0.2.1", "verified": False}])
 
     def test_a_record_for_another_pack_does_not_verify(self) -> None:
         other = "sha256:" + "0" * 64
@@ -558,9 +547,7 @@ class RunRecordTests(unittest.TestCase):
 
     def test_a_failed_run_does_not_verify(self) -> None:
         result = self.build(["0.2.0"], [self.record(outcome="failed")])
-        self.assertEqual(
-            result["compatibleEngines"], [{"version": "0.2.0", "verified": False}]
-        )
+        self.assertEqual(result["compatibleEngines"], [{"version": "0.2.0", "verified": False}])
 
     def test_only_the_matching_engine_is_verified(self) -> None:
         records = [self.record(engineVersion="0.2.0"), self.record(engineVersion="0.1.1")]
@@ -577,17 +564,13 @@ class RunRecordTests(unittest.TestCase):
     def test_a_record_for_an_engine_that_was_not_asked_for_is_ignored(self) -> None:
         records = [self.record(engineVersion="0.1.1", packDigest="sha256:" + "0" * 64)]
         result = self.build(["0.2.0"], records)
-        self.assertEqual(
-            result["compatibleEngines"], [{"version": "0.2.0", "verified": False}]
-        )
+        self.assertEqual(result["compatibleEngines"], [{"version": "0.2.0", "verified": False}])
 
     def test_the_manifest_is_unchanged_when_no_record_exists(self) -> None:
         # A runs directory that holds no record is simply no record: the
         # manifest is exactly the one written before run records existed.
         without = self.build(["0.2.0"], None)
-        with_empty_directory = self.build(
-            ["0.2.0"], run_records.load_run_records(self.runs)
-        )
+        with_empty_directory = self.build(["0.2.0"], run_records.load_run_records(self.runs))
         self.assertEqual(with_empty_directory, without)
         self.assertEqual(without["compatibleEngines"][0]["verified"], False)
 
@@ -662,7 +645,9 @@ class RunRecordTests(unittest.TestCase):
             )
         self.assertEqual(code, 1)
         self.assertIn("not valid JSON", err.getvalue())
-        self.assertFalse(self.info.path.with_name("protocolcanary-fixtures-1.4.2.manifest.json").exists())
+        self.assertFalse(
+            self.info.path.with_name("protocolcanary-fixtures-1.4.2.manifest.json").exists()
+        )
 
     def test_the_tool_never_writes_a_record(self) -> None:
         self.write_record(self.record())

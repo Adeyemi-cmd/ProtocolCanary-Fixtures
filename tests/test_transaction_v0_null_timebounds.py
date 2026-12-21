@@ -1,4 +1,5 @@
 """Focused offline checks for absent TransactionV0 time bounds (issue #535)."""
+
 from __future__ import annotations
 
 import base64

@@ -1,4 +1,5 @@
 """Strict JSON loading for untrusted tool inputs."""
+
 from __future__ import annotations
 
 import json
@@ -27,8 +28,7 @@ def load_json(text: str, what: str = "JSON input"):
         return json.loads(text, object_pairs_hook=_unique_object)
     except json.JSONDecodeError as error:
         raise JSONInputError(
-            f"{what}: is not valid JSON (line {error.lineno}, column {error.colno}): "
-            f"{error.msg}",
+            f"{what}: is not valid JSON (line {error.lineno}, column {error.colno}): {error.msg}",
             json_error=error,
         ) from None
     except JSONInputError as error:

@@ -11,6 +11,7 @@ last leg; with both checks in place the three artifacts are pinned together.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -159,9 +160,7 @@ class TestVocabularyParserSkipsCode(unittest.TestCase):
 
     def test_escaped_pipe_stays_inside_its_cell(self) -> None:
         self.write(
-            '| surface | fields |\n'
-            '| --- | --- |\n'
-            '| `rpc` | "get-ledger" \\| "get-network" |\n'
+            '| surface | fields |\n| --- | --- |\n| `rpc` | "get-ledger" \\| "get-network" |\n'
         )
         row = markdown_rows(self.path, "### Assertion vocabulary", 2)[0]
         self.assertEqual(row[1], '"get-ledger" \\| "get-network"')

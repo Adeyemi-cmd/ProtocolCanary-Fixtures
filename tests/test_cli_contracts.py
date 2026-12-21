@@ -1,4 +1,5 @@
 """Tests for tool command-line contracts documented in docs/tools.md (issue #351)."""
+
 from __future__ import annotations
 
 import json
@@ -80,7 +81,8 @@ class CliContractTests(unittest.TestCase):
             doc_opts = set(re.findall(r"(--[a-z0-9-]+)", opts_section))
 
             self.assertEqual(
-                help_opts, doc_opts,
+                help_opts,
+                doc_opts,
                 f"Options mismatch for {script}: help={help_opts}, docs={doc_opts}",
             )
 
@@ -117,17 +119,23 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(p_nonexistent_no_ver.returncode, 2)
 
         # Nonexistent pack path with --version (PackError, exit 1)
-        p_nonexistent = self.run_tool(tool, str(Path(self.temp_dir) / "nonexistent"), "--version", "1.0.0")
+        p_nonexistent = self.run_tool(
+            tool, str(Path(self.temp_dir) / "nonexistent"), "--version", "1.0.0"
+        )
         self.assertEqual(p_nonexistent.returncode, 1)
 
         # Valid arguments
         out_dir = Path(self.temp_dir) / "dist"
-        p_valid = self.run_tool(tool, str(self.pack_dir), "--version", "1.0.0", "--output-dir", str(out_dir))
+        p_valid = self.run_tool(
+            tool, str(self.pack_dir), "--version", "1.0.0", "--output-dir", str(out_dir)
+        )
         self.assertEqual(p_valid.returncode, 0)
         self.assertIn("sha256", p_valid.stdout)
 
         # Idempotence: running same call returns same exit code
-        p_valid_2 = self.run_tool(tool, str(self.pack_dir), "--version", "1.0.0", "--output-dir", str(out_dir))
+        p_valid_2 = self.run_tool(
+            tool, str(self.pack_dir), "--version", "1.0.0", "--output-dir", str(out_dir)
+        )
         self.assertEqual(p_valid_2.returncode, 0)
 
         # Unknown option
@@ -139,12 +147,21 @@ class CliContractTests(unittest.TestCase):
             ro_dir = Path(self.temp_dir) / "ro_dist"
             ro_dir.mkdir(parents=True, exist_ok=True)
             ro_dir.chmod(stat.S_IRUSR | stat.S_IXUSR)
-            p_ro = self.run_tool(tool, str(self.pack_dir), "--version", "1.0.0", "--output-dir", str(ro_dir))
+            p_ro = self.run_tool(
+                tool, str(self.pack_dir), "--version", "1.0.0", "--output-dir", str(ro_dir)
+            )
             self.assertEqual(p_ro.returncode, 1)
         else:
             blocker = Path(self.temp_dir) / "ro_blocker"
             blocker.write_text("not a directory", encoding="utf-8", newline="\n")
-            p_ro = self.run_tool(tool, str(self.pack_dir), "--version", "1.0.0", "--output-dir", str(blocker / "nested"))
+            p_ro = self.run_tool(
+                tool,
+                str(self.pack_dir),
+                "--version",
+                "1.0.0",
+                "--output-dir",
+                str(blocker / "nested"),
+            )
             self.assertEqual(p_ro.returncode, 1)
 
         # Empty pack (fails build, PackError, exit 1)
@@ -158,7 +175,14 @@ class CliContractTests(unittest.TestCase):
         tool = "tools/pack/verify_archive.py"
         # First build a valid archive
         out_dir = Path(self.temp_dir) / "dist"
-        self.run_tool("tools/pack/pack.py", str(self.pack_dir), "--version", "1.0.0", "--output-dir", str(out_dir))
+        self.run_tool(
+            "tools/pack/pack.py",
+            str(self.pack_dir),
+            "--version",
+            "1.0.0",
+            "--output-dir",
+            str(out_dir),
+        )
         archive_path = out_dir / "protocolcanary-fixtures-1.0.0.tar.gz"
         self.assertTrue(archive_path.is_file())
 
@@ -245,7 +269,9 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(p_empty_no_proto.returncode, 1)
 
         # Empty pack with --allow-empty and --protocol (exit 0)
-        p_empty_allow = self.run_tool(tool, "--allow-empty", "--protocol", "29", "--stdout", str(empty_pack))
+        p_empty_allow = self.run_tool(
+            tool, "--allow-empty", "--protocol", "29", "--stdout", str(empty_pack)
+        )
         self.assertEqual(p_empty_allow.returncode, 0)
         self.assertIn('"protocol": 29', p_empty_allow.stdout)
         self.assertIn('"fixtures": []', p_empty_allow.stdout)
@@ -255,7 +281,14 @@ class CliContractTests(unittest.TestCase):
         tool = "tools/release/manifest.py"
         # Build archive first
         out_dir = Path(self.temp_dir) / "dist"
-        self.run_tool("tools/pack/pack.py", str(self.pack_dir), "--version", "1.0.0", "--output-dir", str(out_dir))
+        self.run_tool(
+            "tools/pack/pack.py",
+            str(self.pack_dir),
+            "--version",
+            "1.0.0",
+            "--output-dir",
+            str(out_dir),
+        )
         archive_path = out_dir / "protocolcanary-fixtures-1.0.0.tar.gz"
 
         # --help
@@ -271,7 +304,9 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(p_nonexistent_no_rev.returncode, 2)
 
         # Nonexistent archive with --revision (ManifestError, exit 1)
-        p_nonexistent = self.run_tool(tool, "--revision", "a" * 40, str(Path(self.temp_dir) / "missing.tar.gz"))
+        p_nonexistent = self.run_tool(
+            tool, "--revision", "a" * 40, str(Path(self.temp_dir) / "missing.tar.gz")
+        )
         self.assertEqual(p_nonexistent.returncode, 1)
 
         # Invalid revision (not 40-char hex, ManifestError, exit 1)
@@ -280,7 +315,9 @@ class CliContractTests(unittest.TestCase):
 
         # Valid call
         manifest_out = Path(self.temp_dir) / "test.manifest.json"
-        p_valid = self.run_tool(tool, "--revision", "a" * 40, "--output", str(manifest_out), str(archive_path))
+        p_valid = self.run_tool(
+            tool, "--revision", "a" * 40, "--output", str(manifest_out), str(archive_path)
+        )
         self.assertEqual(p_valid.returncode, 0)
         self.assertTrue(manifest_out.is_file())
 
@@ -342,9 +379,7 @@ class CliContractTests(unittest.TestCase):
 
         # The JSON contract reports the same zero-fixture outcome with no
         # diagnostics, so a CI consumer sees a clean run rather than an error.
-        p_json = self.run_tool(
-            "tools/validate/validate.py", "--format", "json", str(empty_dir)
-        )
+        p_json = self.run_tool("tools/validate/validate.py", "--format", "json", str(empty_dir))
         self.assertEqual(p_json.returncode, 0, p_json.stderr)
         self.assertEqual(p_json.stderr, "")
         document = json.loads(p_json.stdout)

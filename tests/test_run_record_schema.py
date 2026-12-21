@@ -11,6 +11,7 @@ Stdlib only, like the rest of the suite: the CI ``validate`` job runs
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import copy
@@ -25,9 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "tests"))
 import pack_support as support  # noqa: E402
 
-_schema_spec = support.load_tool(
-    "canary_jsonschema_lite", "tools/validate/jsonschema_lite.py"
-)
+_schema_spec = support.load_tool("canary_jsonschema_lite", "tools/validate/jsonschema_lite.py")
 run_records = support.load_tool("canary_run_records", "tools/release/run_records.py")
 
 SCHEMA = json.loads(
@@ -130,9 +129,7 @@ class RunRecordSchemaTests(unittest.TestCase):
     def test_the_schema_declares_the_fields_the_reader_requires(self) -> None:
         # The two lists are written in different places; a field added to one
         # and not the other would let a record through one door only.
-        self.assertEqual(
-            set(SCHEMA["required"]), set(run_records.REQUIRED_FIELDS)
-        )
+        self.assertEqual(set(SCHEMA["required"]), set(run_records.REQUIRED_FIELDS))
         self.assertEqual(
             set(SCHEMA["properties"]),
             set(run_records.REQUIRED_FIELDS) | set(run_records.OPTIONAL_FIELDS),
@@ -233,9 +230,7 @@ class RunRecordReaderTests(unittest.TestCase):
     def test_a_wrong_run_record_version_is_refused(self) -> None:
         for bad in (0, 2, "1", True, None):
             with self.subTest(version=bad):
-                problems = run_records.validate_run_record(
-                    dict(RECORD, runRecordVersion=bad)
-                )
+                problems = run_records.validate_run_record(dict(RECORD, runRecordVersion=bad))
                 self.assertTrue(problems)
                 self.assertTrue(
                     any("runRecordVersion" in problem for problem in problems), problems
@@ -265,9 +260,7 @@ class RunRecordReaderTests(unittest.TestCase):
             with self.subTest(evidenceRef=bad):
                 problems = run_records.validate_run_record(dict(RECORD, evidenceRef=bad))
                 self.assertTrue(problems)
-                self.assertTrue(
-                    any("relative path" in problem for problem in problems), problems
-                )
+                self.assertTrue(any("relative path" in problem for problem in problems), problems)
 
     def test_an_empty_evidence_reference_is_refused(self) -> None:
         problems = run_records.validate_run_record(dict(RECORD, evidenceRef=""))
@@ -285,9 +278,7 @@ class RunRecordReaderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "not-a-record.json").mkdir()
-            (root / "real.json").write_text(
-                json.dumps(RECORD), encoding="utf-8"
-            )
+            (root / "real.json").write_text(json.dumps(RECORD), encoding="utf-8")
             records = run_records.load_run_records(root)
             self.assertEqual(len(records), 1)
             self.assertEqual(records[0]["engineVersion"], "0.2.0")

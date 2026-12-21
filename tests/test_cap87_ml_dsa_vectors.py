@@ -1,4 +1,5 @@
 """Structural, length, negative-control, and secret-hygiene checks for CAP-87 ML-DSA vectors."""
+
 from __future__ import annotations
 
 import copy
@@ -73,7 +74,9 @@ def validate_corpus_data(data: dict, expected_alg: str, pk_bytes: int, sig_bytes
             invalid_count += 1
 
     if valid_count != 4 or invalid_count != 5:
-        raise ValueError(f"expected 4 valid and 5 negative cases, got {valid_count}/{invalid_count}")
+        raise ValueError(
+            f"expected 4 valid and 5 negative cases, got {valid_count}/{invalid_count}"
+        )
 
     prefix = expected_alg.lower()
     base = by_id[f"{prefix}-valid-context"]

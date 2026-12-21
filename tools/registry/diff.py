@@ -35,6 +35,7 @@ Exit codes:
 
 Requires Python 3.11+ and nothing outside the standard library.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -299,15 +300,13 @@ def render_markdown(diff: dict, old: dict, new: dict) -> str:
     if diff["added"]:
         lines.append("### Added")
         lines.extend(
-            f"- {_md_code(entry['id'])} ({_md_code(entry['path'])})"
-            for entry in diff["added"]
+            f"- {_md_code(entry['id'])} ({_md_code(entry['path'])})" for entry in diff["added"]
         )
         lines.append("")
     if diff["removed"]:
         lines.append("### Removed")
         lines.extend(
-            f"- {_md_code(entry['id'])} ({_md_code(entry['path'])})"
-            for entry in diff["removed"]
+            f"- {_md_code(entry['id'])} ({_md_code(entry['path'])})" for entry in diff["removed"]
         )
         lines.append("")
     if diff["changed"]:
@@ -380,10 +379,7 @@ def main(argv: list[str]) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
 
-    if (
-        old_registry["protocol"] != new_registry["protocol"]
-        and not args.allow_protocol_mismatch
-    ):
+    if old_registry["protocol"] != new_registry["protocol"] and not args.allow_protocol_mismatch:
         print(
             f"error: {args.old} is for protocol {old_registry['protocol']} and "
             f"{args.new} is for protocol {new_registry['protocol']}; pass "

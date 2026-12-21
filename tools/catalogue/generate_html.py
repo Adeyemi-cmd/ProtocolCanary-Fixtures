@@ -4,6 +4,7 @@ r"""Generate a browsable HTML fixture catalogue from registry-v1.json (F-005, is
 Groups fixtures by surface (rpc, xdr, soroban) and category, generating
 semantic HTML tables with links to fixture definitions.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -42,10 +43,10 @@ def generate_catalogue_html(
 
     html_parts = [
         "<!DOCTYPE html>",
-        "<html lang=\"en\">",
+        '<html lang="en">',
         "<head>",
-        "  <meta charset=\"utf-8\">",
-        "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        '  <meta charset="utf-8">',
+        '  <meta name="viewport" content="width=device-width, initial-scale=1">',
         f"  <title>Protocol Canary Fixture Catalogue - Protocol {html.escape(str(protocol))}</title>",
         "  <style>",
         "    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #24292f; max-width: 1200px; margin: 0 auto; padding: 2rem 1rem; }",
@@ -66,7 +67,7 @@ def generate_catalogue_html(
 
     if not fixtures:
         html_parts.append(
-            "  <p class=\"empty-notice\">No fixtures registered in this catalogue.</p>"
+            '  <p class="empty-notice">No fixtures registered in this catalogue.</p>'
         )
 
     for surface in SURFACES:
@@ -76,7 +77,7 @@ def generate_catalogue_html(
 
         if not surface_items:
             html_parts.append(
-                f"  <p class=\"empty-notice\">No {html.escape(surface)} fixtures found.</p>"
+                f'  <p class="empty-notice">No {html.escape(surface)} fixtures found.</p>'
             )
             continue
 
@@ -206,6 +207,7 @@ def load_registry(path: Path | None) -> dict[str, Any]:
     p28_dir = REPO_ROOT / "protocol-28"
     if p28_dir.exists():
         from tools.registry import generate as reg_gen
+
         files = reg_gen.scan_pack(p28_dir)
         registry = reg_gen.build_registry(files)
         return registry
@@ -216,7 +218,9 @@ def load_registry(path: Path | None) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("registry", nargs="?", default=None, help="Path to registry-v1.json")
-    parser.add_argument("--registry", dest="registry_opt", default=None, help="Path to registry-v1.json")
+    parser.add_argument(
+        "--registry", dest="registry_opt", default=None, help="Path to registry-v1.json"
+    )
     parser.add_argument(
         "--output",
         "-o",

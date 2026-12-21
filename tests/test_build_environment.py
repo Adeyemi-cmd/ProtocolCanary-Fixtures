@@ -215,9 +215,7 @@ def available_locales() -> set[str]:
     if os.name != "posix":
         return set()
     try:
-        result = subprocess.run(
-            ["locale", "-a"], capture_output=True, text=True, timeout=30
-        )
+        result = subprocess.run(["locale", "-a"], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
         return set()
     if result.returncode != 0:
@@ -252,11 +250,11 @@ class BuildEnvironmentBase(unittest.TestCase):
     ) -> dict[str, bytes]:
         if repository is None:
             repository = self._repository()
-        return build_outputs(
-            repository, self._output(), environment=environment, umask=umask
-        )
+        return build_outputs(repository, self._output(), environment=environment, umask=umask)
 
-    def assertSameOutputs(self, first: dict[str, bytes], second: dict[str, bytes], why: str) -> None:
+    def assertSameOutputs(
+        self, first: dict[str, bytes], second: dict[str, bytes], why: str
+    ) -> None:
         for name in OUTPUT_NAMES:
             with self.subTest(output=name):
                 self.assertEqual(
@@ -337,10 +335,10 @@ class GuardHasTeethTests(BuildEnvironmentBase):
         'gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=9, mtime=0)',
         'gzip.GzipFile(\n            filename=os.environ.get("TZ", ""),\n'
         '            mode="wb",\n'
-        '            fileobj=raw,\n'
-        '            compresslevel=9,\n'
-        '            mtime=0,\n'
-        '        )',
+        "            fileobj=raw,\n"
+        "            compresslevel=9,\n"
+        "            mtime=0,\n"
+        "        )",
     )
 
     def test_an_environment_dependent_output_is_caught(self) -> None:

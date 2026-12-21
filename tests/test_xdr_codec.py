@@ -1,4 +1,5 @@
 """Unit tests for independent pure-Python XDR codec (issue #348)."""
+
 from __future__ import annotations
 
 import base64
@@ -68,13 +69,25 @@ class XdrCodecUnitTests(unittest.TestCase):
     def test_truncation_at_every_byte_offset(self) -> None:
         # Test on both StellarValue and ContractExecutable
         fixtures = [
-            ("StellarValue", base64.b64decode("EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAAAAAAA")),
-            ("ContractExecutable", base64.b64decode("AAAAAgAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQAAAAhmbGVldC12MQ==")),
+            (
+                "StellarValue",
+                base64.b64decode(
+                    "EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAAAAAAA"
+                ),
+            ),
+            (
+                "ContractExecutable",
+                base64.b64decode(
+                    "AAAAAgAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQAAAAhmbGVldC12MQ=="
+                ),
+            ),
         ]
         for type_name, full_bytes in fixtures:
             for length in range(len(full_bytes)):
                 truncated = full_bytes[:length]
-                with self.assertRaises(xdr_codec.XdrCodecError, msg=f"{type_name} cut at offset {length}"):
+                with self.assertRaises(
+                    xdr_codec.XdrCodecError, msg=f"{type_name} cut at offset {length}"
+                ):
                     xdr_codec.decode_xdr(type_name, truncated)
 
     def test_trailing_bytes_rejected(self) -> None:
@@ -90,7 +103,12 @@ class XdrCodecUnitTests(unittest.TestCase):
 
         # StellarValue ext discriminant 99
         # 32 bytes txSetHash + 8 bytes closeTime + 4 bytes upgrades(0) + 4 bytes ext(99)
-        bad_sv = (b"\x11" * 32) + (100).to_bytes(8, "big") + (0).to_bytes(4, "big") + (99).to_bytes(4, "big")
+        bad_sv = (
+            (b"\x11" * 32)
+            + (100).to_bytes(8, "big")
+            + (0).to_bytes(4, "big")
+            + (99).to_bytes(4, "big")
+        )
         with self.assertRaises(xdr_codec.XdrCodecError):
             xdr_codec.decode_stellar_value(bad_sv)
 
@@ -99,10 +117,14 @@ class XdrCodecUnitTests(unittest.TestCase):
         # shortened byte string that the XDR decoder must reject (issue #585).
         fixtures = {
             "StellarValue": base64.b64encode(
-                base64.b64decode("EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAAAAAAA")
+                base64.b64decode(
+                    "EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAAAAAAA"
+                )
             ).decode("ascii"),
             "ContractExecutable": base64.b64encode(
-                base64.b64decode("AAAAAgAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQAAAAhmbGVldC12MQ==")
+                base64.b64decode(
+                    "AAAAAgAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQAAAAhmbGVldC12MQ=="
+                )
             ).decode("ascii"),
         }
         for type_name, encoded in fixtures.items():
@@ -259,12 +281,8 @@ class XdrCodecUnitTests(unittest.TestCase):
                     ),
                     fee=100,
                     seq_num=1,
-                    cond=xdr_codec.Preconditions(
-                        precond_type=xdr_codec.PRECOND_NONE
-                    ),
-                    memo=xdr_codec.Memo(
-                        memo_type=xdr_codec.MEMO_TEXT, text="abc"
-                    ),
+                    cond=xdr_codec.Preconditions(precond_type=xdr_codec.PRECOND_NONE),
+                    memo=xdr_codec.Memo(memo_type=xdr_codec.MEMO_TEXT, text="abc"),
                     operations=[],
                     ext=xdr_codec.TransactionExt(ext_type=0),
                 ),
@@ -289,16 +307,12 @@ class XdrCodecUnitTests(unittest.TestCase):
         data_entry = xdr_codec.LedgerEntry(
             last_modified_ledger_seq=1,
             entry_type=xdr_codec.LEDGER_ENTRY_TYPE_DATA,
-            data=xdr_codec.DataEntry(
-                account_id=pubkey, data_name=b"abc", data_value=b""
-            ),
+            data=xdr_codec.DataEntry(account_id=pubkey, data_name=b"abc", data_value=b""),
         )
         contract_code_entry = xdr_codec.LedgerEntry(
             last_modified_ledger_seq=1,
             entry_type=xdr_codec.LEDGER_ENTRY_TYPE_CONTRACT_CODE,
-            contract_code=xdr_codec.ContractCodeEntry(
-                hash=b"\x55" * 32, code=b"abc"
-            ),
+            contract_code=xdr_codec.ContractCodeEntry(hash=b"\x55" * 32, code=b"abc"),
         )
         cases = {
             "Memo::TEXT": (
@@ -385,13 +399,20 @@ class XdrCodecUnitTests(unittest.TestCase):
 
     def test_length_prefix_larger_than_input(self) -> None:
         # Length prefix claims 1000 bytes, but buffer has 4 bytes
-        bad_len = (2).to_bytes(4, "big") + (1).to_bytes(4, "big") + (b"\x55" * 32) + (1000).to_bytes(4, "big")
+        bad_len = (
+            (2).to_bytes(4, "big")
+            + (1).to_bytes(4, "big")
+            + (b"\x55" * 32)
+            + (1000).to_bytes(4, "big")
+        )
         with self.assertRaises(xdr_codec.XdrCodecError):
             xdr_codec.decode_contract_executable(bad_len)
 
     def test_flipped_bits_rejected(self) -> None:
         # Test flipping bits in StellarValue basic
-        valid = base64.b64decode("EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAAAAAAA")
+        valid = base64.b64decode(
+            "EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAAAAAAA"
+        )
         # Flip bit in upgrades count (offset 43) -> count becomes 1, input lacks upgrade entry
         corrupted = bytearray(valid)
         corrupted[43] ^= 1
@@ -439,9 +460,7 @@ class TransactionEnvelopeCodecTests(unittest.TestCase):
                 raw = self._fixture_bytes(name)
                 envelope = xdr_codec.decode_xdr("TransactionEnvelope", raw)
                 self.assertEqual(envelope.envelope_type, envelope_type)
-                self.assertEqual(
-                    xdr_codec.encode_xdr("TransactionEnvelope", envelope), raw
-                )
+                self.assertEqual(xdr_codec.encode_xdr("TransactionEnvelope", envelope), raw)
 
     def test_v0_envelope_fields(self) -> None:
         raw = self._fixture_bytes("p28-xdr-transaction-envelope-v0-roundtrip.toml")
@@ -463,15 +482,11 @@ class TransactionEnvelopeCodecTests(unittest.TestCase):
         envelope = xdr_codec.decode_transaction_envelope(raw)
         fee_bump = envelope.fee_bump.tx
         self.assertEqual(fee_bump.fee, 200_000)
-        self.assertEqual(
-            fee_bump.inner_tx.tx.source_account.key_type, xdr_codec.KEY_TYPE_ED25519
-        )
+        self.assertEqual(fee_bump.inner_tx.tx.source_account.key_type, xdr_codec.KEY_TYPE_ED25519)
         self.assertEqual(fee_bump.inner_tx.tx.ext.ext_type, 0)
 
     def test_soroban_envelope_decodes_resources(self) -> None:
-        raw = self._fixture_bytes(
-            "p28-xdr-transaction-envelope-soroban-invoke-roundtrip.toml"
-        )
+        raw = self._fixture_bytes("p28-xdr-transaction-envelope-soroban-invoke-roundtrip.toml")
         envelope = xdr_codec.decode_transaction_envelope(raw)
         tx = envelope.v1.tx
         self.assertEqual(tx.ext.ext_type, 1)
@@ -514,12 +529,8 @@ class TransactionEnvelopeCodecTests(unittest.TestCase):
                     corrupted[index] ^= 1 << bit
                     with self.subTest(fixture=name, byte=index, bit=bit):
                         try:
-                            decoded = xdr_codec.decode_xdr(
-                                "TransactionEnvelope", bytes(corrupted)
-                            )
-                            re_encoded = xdr_codec.encode_xdr(
-                                "TransactionEnvelope", decoded
-                            )
+                            decoded = xdr_codec.decode_xdr("TransactionEnvelope", bytes(corrupted))
+                            re_encoded = xdr_codec.encode_xdr("TransactionEnvelope", decoded)
                         except xdr_codec.XdrCodecError:
                             continue
                         self.assertNotEqual(
@@ -577,8 +588,8 @@ def _fixture(directory: Path, slug: str) -> tuple[dict, bytes]:
 
 
 def _patched(raw: bytes, offset: int, old: int, new: int) -> bytes:
-    assert int.from_bytes(raw[offset:offset + 4], "big") == old
-    return raw[:offset] + new.to_bytes(4, "big") + raw[offset + 4:]
+    assert int.from_bytes(raw[offset : offset + 4], "big") == old
+    return raw[:offset] + new.to_bytes(4, "big") + raw[offset + 4 :]
 
 
 class LedgerEntryArmCodecTests(unittest.TestCase):
@@ -595,8 +606,14 @@ class LedgerEntryArmCodecTests(unittest.TestCase):
         "config-setting-frozen-keys-delta",
     )
     FAILURES = (
-        ("claimable-balance-predicate-unknown-discriminant", "unknown ClaimPredicateType discriminant: 6"),
-        ("claimable-balance-predicate-and-three-children", "child list length prefix 3 exceeds maximum 2"),
+        (
+            "claimable-balance-predicate-unknown-discriminant",
+            "unknown ClaimPredicateType discriminant: 6",
+        ),
+        (
+            "claimable-balance-predicate-and-three-children",
+            "child list length prefix 3 exceeds maximum 2",
+        ),
         ("config-setting-unknown-id", "unknown ConfigSettingID discriminant: 21"),
         ("liquidity-pool-unknown-type", "unknown LiquidityPoolType discriminant: 1"),
     )
@@ -658,7 +675,9 @@ class LedgerEntryArmCodecTests(unittest.TestCase):
         self.assertEqual(pool.asset_a.asset_type, 0)
         self.assertEqual(pool.asset_b.asset_type, 1)
         self.assertEqual((pool.fee, pool.reserve_a, pool.reserve_b), (30, 10_000_000, 20_000_000))
-        self.assertEqual((pool.total_pool_shares, pool.pool_shares_trust_line_count), (14_142_135, 3))
+        self.assertEqual(
+            (pool.total_pool_shares, pool.pool_shares_trust_line_count), (14_142_135, 3)
+        )
 
     def test_every_config_setting_arm_roundtrips(self) -> None:
         vectors = json.loads(CONFIG_SETTING_VECTORS.read_text(encoding="utf-8"))["vectors"]
@@ -676,9 +695,13 @@ class LedgerEntryArmCodecTests(unittest.TestCase):
         setting = xdr_codec.decode_ledger_entry(raw).config_setting
         self.assertEqual(setting.value, (500_000_000, 100_000_000, 25, 40_000_000))
         _, raw = _fixture(LEDGER_ENTRY_DIR, "config-setting-cost-params-cpu")
-        self.assertEqual(xdr_codec.decode_ledger_entry(raw).config_setting.value, ((100, 0), (101, -2)))
+        self.assertEqual(
+            xdr_codec.decode_ledger_entry(raw).config_setting.value, ((100, 0), (101, -2))
+        )
         _, raw = _fixture(LEDGER_ENTRY_DIR, "config-setting-eviction-iterator")
-        self.assertEqual(xdr_codec.decode_ledger_entry(raw).config_setting.value, (4, True, 123_456_789))
+        self.assertEqual(
+            xdr_codec.decode_ledger_entry(raw).config_setting.value, (4, True, 123_456_789)
+        )
 
     def test_bool_word_other_than_zero_or_one_is_rejected(self) -> None:
         # stellar-xdr reads any word other than 1 as false; that cannot round-trip, so
@@ -713,7 +736,9 @@ class LedgerEntryArmCodecTests(unittest.TestCase):
     def test_nesting_beyond_the_predicate_depth_limit_is_a_codec_error(self) -> None:
         from tests import claimant_xdr
 
-        predicate = claimant_xdr.ClaimPredicate(predicate_type=claimant_xdr.CLAIM_PREDICATE_UNCONDITIONAL)
+        predicate = claimant_xdr.ClaimPredicate(
+            predicate_type=claimant_xdr.CLAIM_PREDICATE_UNCONDITIONAL
+        )
         for _ in range(claimant_xdr.MAX_PREDICATE_DEPTH + 1):
             predicate = claimant_xdr.ClaimPredicate(
                 predicate_type=claimant_xdr.CLAIM_PREDICATE_NOT, child=predicate
@@ -731,7 +756,10 @@ class LedgerEntryArmCodecTests(unittest.TestCase):
             config_setting_xdr.ConfigSettingEntry(1, (1, 2, 3)),
             config_setting_xdr.ConfigSettingEntry(13, (1, 1, 2)),
         ):
-            with self.subTest(entry=entry), self.assertRaises(config_setting_xdr.ConfigSettingCodecError):
+            with (
+                self.subTest(entry=entry),
+                self.assertRaises(config_setting_xdr.ConfigSettingCodecError),
+            ):
                 config_setting_xdr.encode_config_setting_entry(writer, entry)
 
 
@@ -748,9 +776,13 @@ class PreconditionsV2CodecTests(unittest.TestCase):
         cond = xdr_codec.decode_transaction_envelope(raw).v1.tx.cond
         self.assertEqual(cond.precond_type, xdr_codec.PRECOND_V2)
         v2 = cond.v2
-        self.assertEqual((v2.time_bounds.min_time, v2.time_bounds.max_time), (1_000, 2_000_000_000))
+        self.assertEqual(
+            (v2.time_bounds.min_time, v2.time_bounds.max_time), (1_000, 2_000_000_000)
+        )
         self.assertEqual((v2.ledger_bounds.min_ledger, v2.ledger_bounds.max_ledger), (10, 0))
-        self.assertEqual((v2.min_seq_num, v2.min_seq_age, v2.min_seq_ledger_gap), (3_456_788, 3_600, 5))
+        self.assertEqual(
+            (v2.min_seq_num, v2.min_seq_age, v2.min_seq_ledger_gap), (3_456_788, 3_600, 5)
+        )
         plain, signed = v2.extra_signers
         self.assertEqual((plain.key_type, plain.key, plain.payload), (0, b"\x99" * 32, None))
         self.assertEqual((signed.key_type, signed.payload), (3, bytes([1, 2, 3, 4, 5])))
@@ -813,10 +845,16 @@ class CreateContractCodecTests(unittest.TestCase):
 
     def test_create_contract_v2_with_asset_preimage_and_constructor_args(self) -> None:
         function = self._host_function("create-contract-v2-constructor-args")
-        self.assertEqual(function.host_function_type, xdr_codec.HOST_FUNCTION_TYPE_CREATE_CONTRACT_V2)
+        self.assertEqual(
+            function.host_function_type, xdr_codec.HOST_FUNCTION_TYPE_CREATE_CONTRACT_V2
+        )
         args = function.create_contract
-        self.assertEqual(args.contract_id_preimage.preimage_type, xdr_codec.CONTRACT_ID_PREIMAGE_FROM_ASSET)
-        self.assertEqual(args.executable.executable_type, xdr_codec.CONTRACT_EXECUTABLE_STELLAR_ASSET)
+        self.assertEqual(
+            args.contract_id_preimage.preimage_type, xdr_codec.CONTRACT_ID_PREIMAGE_FROM_ASSET
+        )
+        self.assertEqual(
+            args.executable.executable_type, xdr_codec.CONTRACT_EXECUTABLE_STELLAR_ASSET
+        )
         self.assertEqual(args.constructor_args, [("u32", 7), ("symbol", "admin")])
 
     def test_create_contract_v2_with_external_reference(self) -> None:
@@ -837,7 +875,10 @@ class CreateContractCodecTests(unittest.TestCase):
         for slug in ("create-contract-from-address", "create-contract-v2-constructor-args"):
             _, raw = _fixture(ENVELOPE_DIR, slug)
             for length in range(len(raw)):
-                with self.subTest(slug=slug, length=length), self.assertRaises(xdr_codec.XdrCodecError):
+                with (
+                    self.subTest(slug=slug, length=length),
+                    self.assertRaises(xdr_codec.XdrCodecError),
+                ):
                     xdr_codec.decode_xdr("TransactionEnvelope", raw[:length])
 
     def test_invalid_constructor_argument_is_a_codec_error(self) -> None:
@@ -853,7 +894,9 @@ class CreateContractCodecTests(unittest.TestCase):
         with self.assertRaises(xdr_codec.XdrCodecError):
             xdr_codec._encode_create_contract_args(xdr_codec.XdrWriter(), v1.create_contract, True)
         with self.assertRaises(xdr_codec.XdrCodecError):
-            xdr_codec._encode_create_contract_args(xdr_codec.XdrWriter(), v2.create_contract, False)
+            xdr_codec._encode_create_contract_args(
+                xdr_codec.XdrWriter(), v2.create_contract, False
+            )
 
 
 class EncodeLimitTests(unittest.TestCase):
@@ -886,9 +929,7 @@ class EncodeLimitTests(unittest.TestCase):
                     ),
                     fee=100,
                     seq_num=1,
-                    cond=xdr_codec.Preconditions(
-                        precond_type=xdr_codec.PRECOND_NONE
-                    ),
+                    cond=xdr_codec.Preconditions(precond_type=xdr_codec.PRECOND_NONE),
                     memo=xdr_codec.Memo(memo_type=xdr_codec.MEMO_NONE),
                     operations=list(operations),
                     ext=xdr_codec.TransactionExt(ext_type=0),
@@ -926,9 +967,7 @@ class EncodeLimitTests(unittest.TestCase):
                 "TransactionEnvelope",
                 self._envelope(operations=ops + [self._payment_operation()]),
             )
-        self.assertIn(
-            "operations count 101 exceeds maximum 100", str(caught.exception)
-        )
+        self.assertIn("operations count 101 exceeds maximum 100", str(caught.exception))
 
     def test_signatures_over_max_are_rejected_on_encode(self) -> None:
         sig = xdr_codec.DecoratedSignature(hint=b"\x00" * 4, signature=b"")
@@ -936,21 +975,15 @@ class EncodeLimitTests(unittest.TestCase):
         self.assertEqual(len(sigs), 20)
         xdr_codec.encode_xdr("TransactionEnvelope", self._envelope(signatures=sigs))
         with self.assertRaises(xdr_codec.XdrCodecError) as caught:
-            xdr_codec.encode_xdr(
-                "TransactionEnvelope", self._envelope(signatures=sigs + [sig])
-            )
-        self.assertIn(
-            "signatures count 21 exceeds maximum 20", str(caught.exception)
-        )
+            xdr_codec.encode_xdr("TransactionEnvelope", self._envelope(signatures=sigs + [sig]))
+        self.assertIn("signatures count 21 exceeds maximum 20", str(caught.exception))
 
     def test_signers_over_max_are_rejected_on_encode(self) -> None:
         signer = xdr_codec.Signer(key_type=0, key=b"\x11" * 32, weight=1)
         signers = [signer] * 20
         xdr_codec.encode_xdr("LedgerEntry", self._account_entry(signers))
         with self.assertRaises(xdr_codec.XdrCodecError) as caught:
-            xdr_codec.encode_xdr(
-                "LedgerEntry", self._account_entry(signers + [signer])
-            )
+            xdr_codec.encode_xdr("LedgerEntry", self._account_entry(signers + [signer]))
         self.assertIn("signers count 21 exceeds maximum 20", str(caught.exception))
 
 
@@ -1004,12 +1037,8 @@ class LedgerEntryCodecTests(unittest.TestCase):
                     corrupted[index] ^= 1 << bit
                     with self.subTest(fixture=name, byte=index, bit=bit):
                         try:
-                            decoded = xdr_codec.decode_xdr(
-                                "LedgerEntry", bytes(corrupted)
-                            )
-                            re_encoded = xdr_codec.encode_xdr(
-                                "LedgerEntry", decoded
-                            )
+                            decoded = xdr_codec.decode_xdr("LedgerEntry", bytes(corrupted))
+                            re_encoded = xdr_codec.encode_xdr("LedgerEntry", decoded)
                         except xdr_codec.XdrCodecError:
                             continue
                         self.assertNotEqual(

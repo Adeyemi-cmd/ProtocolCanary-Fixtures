@@ -6,6 +6,7 @@ produced by this repository's own code. Only the second is enforced across
 cells, so these tests pin what each digest is computed from and how a
 difference is reported.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -90,7 +91,7 @@ class DigestMeasurementTests(unittest.TestCase):
 
         # A pack that changed after the archive was built does not change the
         # digest of the archive: the helper never reads the pack.
-        (self.root / "pack" / "xdr" / "a.toml").write_bytes(b"id = \"changed\"\n")
+        (self.root / "pack" / "xdr" / "a.toml").write_bytes(b'id = "changed"\n')
         self.assertEqual(before, digests.digests_of(self.archive))
 
     def test_a_file_that_is_not_a_gzip_stream_is_refused(self) -> None:
@@ -113,9 +114,7 @@ class BuildResultTests(unittest.TestCase):
         result, stream = digests.build_result(pack_dir, "0.0.0", output_dir=self.root / "out")
         self.assertEqual(len(result["compressedSha256"]), 64)
         self.assertEqual(len(result["uncompressedSha256"]), 64)
-        self.assertEqual(
-            result["uncompressedSha256"], hashlib.sha256(stream).hexdigest()
-        )
+        self.assertEqual(result["uncompressedSha256"], hashlib.sha256(stream).hexdigest())
         self.assertTrue(result["pythonVersion"])
         self.assertTrue(result["zlibVersion"])
         self.assertTrue(result["zlibRuntimeVersion"])
@@ -364,9 +363,7 @@ class EdgeCaseTests(unittest.TestCase):
         blocked = self.root / "not-a-directory"
         blocked.write_text("", encoding="utf-8")
         with self.assertRaises(digests.DigestError):
-            digests.build_result(
-                write_pack(self.root), "0.0.0", output_dir=blocked
-            )
+            digests.build_result(write_pack(self.root), "0.0.0", output_dir=blocked)
 
     def test_a_directory_in_the_results_is_skipped(self) -> None:
         results = self.root / "artifacts"

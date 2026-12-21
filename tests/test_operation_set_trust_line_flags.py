@@ -9,6 +9,7 @@ Asserts:
 - Exact byte-for-byte roundtrip through independent Python TransactionEnvelope codec.
 - Structural evidence record present and bound to the fixture SHA-256.
 """
+
 from __future__ import annotations
 
 import base64

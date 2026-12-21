@@ -3,6 +3,7 @@
 These synthetic files exercise registry, evidence and release plumbing only.
 They are not Stellar protocol vectors and make no conformance claim.
 """
+
 from __future__ import annotations
 
 import json
@@ -81,9 +82,7 @@ class IndependentFixtureContributionTests(unittest.TestCase):
         fragment_path = f"changelog.d/protocol-30/test-only-{slug}.md"
         fragment = branch / fragment_path
         fragment.parent.mkdir(parents=True, exist_ok=True)
-        fragment.write_text(
-            f"- Add isolated test-only registry input {slug}.\n", encoding="utf-8"
-        )
+        fragment.write_text(f"- Add isolated test-only registry input {slug}.\n", encoding="utf-8")
 
         # Generate records outside the checkout. Only this contribution's
         # uniquely named record is copied into its branch.
@@ -137,12 +136,8 @@ class IndependentFixtureContributionTests(unittest.TestCase):
         entries = {item["id"]: item for item in registry["fixtures"]}
         self.assertIn(id_a, entries)
         self.assertIn(id_b, entries)
-        self.assertEqual(
-            entries[id_a]["payloads"][0]["path"], "xdr/cap-0088/test-only-a.bin"
-        )
-        self.assertEqual(
-            entries[id_b]["payloads"][0]["path"], "xdr/cap-0088/test-only-b.bin"
-        )
+        self.assertEqual(entries[id_a]["payloads"][0]["path"], "xdr/cap-0088/test-only-a.bin")
+        self.assertEqual(entries[id_b]["payloads"][0]["path"], "xdr/cap-0088/test-only-b.bin")
 
         # Contribution order does not affect canonical bytes or the digest.
         reversed_pack = self.root / "reverse-order" / "protocol-30"

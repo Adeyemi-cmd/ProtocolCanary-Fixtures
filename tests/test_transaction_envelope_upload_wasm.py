@@ -4,6 +4,7 @@ The fixture is synthetic structural data, not a submitted transaction. It
 asserts only that the Engine-independent codec preserves the opaque Wasm
 payload and the surrounding envelope byte-for-byte.
 """
+
 from __future__ import annotations
 
 import base64
@@ -42,9 +43,7 @@ def load_fixture() -> dict:
 class UploadContractWasmEnvelopeTests(unittest.TestCase):
     def test_fixture_metadata_and_pinned_source(self) -> None:
         fixture = load_fixture()
-        self.assertEqual(
-            fixture["id"], "p28-xdr-transaction-envelope-upload-contract-wasm"
-        )
+        self.assertEqual(fixture["id"], "p28-xdr-transaction-envelope-upload-contract-wasm")
         self.assertEqual(fixture["protocol"], 28)
         self.assertEqual(fixture["surface"], "xdr")
         self.assertEqual(fixture["category"], "transaction-envelope")
@@ -67,9 +66,7 @@ class UploadContractWasmEnvelopeTests(unittest.TestCase):
         self.assertEqual(len(transaction.operations), 1)
 
         operation = transaction.operations[0]
-        self.assertEqual(
-            operation.body.op_type, xdr_codec.OPERATION_TYPE_INVOKE_HOST_FUNCTION
-        )
+        self.assertEqual(operation.body.op_type, xdr_codec.OPERATION_TYPE_INVOKE_HOST_FUNCTION)
         host_function = operation.body.invoke_host_function.host_function
         self.assertEqual(
             host_function.host_function_type,
@@ -86,9 +83,7 @@ class UploadContractWasmEnvelopeTests(unittest.TestCase):
 
     def test_evidence_record_matches_the_fixture_bytes(self) -> None:
         record = json.loads(RECORD.read_text(encoding="utf-8"))
-        self.assertEqual(
-            record["fixtureId"], "p28-xdr-transaction-envelope-upload-contract-wasm"
-        )
+        self.assertEqual(record["fixtureId"], "p28-xdr-transaction-envelope-upload-contract-wasm")
         self.assertEqual(record["method"], "structural")
         self.assertEqual(record["outcome"], "matched")
         self.assertEqual(

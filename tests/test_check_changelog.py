@@ -4,6 +4,7 @@ All tests run completely offline and standard-library-only.
 Verifies that pull requests modifying fixtures, schemas, or tools add a unique changelog fragment,
 and that exemptions (docs, tests, workflows, no-changelog opt-out label) are honored.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -47,22 +48,33 @@ class TestAddedFragmentGitDiff(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
-            subprocess.run(["git", "checkout", "-b", "main"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "checkout", "-b", "main"], cwd=root, check=True, capture_output=True
+            )
             subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True)
-            subprocess.run(["git", "config", "user.email", "test@example.invalid"], cwd=root, check=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.invalid"], cwd=root, check=True
+            )
             old = root / "changelog.d" / "common" / "existing.md"
             old.parent.mkdir(parents=True)
             old.write_text("- Existing fragment.\n", encoding="utf-8")
             subprocess.run(["git", "add", "changelog.d"], cwd=root, check=True)
             subprocess.run(["git", "commit", "--quiet", "-m", "base"], cwd=root, check=True)
-            subprocess.run(["git", "checkout", "-b", "contribution"], cwd=root, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "checkout", "-b", "contribution"],
+                cwd=root,
+                check=True,
+                capture_output=True,
+            )
 
             old.write_text("- Modified existing fragment.\n", encoding="utf-8")
             new = root / "changelog.d" / "protocol-28" / "new.md"
             new.parent.mkdir(parents=True)
             new.write_text("- New fragment.\n", encoding="utf-8")
             subprocess.run(["git", "add", "changelog.d"], cwd=root, check=True)
-            subprocess.run(["git", "commit", "--quiet", "-m", "add new fragment"], cwd=root, check=True)
+            subprocess.run(
+                ["git", "commit", "--quiet", "-m", "add new fragment"], cwd=root, check=True
+            )
 
             self.assertEqual(
                 get_git_added_fragments("origin/main", root),
@@ -84,9 +96,7 @@ class TestAddedFragmentGitDiff(unittest.TestCase):
 
         with patch("subprocess.run", side_effect=run):
             with self.assertRaises(RuntimeError) as ctx:
-                get_git_added_fragments(
-                    "missing-base", Path.cwd(), allow_fallback=False
-                )
+                get_git_added_fragments("missing-base", Path.cwd(), allow_fallback=False)
         self.assertIn("missing-base", str(ctx.exception))
         self.assertIn("fatal: Needed a single revision", str(ctx.exception))
         self.assertEqual(len(calls), 1)
@@ -99,9 +109,15 @@ class TestPathClassification(unittest.TestCase):
     def test_normalize_path(self) -> None:
         self.assertEqual(normalize_path("protocol-28/xdr/foo.toml"), "protocol-28/xdr/foo.toml")
         self.assertEqual(normalize_path("./protocol-28/xdr/foo.toml"), "protocol-28/xdr/foo.toml")
-        self.assertEqual(normalize_path(".\\protocol-28\\xdr\\foo.toml"), "protocol-28/xdr/foo.toml")
-        self.assertEqual(normalize_path("tools/validate/../validate/foo.py"), "tools/validate/foo.py")
-        self.assertEqual(normalize_path('"schemas/fixture-v1.schema.json"'), "schemas/fixture-v1.schema.json")
+        self.assertEqual(
+            normalize_path(".\\protocol-28\\xdr\\foo.toml"), "protocol-28/xdr/foo.toml"
+        )
+        self.assertEqual(
+            normalize_path("tools/validate/../validate/foo.py"), "tools/validate/foo.py"
+        )
+        self.assertEqual(
+            normalize_path('"schemas/fixture-v1.schema.json"'), "schemas/fixture-v1.schema.json"
+        )
         self.assertEqual(normalize_path(""), "")
 
     def test_normalize_path_absolute(self) -> None:
@@ -324,7 +340,9 @@ class TestCheckChangelogCoreRules(unittest.TestCase):
         self.assertTrue(res3.passed)
 
         # Mixed exempt files
-        res4 = check_changelog(["docs/contracts.md", "tests/test_badge.py", "Makefile", ".gitignore"])
+        res4 = check_changelog(
+            ["docs/contracts.md", "tests/test_badge.py", "Makefile", ".gitignore"]
+        )
         self.assertTrue(res4.passed)
 
     def test_empty_diff_passes(self) -> None:
@@ -373,7 +391,9 @@ class TestOptOutLabel(unittest.TestCase):
 
     def test_parse_labels_string(self) -> None:
         self.assertEqual(parse_labels_string("no-changelog"), {"no-changelog"})
-        self.assertEqual(parse_labels_string("bug, no-changelog, doc"), {"bug", "no-changelog", "doc"})
+        self.assertEqual(
+            parse_labels_string("bug, no-changelog, doc"), {"bug", "no-changelog", "doc"}
+        )
         self.assertEqual(
             parse_labels_string('["bug", "no-changelog", "", 123]'),
             {"bug", "no-changelog", "123"},
@@ -428,7 +448,9 @@ class TestOptOutLabel(unittest.TestCase):
             # Non-dict pull_request or non-list labels
             event_file.write_text(json.dumps({"pull_request": "not_a_dict"}), encoding="utf-8")
             self.assertEqual(extract_labels_from_event(event_file), set())
-            event_file.write_text(json.dumps({"pull_request": {"labels": "not_a_list"}}), encoding="utf-8")
+            event_file.write_text(
+                json.dumps({"pull_request": {"labels": "not_a_list"}}), encoding="utf-8"
+            )
             self.assertEqual(extract_labels_from_event(event_file), set())
 
             # Non-existent or invalid file
@@ -516,26 +538,16 @@ class TestEdgeCases(unittest.TestCase):
         self.assertTrue(
             is_governed_path("protocol-28/xdr/cap-0083/p28-xdr-cap83-empty-tx-set.toml")
         )
-        self.assertTrue(
-            is_governed_path("protocol-29/evidence/testnet/get-latest-ledger.json")
-        )
+        self.assertTrue(is_governed_path("protocol-29/evidence/testnet/get-latest-ledger.json"))
         self.assertTrue(
             is_governed_path("schemas/proposed/simulation-resource-estimate.expect.json")
         )
-        self.assertTrue(
-            is_governed_path("tools/validate/portable_names.py")
-        )
+        self.assertTrue(is_governed_path("tools/validate/portable_names.py"))
 
         # Deceptive prefixes under exempt directories
-        self.assertFalse(
-            is_governed_path("tests/fixtures/protocol-28/sample.toml")
-        )
-        self.assertFalse(
-            is_governed_path("docs/tools/overview.md")
-        )
-        self.assertFalse(
-            is_governed_path("docs/schemas/spec.md")
-        )
+        self.assertFalse(is_governed_path("tests/fixtures/protocol-28/sample.toml"))
+        self.assertFalse(is_governed_path("docs/tools/overview.md"))
+        self.assertFalse(is_governed_path("docs/schemas/spec.md"))
 
 
 class TestGitDiffHelper(unittest.TestCase):
@@ -595,9 +607,7 @@ class TestGitDiffHelper(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         for cmd in calls:
             self.assertIn("missing-base", " ".join(cmd))
-            self.assertFalse(
-                any(arg in {"origin/main", "main", "FETCH_HEAD"} for arg in cmd), cmd
-            )
+            self.assertFalse(any(arg in {"origin/main", "main", "FETCH_HEAD"} for arg in cmd), cmd)
 
     def test_get_git_diff_files_default_base_falls_back(self) -> None:
         calls: list[list[str]] = []
@@ -617,9 +627,7 @@ class TestGitDiffHelper(unittest.TestCase):
         self.assertTrue(any(cmd[-1] == "main...HEAD" for cmd in calls))
 
     def test_git_diff_disables_path_quoting_for_non_ascii_paths(self) -> None:
-        mock_res = MagicMock(
-            returncode=0, stdout="protocol-28/xdr/caf\u00e9.toml\n", stderr=""
-        )
+        mock_res = MagicMock(returncode=0, stdout="protocol-28/xdr/caf\u00e9.toml\n", stderr="")
         with patch("subprocess.run", return_value=mock_res) as run:
             files = get_git_diff_files("HEAD")
         self.assertEqual(files, ["protocol-28/xdr/caf\u00e9.toml"])
@@ -677,7 +685,10 @@ class TestCliInterface(unittest.TestCase):
     def test_cli_with_event_path_flag(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             event_file = Path(tmpdir) / "event.json"
-            event_file.write_text(json.dumps({"pull_request": {"labels": [{"name": "no-changelog"}]}}), encoding="utf-8")
+            event_file.write_text(
+                json.dumps({"pull_request": {"labels": [{"name": "no-changelog"}]}}),
+                encoding="utf-8",
+            )
             stdout = io.StringIO()
             with patch("sys.stdout", stdout):
                 code = main(["protocol-28/xdr/test.toml", "--event-path", str(event_file)])
@@ -703,15 +714,24 @@ class TestCliInterface(unittest.TestCase):
     def test_cli_with_piped_stdin(self) -> None:
         stdin = io.StringIO(f"tools/validate/validate.py\n\n{CHANGELOG_FRAGMENT}\n")
         stdout = io.StringIO()
-        with patch("sys.stdin", stdin), patch("sys.stdout", stdout), patch("sys.stdin.isatty", return_value=False):
+        with (
+            patch("sys.stdin", stdin),
+            patch("sys.stdout", stdout),
+            patch("sys.stdin.isatty", return_value=False),
+        ):
             code = main([])
         self.assertEqual(code, 0)
         self.assertIn("a changelog fragment was added", stdout.getvalue())
 
     def test_cli_with_base_flag_success(self) -> None:
         stdout = io.StringIO()
-        with patch("tools.validate.check_changelog.get_git_diff_files", return_value=[CHANGELOG_FRAGMENT]):
-            with patch("tools.validate.check_changelog.get_git_added_fragments", return_value=[CHANGELOG_FRAGMENT]):
+        with patch(
+            "tools.validate.check_changelog.get_git_diff_files", return_value=[CHANGELOG_FRAGMENT]
+        ):
+            with patch(
+                "tools.validate.check_changelog.get_git_added_fragments",
+                return_value=[CHANGELOG_FRAGMENT],
+            ):
                 with patch("sys.stdout", stdout):
                     code = main(["--base", "HEAD"])
         self.assertEqual(code, 0)
@@ -722,9 +742,7 @@ class TestCliInterface(unittest.TestCase):
             event_file.write_text('{"pull_request": {"labels": [', encoding="utf-8")
             stderr = io.StringIO()
             with patch("sys.stderr", stderr):
-                code = main(
-                    ["protocol-28/xdr/test.toml", "--event-path", str(event_file)]
-                )
+                code = main(["protocol-28/xdr/test.toml", "--event-path", str(event_file)])
             # The unparseable payload contributes no labels rather than
             # aborting the check, so the normal changelog diagnostic still runs.
             self.assertEqual(code, 1)
@@ -744,7 +762,10 @@ class TestCliInterface(unittest.TestCase):
 
     def test_cli_with_base_flag_git_error(self) -> None:
         stderr = io.StringIO()
-        with patch("tools.validate.check_changelog.get_git_diff_files", side_effect=RuntimeError("fatal diff")):
+        with patch(
+            "tools.validate.check_changelog.get_git_diff_files",
+            side_effect=RuntimeError("fatal diff"),
+        ):
             with patch("sys.stderr", stderr):
                 code = main(["--base", "invalid_ref"])
         self.assertEqual(code, 2)
@@ -766,9 +787,7 @@ class TestCliInterface(unittest.TestCase):
         self.assertIn("missing-base", stderr.getvalue())
         self.assertTrue(calls)
         for cmd in calls:
-            self.assertFalse(
-                any(arg in {"origin/main", "main", "FETCH_HEAD"} for arg in cmd), cmd
-            )
+            self.assertFalse(any(arg in {"origin/main", "main", "FETCH_HEAD"} for arg in cmd), cmd)
 
     def test_cli_with_base_flag_called_process_error(self) -> None:
         stderr = io.StringIO()
@@ -790,7 +809,9 @@ class TestCliInterface(unittest.TestCase):
 
     def test_cli_no_args_fallback_git_diff_raises(self) -> None:
         stdout = io.StringIO()
-        with patch("tools.validate.check_changelog.get_git_diff_files", side_effect=Exception("error")):
+        with patch(
+            "tools.validate.check_changelog.get_git_diff_files", side_effect=Exception("error")
+        ):
             with patch("sys.stdout", stdout):
                 code = main([])
         self.assertEqual(code, 0)
@@ -806,11 +827,15 @@ class TestCliInterface(unittest.TestCase):
     def test_cli_summary_file_written_success(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             summary_file = Path(tmpdir) / "summary.md"
-            main([
-                "protocol-28/xdr/test.toml",
-                "--label", "no-changelog",
-                "--summary-file", str(summary_file),
-            ])
+            main(
+                [
+                    "protocol-28/xdr/test.toml",
+                    "--label",
+                    "no-changelog",
+                    "--summary-file",
+                    str(summary_file),
+                ]
+            )
             self.assertTrue(summary_file.exists())
             content = summary_file.read_text(encoding="utf-8")
             self.assertIn("Changelog fragment validation [F-055]", content)
@@ -820,10 +845,13 @@ class TestCliInterface(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             summary_file = Path(tmpdir) / "summary.md"
             with patch("sys.stderr", io.StringIO()):
-                main([
-                    "protocol-28/xdr/test.toml",
-                    "--summary-file", str(summary_file),
-                ])
+                main(
+                    [
+                        "protocol-28/xdr/test.toml",
+                        "--summary-file",
+                        str(summary_file),
+                    ]
+                )
             self.assertTrue(summary_file.exists())
             content = summary_file.read_text(encoding="utf-8")
             self.assertIn("FAILED", content)
@@ -831,12 +859,18 @@ class TestCliInterface(unittest.TestCase):
 
     def test_cli_summary_file_write_error(self) -> None:
         stderr = io.StringIO()
-        with patch("tools.validate.check_changelog.build_markdown_summary", side_effect=OSError("disk full")):
+        with patch(
+            "tools.validate.check_changelog.build_markdown_summary",
+            side_effect=OSError("disk full"),
+        ):
             with patch("sys.stderr", stderr):
-                main([
-                    "docs/README.md",
-                    "--summary-file", "/some/path/summary.md",
-                ])
+                main(
+                    [
+                        "docs/README.md",
+                        "--summary-file",
+                        "/some/path/summary.md",
+                    ]
+                )
         self.assertIn("Warning: could not write summary file", stderr.getvalue())
 
     def test_build_markdown_summary_failure(self) -> None:

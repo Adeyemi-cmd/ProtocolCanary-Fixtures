@@ -14,6 +14,7 @@ publishes the five canonical ``required_capabilities`` values. The tests below
 verify Protocol 27 pack structure, empty baseline manifest generation/schema
 rules, and capability tag validation against those actual contracts.
 """
+
 from __future__ import annotations
 
 import hashlib

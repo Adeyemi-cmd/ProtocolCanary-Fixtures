@@ -449,7 +449,7 @@ Quick reference for what contributors hit most often. Each line is the error as
 | Need an empty registry example | Protocol 27 is currently an intentionally empty pack. To inspect its schema-valid empty registry, run `python3 tools/registry/generate.py protocol-27 --allow-empty --protocol 27 --stdout`. This command does not add or verify any Protocol 27 fixture behavior. |
 | `missing required field '...'` with no obvious cause | Historically a typo'd duplicate of the intended field (e.g. `soure_reference`). Unknown keys are now rejected outright and named — see [Unknown top-level fields](#unknown-top-level-fields). |
 
-`make check` runs these in CI's order (`lint` → `validate` → `registry-check` → `test`) and
+`make check` runs these in CI's order (`lint` → `format-check` → `validate` → `registry-check` → `test`) and
 stops at the first failure, so fix and re-run after each change rather than
 chasing several reported errors at once.
 
@@ -545,18 +545,20 @@ not a requirement for contributing — it only saves typing.
 
 ## Linting
 
-CI runs `ruff check .` with the rules in `ruff.toml`, using the pinned
-version (Ruff 0.17.2). To run it locally:
+CI runs `ruff check .` with the rules in `ruff.toml` and `ruff format --check .`,
+using the pinned version (Ruff 0.17.2). To run them locally:
 
 ```
 pip install ruff==0.17.2
-ruff check .          # report findings
-ruff check . --fix    # apply the safe automatic fixes
+ruff check .           # report findings
+ruff check . --fix     # apply the safe automatic fixes
+ruff format .          # format the code
+ruff format --check .  # what CI runs: fail if a file is not formatted
 ```
 
-A new Python file has to pass `ruff check .`. A genuine exception goes in
-`ruff.toml` with a one-line reason, not in a blanket `# noqa`. Formatting
-(`ruff format`) is not enforced.
+A new Python file has to pass `ruff check .` and `ruff format --check .`. A
+genuine lint exception goes in `ruff.toml` with a one-line reason, not in a
+blanket `# noqa`.
 
 ## Coverage
 

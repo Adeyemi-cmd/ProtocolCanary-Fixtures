@@ -5,6 +5,7 @@ Versioned tags encode both pack and version, for example
 ``fixtures-p29-v1.2.3``. Legacy or unscoped tags are rejected rather than
 silently selecting a pack.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -53,9 +54,7 @@ def validate_release_ref(
         raise SelectionError(f"cannot resolve release tag {expected_ref!r}") from error
 
     if tag_commit != sha:
-        raise SelectionError(
-            f"release tag resolves to {tag_commit}, not event commit {sha}"
-        )
+        raise SelectionError(f"release tag resolves to {tag_commit}, not event commit {sha}")
 
     try:
         ancestry = subprocess.run(
@@ -123,7 +122,9 @@ def main(argv: list[str]) -> int:
     try:
         if args.event in ("push", "release"):
             if not args.ref or not args.sha:
-                raise SelectionError("tag events require release-ref validation with --ref and --sha")
+                raise SelectionError(
+                    "tag events require release-ref validation with --ref and --sha"
+                )
             if args.protocol or args.version:
                 raise SelectionError("tag events select both protocol and version from the tag")
             selected = validate_release_ref(

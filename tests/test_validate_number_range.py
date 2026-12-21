@@ -2,6 +2,7 @@
 
 Validates field-number-range assertions according to the engine's runner rules.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -318,12 +319,16 @@ min = "1"
                 if should_load:
                     # When loaded, it will either pass or fail at network call (not exit code 4 loading rejection)
                     self.assertNotEqual(
-                        proc.returncode, 4, f"engine unexpectedly rejected valid fixture with exit 4: {proc.stderr}"
+                        proc.returncode,
+                        4,
+                        f"engine unexpectedly rejected valid fixture with exit 4: {proc.stderr}",
                     )
                 else:
                     # When invalid, loading rejection exit code is 4
                     self.assertEqual(
-                        proc.returncode, 4, f"engine expected to reject with exit 4, got {proc.returncode}: {proc.stderr}"
+                        proc.returncode,
+                        4,
+                        f"engine expected to reject with exit 4, got {proc.returncode}: {proc.stderr}",
                     )
 
 

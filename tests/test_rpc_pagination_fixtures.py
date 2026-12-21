@@ -19,6 +19,7 @@ built in this module: ``tests/fixtures/rpc/events/`` holds one request fixture,
 not a recorded page sequence, so the pages are simulated here and every cursor
 rule is proven both on the valid sequence and on a mutation that breaks it.
 """
+
 from __future__ import annotations
 
 import copy
@@ -63,7 +64,9 @@ class PaginationBoundaryVectorTests(unittest.TestCase):
         for method in METHODS:
             for limit in LIMITS:
                 with self.subTest(method=method, limit=limit):
-                    report = support.run_validation({"a.toml": support.read_text(vector_name(method, limit))})
+                    report = support.run_validation(
+                        {"a.toml": support.read_text(vector_name(method, limit))}
+                    )
                     self.assertEqual(report.errors, [])
 
     def test_the_directory_validates_and_the_cli_exits_zero(self) -> None:
@@ -122,7 +125,9 @@ class OutOfBoundLimitTests(unittest.TestCase):
                     report = self.mutated(method, str(limit))
                     self.assertFalse(report.ok)
                     self.assertTrue(
-                        any(f"limit {limit} is outside 1..=50" in error for error in report.errors),
+                        any(
+                            f"limit {limit} is outside 1..=50" in error for error in report.errors
+                        ),
                         report.errors,
                     )
 
@@ -137,13 +142,23 @@ class OutOfBoundLimitTests(unittest.TestCase):
             with self.subTest(method=method):
                 self.assertEqual(self.mutated(method, "1").errors, [])
                 report = self.mutated(method, "0")
-                self.assertTrue(any("limit 0 is outside 1..=50" in e for e in report.errors), report.errors)
+                self.assertTrue(
+                    any("limit 0 is outside 1..=50" in e for e in report.errors), report.errors
+                )
 
     def test_negative_and_very_large_limits_are_rejected(self) -> None:
-        for literal, shown in (("-1", "-1"), ("-50", "-50"), ("4294967295", "4294967295"), ("9007199254740993", "9007199254740993")):
+        for literal, shown in (
+            ("-1", "-1"),
+            ("-50", "-50"),
+            ("4294967295", "4294967295"),
+            ("9007199254740993", "9007199254740993"),
+        ):
             with self.subTest(limit=literal):
                 report = self.mutated("get-ledgers", literal)
-                self.assertTrue(any(f"limit {shown} is outside 1..=50" in e for e in report.errors), report.errors)
+                self.assertTrue(
+                    any(f"limit {shown} is outside 1..=50" in e for e in report.errors),
+                    report.errors,
+                )
 
     def test_the_upstream_limit_is_not_the_engine_limit(self) -> None:
         # The reconciliation the issue asks for, stated as numbers: upstream
@@ -187,29 +202,46 @@ class NonIntegerLimitTests(unittest.TestCase):
                     )
 
     def test_an_unknown_pagination_key_is_rejected(self) -> None:
-        text = support.replace_once(support.read_text(vector_name("get-ledgers", 1)), "limit = 1\n", "limit = 1\npageSize = 1\n")
+        text = support.replace_once(
+            support.read_text(vector_name("get-ledgers", 1)),
+            "limit = 1\n",
+            "limit = 1\npageSize = 1\n",
+        )
         report = support.run_validation({"a.toml": text})
         self.assertTrue(any("unknown key 'pageSize'" in e for e in report.errors), report.errors)
 
     def test_an_empty_cursor_is_rejected_and_a_real_one_is_accepted_with_the_ceiling(self) -> None:
         base = support.read_text(vector_name("get-transactions", 50))
-        ok = support.replace_once(base, "limit = 50\n", 'limit = 50\ncursor = "22974218153062401"\n')
+        ok = support.replace_once(
+            base, "limit = 50\n", 'limit = 50\ncursor = "22974218153062401"\n'
+        )
         self.assertEqual(support.run_validation({"a.toml": ok}).errors, [])
         bad = support.replace_once(base, "limit = 50\n", 'limit = 50\ncursor = ""\n')
-        self.assertTrue(any("cursor must be a non-empty string" in e for e in support.run_validation({"a.toml": bad}).errors))
+        self.assertTrue(
+            any(
+                "cursor must be a non-empty string" in e
+                for e in support.run_validation({"a.toml": bad}).errors
+            )
+        )
 
     def test_a_start_ledger_outside_the_32_bit_range_is_rejected(self) -> None:
         for literal in ("-1", "4294967296"):
             with self.subTest(startLedger=literal):
                 base = support.read_text(vector_name("get-ledgers", 50))
-                text = support.replace_once(base, "startLedger = 5340000", f"startLedger = {literal}")
+                text = support.replace_once(
+                    base, "startLedger = 5340000", f"startLedger = {literal}"
+                )
                 report = support.run_validation({"a.toml": text})
-                self.assertTrue(any("is not a ledger sequence" in e for e in report.errors), report.errors)
+                self.assertTrue(
+                    any("is not a ledger sequence" in e for e in report.errors), report.errors
+                )
 
 
 class SchemaAndLoaderTests(unittest.TestCase):
     def test_the_paged_methods_are_in_the_schema_vocabulary(self) -> None:
-        schema_sync = support.load_tool("canary_schema_sync_rpc_vectors", "tools/validate/schema_sync.py")
+        schema_sync = support.load_tool(
+            "canary_schema_sync_rpc_vectors", "tools/validate/schema_sync.py"
+        )
         block = schema_sync.surface_block(schema_sync.load_schema(), "rpc")
         assert block is not None
         for method in METHODS:
@@ -405,9 +437,7 @@ def cursor_problems(pages: list[dict]) -> list[str]:
         if keys != sorted(set(keys)):
             problems.append(f"page {number}: event ids are not distinct and ascending")
         if events[-1].get("id") != cursor:
-            problems.append(
-                f"page {number}: cursor {cursor!r} is not the id of the final event"
-            )
+            problems.append(f"page {number}: cursor {cursor!r} is not the id of the final event")
         if keys and previous_cursor_key is not None and keys[0] <= previous_cursor_key:
             problems.append(
                 f"page {number}: the first event is not after the previous page's cursor"
@@ -441,7 +471,11 @@ def request_cursor_problems(pages: list[dict], requests: list[dict]) -> list[str
                 f"page {number + 1}: request cursor is not the previous page's final event id"
             )
         page_events = pages[number]["events"]
-        if cursor and page_events and event_sort_key(page_events[0]["id"]) <= event_sort_key(cursor):
+        if (
+            cursor
+            and page_events
+            and event_sort_key(page_events[0]["id"]) <= event_sort_key(cursor)
+        ):
             problems.append(
                 f"page {number + 1}: the first event is not after the cursor that requested it"
             )
@@ -476,7 +510,9 @@ class EventPaginationCursorTests(unittest.TestCase):
         cls.event_fixture = support.load_toml(EVENTS_VECTOR)
 
     def test_the_event_fixture_still_validates_cleanly(self) -> None:
-        self.assertEqual(support.run_validation({"a.toml": support.read_text(EVENTS_VECTOR)}).errors, [])
+        self.assertEqual(
+            support.run_validation({"a.toml": support.read_text(EVENTS_VECTOR)}).errors, []
+        )
         exit_code, stdout, _ = support.run_main([str(support.RPC_VECTORS / "events")])
         self.assertEqual(exit_code, 0)
         self.assertIn("OK: 1 fixture file(s) valid", stdout)
@@ -553,7 +589,9 @@ class EventPaginationCursorTests(unittest.TestCase):
         pages[1]["cursor"] = pages[0]["cursor"]
         pages[1]["events"][-1]["id"] = pages[0]["cursor"]
         problems = cursor_problems(pages)
-        self.assertTrue(any("repeats an earlier page" in problem for problem in problems), problems)
+        self.assertTrue(
+            any("repeats an earlier page" in problem for problem in problems), problems
+        )
 
     def test_cursors_that_go_backwards_are_reported(self) -> None:
         pages = copy.deepcopy(self.pages)
@@ -578,7 +616,9 @@ class EventPaginationCursorTests(unittest.TestCase):
                 pages = copy.deepcopy(self.pages)
                 pages[0]["cursor"] = value
                 problems = cursor_problems(pages)
-                self.assertTrue(any("is not a 19-digit TOID" in problem for problem in problems), problems)
+                self.assertTrue(
+                    any("is not a 19-digit TOID" in problem for problem in problems), problems
+                )
 
     def test_a_cursor_that_is_not_the_final_event_id_is_reported(self) -> None:
         pages = copy.deepcopy(self.pages)
@@ -593,7 +633,9 @@ class EventPaginationCursorTests(unittest.TestCase):
         requests = copy.deepcopy(self.requests)
         requests[1]["pagination"]["cursor"] = self.pages[0]["events"][0]["id"]
         problems = request_cursor_problems(self.pages, requests)
-        self.assertTrue(any("is not the previous page's cursor" in problem for problem in problems), problems)
+        self.assertTrue(
+            any("is not the previous page's cursor" in problem for problem in problems), problems
+        )
 
     def test_a_missing_next_request_cursor_is_reported(self) -> None:
         requests = copy.deepcopy(self.requests)
@@ -604,7 +646,9 @@ class EventPaginationCursorTests(unittest.TestCase):
         requests = copy.deepcopy(self.requests)
         requests[0]["pagination"]["cursor"] = self.pages[0]["cursor"]
         problems = request_cursor_problems(self.pages, requests)
-        self.assertTrue(any("must not also send a cursor" in problem for problem in problems), problems)
+        self.assertTrue(
+            any("must not also send a cursor" in problem for problem in problems), problems
+        )
 
     def test_a_page_whose_events_do_not_follow_its_cursor_is_reported(self) -> None:
         requests = copy.deepcopy(self.requests)
@@ -620,12 +664,27 @@ class EventPaginationCursorTests(unittest.TestCase):
             (lambda page: page.__setitem__("cursor", 7), "$.cursor"),
             (lambda page: page.__setitem__("cursor", ""), "shorter than 1"),
             (lambda page: page["events"][0].pop("txHash"), "missing required property 'txHash'"),
-            (lambda page: page["events"][0].__setitem__("id", "0016010972359577600-1"), "does not match pattern"),
-            (lambda page: page["events"][0].__setitem__("txHash", "A" * 64), "does not match pattern"),
+            (
+                lambda page: page["events"][0].__setitem__("id", "0016010972359577600-1"),
+                "does not match pattern",
+            ),
+            (
+                lambda page: page["events"][0].__setitem__("txHash", "A" * 64),
+                "does not match pattern",
+            ),
             (lambda page: page["events"][0].__setitem__("topic", []), "fewer than 1"),
-            (lambda page: page["events"][0].__setitem__("value", "not base64!"), "does not match pattern"),
-            (lambda page: page["events"][0].__setitem__("surprise", 1), "unexpected property 'surprise'"),
-            (lambda page: page.__setitem__("latestLedgerCloseTime", 1792770322), "$.latestLedgerCloseTime"),
+            (
+                lambda page: page["events"][0].__setitem__("value", "not base64!"),
+                "does not match pattern",
+            ),
+            (
+                lambda page: page["events"][0].__setitem__("surprise", 1),
+                "unexpected property 'surprise'",
+            ),
+            (
+                lambda page: page.__setitem__("latestLedgerCloseTime", 1792770322),
+                "$.latestLedgerCloseTime",
+            ),
         )
         for mutate, expected in mutations:
             with self.subTest(expected=expected):

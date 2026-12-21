@@ -6,6 +6,7 @@ fixture is paired with a malformed one that differs from it in that pad byte
 only, and the independent codecs must accept the first and reject the second
 for its padding.
 """
+
 from __future__ import annotations
 
 import base64
@@ -34,16 +35,34 @@ PINNED = "/blob/9c9c145953e80990d6ff1ae3a6a973a0ce6d0694/"
 
 # (valid fixture, malformed fixture, directory, XDR type, expected valid hex)
 PAIRS = [
-    ("p28-xdr-scval-bytes-three-payload", "p28-xdr-scval-bytes-nonzero-padding",
-     "scval", "ScVal", "0000000d0000000301020300"),
-    ("p28-xdr-scval-string-three-payload", "p28-xdr-scval-string-nonzero-padding",
-     "scval", "ScVal", "0000000e0000000378647200"),
-    ("p28-xdr-scval-symbol-three-payload", "p28-xdr-scval-symbol-nonzero-padding",
-     "scval", "ScVal", "0000000f00000003746f6b00"),
-    ("p28-xdr-cap85-external-ref-tag-three-byte-roundtrip",
-     "p28-xdr-cap85-external-ref-tag-nonzero-padding",
-     "cap-0085", "ContractExecutable",
-     "00000002" "00000001" + "55" * 32 + "00000003" "76323800"),
+    (
+        "p28-xdr-scval-bytes-three-payload",
+        "p28-xdr-scval-bytes-nonzero-padding",
+        "scval",
+        "ScVal",
+        "0000000d0000000301020300",
+    ),
+    (
+        "p28-xdr-scval-string-three-payload",
+        "p28-xdr-scval-string-nonzero-padding",
+        "scval",
+        "ScVal",
+        "0000000e0000000378647200",
+    ),
+    (
+        "p28-xdr-scval-symbol-three-payload",
+        "p28-xdr-scval-symbol-nonzero-padding",
+        "scval",
+        "ScVal",
+        "0000000f00000003746f6b00",
+    ),
+    (
+        "p28-xdr-cap85-external-ref-tag-three-byte-roundtrip",
+        "p28-xdr-cap85-external-ref-tag-nonzero-padding",
+        "cap-0085",
+        "ContractExecutable",
+        "0000000200000001" + "55" * 32 + "0000000376323800",
+    ),
 ]
 
 
@@ -105,7 +124,9 @@ class OneBytePaddingFixtureTests(unittest.TestCase):
         for _, bad_id, directory, type_name, _ in PAIRS:
             with self.subTest(fixture_id=bad_id):
                 _, _, raw = _load(directory, bad_id)
-                error = scval_xdr.XdrDecodeError if type_name == "ScVal" else xdr_codec.XdrCodecError
+                error = (
+                    scval_xdr.XdrDecodeError if type_name == "ScVal" else xdr_codec.XdrCodecError
+                )
                 with self.assertRaises(error) as caught:
                     _decode(type_name, raw)
                 self.assertIn("padding", str(caught.exception).lower())
@@ -115,13 +136,17 @@ class OneBytePaddingFixtureTests(unittest.TestCase):
             for fixture_id in (valid_id, bad_id):
                 with self.subTest(fixture_id=fixture_id):
                     record = json.loads(
-                        (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(encoding="utf-8")
+                        (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(
+                            encoding="utf-8"
+                        )
                     )
                     fixture_bytes = (PACK / "xdr" / directory / f"{fixture_id}.toml").read_bytes()
                     self.assertEqual(record["fixtureId"], fixture_id)
                     self.assertEqual(record["method"], "structural")
                     self.assertEqual(record["outcome"], "matched")
-                    self.assertEqual(record["fixtureSha256"], hashlib.sha256(fixture_bytes).hexdigest())
+                    self.assertEqual(
+                        record["fixtureSha256"], hashlib.sha256(fixture_bytes).hexdigest()
+                    )
 
 
 if __name__ == "__main__":

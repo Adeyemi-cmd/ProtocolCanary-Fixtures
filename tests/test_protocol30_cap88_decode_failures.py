@@ -5,6 +5,7 @@ rebuild it from that source and check that the independent Python codec rejects
 it for the intended reason, at the intended offset, so a vector that is
 malformed in some other way fails here.
 """
+
 from __future__ import annotations
 
 import base64
@@ -59,8 +60,9 @@ class Cap88DecodeFailureTests(unittest.TestCase):
             ("decode_stellar_value", xdr_codec.decode_stellar_value),
             ("decode_xdr", lambda value: xdr_codec.decode_xdr("StellarValue", value)),
         ):
-            with self.subTest(decoder=name), self.assertRaisesRegex(
-                xdr_codec.XdrCodecError, reason
+            with (
+                self.subTest(decoder=name),
+                self.assertRaisesRegex(xdr_codec.XdrCodecError, reason),
             ):
                 decode(raw)
 

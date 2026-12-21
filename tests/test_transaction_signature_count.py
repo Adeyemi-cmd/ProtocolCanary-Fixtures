@@ -1,4 +1,5 @@
 """Focused offline checks for TransactionV1Envelope signature vector bounds (issue #533)."""
+
 from __future__ import annotations
 
 import base64
@@ -32,7 +33,9 @@ def load(fixture_id: str) -> tuple[dict, bytes, Path]:
 
 
 def decode_both(raw: bytes) -> tuple[xdr_codec.TransactionEnvelope, xdr_codec.TransactionEnvelope]:
-    return xdr_codec.decode_transaction_envelope(raw), xdr_codec.decode_xdr("TransactionEnvelope", raw)
+    return xdr_codec.decode_transaction_envelope(raw), xdr_codec.decode_xdr(
+        "TransactionEnvelope", raw
+    )
 
 
 def load_baseline() -> tuple[dict, bytes, Path]:
@@ -130,7 +133,9 @@ class TransactionSignatureCountTests(unittest.TestCase):
                 record = json.loads((RECORDS / f"{fixture_id}.json").read_text(encoding="utf-8"))
                 self.assertEqual(record["fixtureId"], fixture_id)
                 self.assertEqual(record["method"], "structural")
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest()
+                )
 
 
 if __name__ == "__main__":

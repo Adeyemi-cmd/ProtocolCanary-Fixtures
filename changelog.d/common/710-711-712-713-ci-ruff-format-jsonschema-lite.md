@@ -1,0 +1,4 @@
+- `tools/validate/jsonschema_lite.py` implements `if`/`then`/`else`, `anyOf` and `format: "date-time"` (RFC 3339), so `schemas/fixture-v1.schema.json` and `schemas/verification-v1.schema.json` are validated in full and are part of the differential test against `jsonschema` (#713).
+- Remove the unused `[lint.mccabe]` and `EXE001` Ruff settings, format the Python code with the pinned Ruff and enforce `ruff format --check .` in CI and `make check` (#712).
+- The `validate` workflow reports the age of the Protocol 30 live evidence in its job summary and warns 7 days before the 30-day limit; `protocol-30/README.md` documents the refresh (#711).
+- Add Python 3.14 to the `validate-matrix` and `archive-baseline` workflows (#710).

@@ -40,9 +40,7 @@ TIMESTAMP_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 
 class StructuralRecordTests(unittest.TestCase):
-    def write_fixture(
-        self, pack: pathlib.Path, contents: str = VALID_FIXTURE
-    ) -> pathlib.Path:
+    def write_fixture(self, pack: pathlib.Path, contents: str = VALID_FIXTURE) -> pathlib.Path:
         fixture = pack / "xdr" / "p28-xdr-structural-example.toml"
         fixture.parent.mkdir(parents=True, exist_ok=True)
         fixture.write_text(contents, encoding="utf-8")
@@ -84,7 +82,9 @@ class StructuralRecordTests(unittest.TestCase):
             problems = record_structural.validate.validate_evidence(record)
 
             self.assertTrue(
-                any("checkedAt must be an RFC 3339 UTC instant" in problem for problem in problems),
+                any(
+                    "checkedAt must be an RFC 3339 UTC instant" in problem for problem in problems
+                ),
                 problems,
             )
 

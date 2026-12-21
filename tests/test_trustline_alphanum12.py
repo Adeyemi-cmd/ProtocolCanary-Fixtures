@@ -4,6 +4,7 @@ The fixture is synthetic structural data. It asserts the 2-byte asset-type
 discriminant, the fixed 12-byte code and the issuer key that follows it, then
 requires the independent codec to reproduce the crate-produced bytes exactly.
 """
+
 from __future__ import annotations
 
 import base64
@@ -47,7 +48,7 @@ class TrustLineAlphaNum12FixtureTests(unittest.TestCase):
         )
         self.assertIn("stellar-xdr 28.0.1", text)
         self.assertIn("rustc 1.98.1", text)
-        self.assertIn("AssetCode12(*b\"ABCDEFGHIJKL\")", text)
+        self.assertIn('AssetCode12(*b"ABCDEFGHIJKL")', text)
         self.assertIn("synthetic", text)
 
     def test_decoded_fields_and_exact_roundtrip(self) -> None:

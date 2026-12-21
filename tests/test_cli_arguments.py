@@ -7,6 +7,7 @@ badge.py's sibling contract lives in ``tests/test_badge.py``.
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import subprocess

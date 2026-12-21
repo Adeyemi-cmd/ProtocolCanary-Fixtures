@@ -6,6 +6,7 @@ current pack exactly. Inventory presence alone is not live compatibility evidenc
 
 Run with: python3 -m unittest discover tests
 """
+
 from __future__ import annotations
 
 import contextlib

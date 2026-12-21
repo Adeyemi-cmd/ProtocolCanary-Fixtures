@@ -5,6 +5,7 @@ for the methods ``canary-rpc`` models (``get-health``, ``get-fee-stats`` and
 ``get-version-info``). The checks are offline: they validate the fixture shape,
 the modeled response fields asserted, and that no live-varying value is pinned.
 """
+
 from __future__ import annotations
 
 import importlib.util

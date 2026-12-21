@@ -29,6 +29,7 @@ Every failure names the file and the rule that was broken.
 
 Run with: python3 -m unittest tests/test_schema_files.py
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -50,21 +51,16 @@ _spec.loader.exec_module(lite)
 
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 DRAFT_07 = "http://json-schema.org/draft-07/schema#"
-SUPPORTED_DRAFTS = frozenset(
-    {DRAFT_2020_12, DRAFT_07, "https://json-schema.org/draft-07/schema"}
-)
+SUPPORTED_DRAFTS = frozenset({DRAFT_2020_12, DRAFT_07, "https://json-schema.org/draft-07/schema"})
 
 # A schema's $id is its canonical, fetchable identifier. Top-level schemas use
 # the raw.githubusercontent.com path this repository publishes; a proposal
 # under schemas/proposed/ lives at its GitHub blob-independent URL until it is
 # adopted, so its canonical identifier is the repository path instead.
 CANONICAL_ID_ROOT = (
-    "https://raw.githubusercontent.com/StellarCanary/ProtocolCanary-Fixtures/"
-    "main/schemas/"
+    "https://raw.githubusercontent.com/StellarCanary/ProtocolCanary-Fixtures/main/schemas/"
 )
-PROPOSED_ID_ROOT = (
-    "https://github.com/StellarCanary/ProtocolCanary-Fixtures/schemas/"
-)
+PROPOSED_ID_ROOT = "https://github.com/StellarCanary/ProtocolCanary-Fixtures/schemas/"
 
 # The schemas that tools/validate/jsonschema_lite.py is used with, and the
 # module that loads each one. This list is not a guess: the test below
@@ -72,6 +68,10 @@ PROPOSED_ID_ROOT = (
 # loads jsonschema_lite and refers to a schema file) and fails when the two
 # disagree, so a schema that starts being validated cannot slip past.
 JAVASCRIPT_LITE_SCOPE = {
+    # tests/test_jsonschema_lite.py validates against both of these, so the
+    # conditional keywords and date-time are exercised on the real schemas.
+    "fixture-v1.schema.json": "tests/test_jsonschema_lite.py",
+    "verification-v1.schema.json": "tests/test_jsonschema_lite.py",
     # tools/registry/generate.py loads the registry schema and validates the
     # registry it writes against it.
     "registry-v1.schema.json": "tools/registry/generate.py",
@@ -83,9 +83,7 @@ JAVASCRIPT_LITE_SCOPE = {
     "upstream-matrix.json": "tests/test_matrix.py",
     # tests/test_sim_resource_fixtures.py loads the proposed simulation
     # schema and validates every proposed [expect] block against it.
-    "proposed/simulation-resource-estimate.expect.json": (
-        "tests/test_sim_resource_fixtures.py"
-    ),
+    "proposed/simulation-resource-estimate.expect.json": ("tests/test_sim_resource_fixtures.py"),
     # tests/test_run_record_schema.py validates every run record against the
     # run-record schema with jsonschema_lite, so the reader and the schema
     # stay pinned together (issue #367).
@@ -100,19 +98,8 @@ JAVASCRIPT_LITE_SCOPE = {
 
 # The schemas jsonschema_lite is never used with as-is, and what validates
 # them instead. They are listed here so that "not covered by the keyword
-# rule" is a decision the test states, not a silent skip.
-VALIDATED_BY_OTHER_MEANS = {
-    # tools/validate/schema_sync.py compares the schema's declared enums and
-    # required-field lists with the constants in tools/validate/validate.py.
-    # The schema uses allOf/if/then, which jsonschema_lite does not
-    # implement, so it cannot validate the schema itself.
-    "fixture-v1.schema.json": "tools/validate/schema_sync.py",
-    # The verification-record rules are checked by the verification-record
-    # validator in tools/validate/validate.py and by
-    # tests/test_verification_schema.py. The schema uses allOf/if/then and
-    # format, which jsonschema_lite does not implement.
-    "verification-v1.schema.json": "tools/validate/validate.py",
-}
+# rule" is a decision the test states, not a silent skip. Currently none.
+VALIDATED_BY_OTHER_MEANS: dict[str, str] = {}
 
 # Keywords whose value is a single subschema.
 _SUBSCHEMA_KEYWORDS = (
@@ -153,7 +140,9 @@ def load_schema(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def schema_positions(schema: object, pointer: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], dict]]:
+def schema_positions(
+    schema: object, pointer: tuple[str, ...] = ()
+) -> list[tuple[tuple[str, ...], dict]]:
     """Every subschema in `schema`, with the JSON pointer that reaches it.
 
     A subschema is a dictionary that stands in the place of a schema. The
@@ -264,9 +253,7 @@ def check_identifier(name: str, document: object) -> list[str]:
         return [f"{name}: rule '$id': a schema must declare a non-empty $id"]
     expected = canonical_id(name)
     if not identifier.startswith("https://"):
-        problems.append(
-            f"{name}: rule '$id': $id {identifier!r} must be an absolute https URL"
-        )
+        problems.append(f"{name}: rule '$id': $id {identifier!r} must be an absolute https URL")
     if identifier != expected:
         problems.append(
             f"{name}: rule '$id': $id {identifier!r} does not match the "
@@ -400,9 +387,7 @@ class SchemaFileTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.files = schema_files()
-        self.documents = [
-            (relative_name(path), load_schema(path)) for path in self.files
-        ]
+        self.documents = [(relative_name(path), load_schema(path)) for path in self.files]
 
     def test_every_schema_file_parses(self) -> None:
         self.assertTrue(self.files, "schemas/ contains no JSON schema file")
@@ -525,9 +510,7 @@ class RuleTests(unittest.TestCase):
             "$id": canonical_id("example-v1.schema.json"),
             "$schema": DRAFT_2020_12,
         }
-        self.assertEqual(
-            check_identifier("example-v1.schema.json", document), []
-        )
+        self.assertEqual(check_identifier("example-v1.schema.json", document), [])
 
     def test_an_id_for_the_wrong_schema_path_is_rejected(self) -> None:
         document = {

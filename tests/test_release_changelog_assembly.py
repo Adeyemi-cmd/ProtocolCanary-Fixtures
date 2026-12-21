@@ -6,6 +6,7 @@ tools/validate/check_changelog.py using isolated temporary directories.
 Stdlib only: the CI ``validate`` job runs ``unittest discover`` on a bare
 interpreter.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -153,7 +154,9 @@ class ReleaseChangelogAssemblyTests(unittest.TestCase):
             with self.subTest(filename=bad_name):
                 rel = f"changelog.d/protocol-28/{bad_name}"
                 self._write_fragment(rel, "- Valid body.\n")
-                with self.assertRaisesRegex(changelog.ChangelogError, "invalid changelog fragment path"):
+                with self.assertRaisesRegex(
+                    changelog.ChangelogError, "invalid changelog fragment path"
+                ):
                     changelog.render_changelog(self.root, 28, "1.0.0")
                 (self.root / rel).unlink()
 
@@ -178,7 +181,10 @@ class ReleaseChangelogAssemblyTests(unittest.TestCase):
 
         self._write_fragment("changelog.d/protocol-28/valid-change.md", "- Documented change.\n")
         governed_ok = check_changelog.check_changelog(
-            changed_files=["tools/release/changelog.py", "changelog.d/protocol-28/valid-change.md"],
+            changed_files=[
+                "tools/release/changelog.py",
+                "changelog.d/protocol-28/valid-change.md",
+            ],
             repo_root=self.root,
             added_fragments=["changelog.d/protocol-28/valid-change.md"],
         )

@@ -57,7 +57,8 @@ and the tar stream as one artifact per cell, and compares the cells in a final
 job.
 
 Matrix: `ubuntu-latest`, `macos-latest`, `windows-latest` × Python 3.11, 3.12,
-3.13.
+3.13. Python 3.14 was added to the workflow's matrix later (#710); the runs
+recorded below predate it.
 
 Run: <https://github.com/ayomustap/ProtocolCanary-Fixtures/actions/runs/39700153480>
 (fork `ayomustap/ProtocolCanary-Fixtures`, branch `main`, 2026-10-22).

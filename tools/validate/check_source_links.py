@@ -18,6 +18,7 @@ Usage:
     python3 tools/validate/check_source_links.py [roots ...]
         [--timeout TIMEOUT] [--max-redirects N] [--summary-file FILE]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -57,9 +58,7 @@ RPC_SERVICE_PASSPHRASES = {
     "soroban-testnet.stellar.org": "Test SDF Network ; September 2015",
     "rpc-futurenet.stellar.org": "Test SDF Future Network ; October 2022",
 }
-FRIENDBOT_SERVICE_HOSTS = frozenset(
-    {"friendbot.stellar.org", "friendbot-futurenet.stellar.org"}
-)
+FRIENDBOT_SERVICE_HOSTS = frozenset({"friendbot.stellar.org", "friendbot-futurenet.stellar.org"})
 MAX_RPC_LINK_RESPONSE_BYTES = 1024 * 1024
 
 # Realistic User-Agent to prevent unwarranted blocks by CDNs/hosts.
@@ -349,7 +348,11 @@ def strip_credentials(url: str) -> str:
     except Exception:
         return url
 
-    if parts.username is not None or parts.password is not None or (parts.netloc and "@" in parts.netloc):
+    if (
+        parts.username is not None
+        or parts.password is not None
+        or (parts.netloc and "@" in parts.netloc)
+    ):
         netloc = parts.netloc.rsplit("@", 1)[-1]
         return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
     return url
@@ -508,10 +511,14 @@ def _check_rpc_service(
     if not isinstance(result, dict):
         return CheckResult("Failed", "RPC getNetwork result was not an object")
     if result.get("passphrase") != expected_passphrase:
-        return CheckResult("Failed", "RPC getNetwork passphrase did not match the endpoint network")
+        return CheckResult(
+            "Failed", "RPC getNetwork passphrase did not match the endpoint network"
+        )
     protocol = result.get("protocolVersion")
     if isinstance(protocol, bool) or not isinstance(protocol, int) or protocol < 0:
-        return CheckResult("Failed", "RPC getNetwork protocolVersion was not a non-negative integer")
+        return CheckResult(
+            "Failed", "RPC getNetwork protocolVersion was not a non-negative integer"
+        )
     return CheckResult("OK")
 
 
@@ -667,14 +674,18 @@ def check_link(
                 next_parts = urlsplit(next_url)
                 next_scheme = (next_parts.scheme or "").lower()
                 if next_scheme not in ("http", "https"):
-                    return CheckResult("Failed", f"redirected to non-HTTP scheme: {next_scheme or 'none'}")
+                    return CheckResult(
+                        "Failed", f"redirected to non-HTTP scheme: {next_scheme or 'none'}"
+                    )
 
                 if next_url in visited:
                     return CheckResult("Failed", "redirect loop detected")
 
                 redirects_followed += 1
                 if redirects_followed > max_redirects:
-                    return CheckResult("Failed", f"too many redirects (exceeded limit of {max_redirects})")
+                    return CheckResult(
+                        "Failed", f"too many redirects (exceeded limit of {max_redirects})"
+                    )
 
                 current_url = next_url
                 continue
@@ -818,9 +829,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not scan_path.is_dir() and not (
                 scan_path.is_file() and scan_path.suffix == ".toml"
             ):
-                sys.stderr.write(
-                    f"Error: root must be a directory or .toml file: {scan_path}\n"
-                )
+                sys.stderr.write(f"Error: root must be a directory or .toml file: {scan_path}\n")
                 return 2
     else:
         scan_paths = sorted(p for p in repo_root.glob("protocol-*") if p.is_dir())

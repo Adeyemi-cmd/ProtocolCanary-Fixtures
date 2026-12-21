@@ -58,6 +58,7 @@ Usage:
 
 Requires Python 3.11+ and nothing outside the standard library.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -407,8 +408,7 @@ def capture_method(
     """
     if method not in ALLOWED_METHODS:
         raise CaptureError(
-            f"{method!r} is not a read-only method; this tool only calls "
-            f"{list(ALLOWED_METHODS)}"
+            f"{method!r} is not a read-only method; this tool only calls {list(ALLOWED_METHODS)}"
         )
     if method in PAGED_METHODS:
         problems = page_request_problems(method, params)
@@ -542,11 +542,7 @@ def values_equal(actual: object, expected: object) -> bool:
     fixture that asserts a number is not satisfied by a boolean.
     """
     if isinstance(actual, bool) or isinstance(expected, bool):
-        return (
-            isinstance(actual, bool)
-            and isinstance(expected, bool)
-            and actual == expected
-        )
+        return isinstance(actual, bool) and isinstance(expected, bool) and actual == expected
     if isinstance(actual, (int, float)) and isinstance(expected, (int, float)):
         return actual == expected
     if isinstance(actual, str) and isinstance(expected, str):
@@ -677,9 +673,7 @@ def load_rpc_fixtures(pack: Path) -> list[dict]:
         scratch = validate.Report()
         loaded = validate.load_fixture(path, scratch, root=pack)
         if loaded is None:
-            raise CaptureError(
-                f"{path} could not be loaded: " + "; ".join(scratch.errors)
-            )
+            raise CaptureError(f"{path} could not be loaded: " + "; ".join(scratch.errors))
         data = loaded.data
         if data.get("surface") != "rpc":
             continue
@@ -705,8 +699,7 @@ def load_rpc_fixtures(pack: Path) -> list[dict]:
             problems = scratch.errors + page_request_problems(live_method, params)
             if problems:
                 raise CaptureError(
-                    f"{fixture_id}: the request is refused before any call: "
-                    + "; ".join(problems)
+                    f"{fixture_id}: the request is refused before any call: " + "; ".join(problems)
                 )
         elif data.get("request"):
             # The other methods are called without parameters; a fixture that
@@ -875,9 +868,7 @@ def run(
     observed = network_result.get("protocolVersion")
     if not isinstance(passphrase, str) or not passphrase:
         preserve_captures()
-        raise CaptureError(
-            "the getNetwork answer carries no passphrase, so no record was written"
-        )
+        raise CaptureError("the getNetwork answer carries no passphrase, so no record was written")
     if isinstance(observed, bool) or not isinstance(observed, int) or observed < 0:
         preserve_captures()
         raise CaptureError(
@@ -981,10 +972,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--endpoint",
         metavar="HOST",
-        help=(
-            "the approved endpoint to call (default: "
-            f"{DEFAULT_ENDPOINT})"
-        ),
+        help=(f"the approved endpoint to call (default: {DEFAULT_ENDPOINT})"),
     )
     parser.add_argument(
         "--local-endpoint",
@@ -1093,8 +1081,7 @@ def main(argv: list[str]) -> int:
         for _method, message in summary.failures:
             print(f"FAILED: {message}", file=sys.stderr)
         print(
-            f"FAILED: {len(summary.failures)} capture(s) failed; no record was "
-            "written for them",
+            f"FAILED: {len(summary.failures)} capture(s) failed; no record was written for them",
             file=sys.stderr,
         )
         return 1

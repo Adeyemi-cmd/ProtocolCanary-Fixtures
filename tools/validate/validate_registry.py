@@ -46,6 +46,7 @@ checked. Exit codes:
 
 Requires Python 3.11+ and nothing outside the standard library.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -138,9 +139,7 @@ def require_pack_relative(value: str, where: str) -> str:
         raise RegistryInputError(f"{where}: {value!r} has a drive prefix")
     for segment in value.split("/"):
         if segment in ("", ".", ".."):
-            raise RegistryInputError(
-                f"{where}: {value!r} contains an empty, '.' or '..' segment"
-            )
+            raise RegistryInputError(f"{where}: {value!r} contains an empty, '.' or '..' segment")
     return value
 
 
@@ -227,13 +226,10 @@ def check_pack(
         listed.add(rel)
         digest, reason = sha256_or_reason(pack / rel)
         if digest is None:
-            problems.append(
-                f"{display}/{rel}: listed in {registry_display} but {reason}"
-            )
+            problems.append(f"{display}/{rel}: listed in {registry_display} but {reason}")
         elif digest != entry["sha256"]:
             problems.append(
-                f"{display}/{rel}: sha256 mismatch: registry {entry['sha256']}, "
-                f"file {digest}"
+                f"{display}/{rel}: sha256 mismatch: registry {entry['sha256']}, file {digest}"
             )
         for payload in entry["payloads"]:
             payload_count += 1
@@ -255,8 +251,7 @@ def check_pack(
     for rel in disk:  # already sorted by UTF-8 bytes
         if rel not in listed:
             problems.append(
-                f"{display}/{rel}: fixture on disk is not listed in "
-                f"{registry_display}"
+                f"{display}/{rel}: fixture on disk is not listed in {registry_display}"
             )
     return problems, len(disk), payload_count
 
@@ -306,9 +301,7 @@ def main(argv: list[str]) -> int:
     if args.packs:
         packs = list(args.packs)
     else:
-        packs = sorted(
-            path for path in REPO_ROOT.glob("protocol-*") if path.is_dir()
-        )
+        packs = sorted(path for path in REPO_ROOT.glob("protocol-*") if path.is_dir())
     if not packs:
         if args.registry is not None:
             print("error: --registry requires one PACK", file=sys.stderr)

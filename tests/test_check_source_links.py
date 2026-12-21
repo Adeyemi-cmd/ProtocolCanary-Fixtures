@@ -10,6 +10,7 @@ address, or touches the real internet. The local test server is reached by
 injecting a permissive policy -- the tool itself has no command-line flag or
 environment variable that could weaken the policy used in CI.
 """
+
 from __future__ import annotations
 
 import io
@@ -44,9 +45,7 @@ LOOPBACK_POLICY = AddressPolicy(allow_non_public=True)
 
 def _public_answer(host: str, port: int, **kwargs):
     """Fake resolver: every name answers one fixed public address (no real DNS)."""
-    return [
-        (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", port))
-    ]
+    return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", port))]
 
 
 # Strict policy with a fake resolver, for tests that use mock openers and a
@@ -325,8 +324,12 @@ source_reference = "https://example.com/source-ref"
             temp_path.unlink()
 
     def test_extract_links_from_file_strips_utf8_bom(self) -> None:
-        fixture_content = "\ufeff# Header comment with https://example.com/bom-link.\n\nid = \"p28-test\"\n"
-        with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False, encoding="utf-8") as fp:
+        fixture_content = (
+            '\ufeff# Header comment with https://example.com/bom-link.\n\nid = "p28-test"\n'
+        )
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".toml", delete=False, encoding="utf-8"
+        ) as fp:
             fp.write(fixture_content)
             temp_path = Path(fp.name)
         try:
@@ -378,9 +381,7 @@ source_reference = "ftp://example.com/spec.txt"
                 "# https://example.com/header\nnot valid [[[ toml\n",
                 encoding="utf-8",
             )
-            self.assertEqual(
-                extract_links_from_file(path), ["https://example.com/header"]
-            )
+            self.assertEqual(extract_links_from_file(path), ["https://example.com/header"])
 
     def test_check_link_200_ok(self) -> None:
         res = check_link(f"{self.base_url}/200", policy=LOOPBACK_POLICY)
@@ -415,7 +416,9 @@ source_reference = "ftp://example.com/spec.txt"
             with self.subTest(error=type(error).__name__):
                 opener = Mock()
                 opener.open.side_effect = error
-                result = check_link("https://example.com/", opener=opener, policy=FAKE_PUBLIC_POLICY)
+                result = check_link(
+                    "https://example.com/", opener=opener, policy=FAKE_PUBLIC_POLICY
+                )
                 self.assertEqual(result.status, "Failed")
                 self.assertIn(expected_detail, result.formatted())
 
@@ -434,7 +437,9 @@ source_reference = "ftp://example.com/spec.txt"
                 response = Mock(status=status, headers={})
                 opener = Mock()
                 opener.open.return_value = response
-                result = check_link("https://example.com/", opener=opener, policy=FAKE_PUBLIC_POLICY)
+                result = check_link(
+                    "https://example.com/", opener=opener, policy=FAKE_PUBLIC_POLICY
+                )
                 self.assertEqual(result.status, expected_status)
                 self.assertIn(str(status), result.formatted())
                 response.close.assert_called_once_with()
@@ -458,8 +463,12 @@ source_reference = "ftp://example.com/spec.txt"
         redirect_statuses = (301, 302, 303, 307, 308)
         for status in redirect_statuses:
             with self.subTest(redirect_status=status):
-                res = check_link(f"{self.base_url}/redirect-status/{status}", policy=LOOPBACK_POLICY)
-                self.assertEqual(res.status, "OK", f"expected status {status} to be followed to OK")
+                res = check_link(
+                    f"{self.base_url}/redirect-status/{status}", policy=LOOPBACK_POLICY
+                )
+                self.assertEqual(
+                    res.status, "OK", f"expected status {status} to be followed to OK"
+                )
                 self.assertEqual(res.formatted(), "OK")
 
         non_redirect_statuses = (300, 304)
@@ -480,10 +489,14 @@ source_reference = "ftp://example.com/spec.txt"
         self.assertIn("too many redirects (exceeded limit of 2)", res_over.formatted())
 
         # max_redirects = 0
-        res_zero_ok = check_link(f"{self.base_url}/chain/0", max_redirects=0, policy=LOOPBACK_POLICY)
+        res_zero_ok = check_link(
+            f"{self.base_url}/chain/0", max_redirects=0, policy=LOOPBACK_POLICY
+        )
         self.assertEqual(res_zero_ok.status, "OK")
 
-        res_zero_fail = check_link(f"{self.base_url}/chain/1", max_redirects=0, policy=LOOPBACK_POLICY)
+        res_zero_fail = check_link(
+            f"{self.base_url}/chain/1", max_redirects=0, policy=LOOPBACK_POLICY
+        )
         self.assertEqual(res_zero_fail.status, "Failed")
         self.assertIn("too many redirects (exceeded limit of 0)", res_zero_fail.formatted())
 
@@ -530,7 +543,9 @@ source_reference = "ftp://example.com/spec.txt"
         self.assertIn("redirected to non-HTTP scheme", res.formatted())
 
     def test_check_link_credential_stripping_and_no_leak(self) -> None:
-        url_with_creds = f"http://secret_user:secret_pass@127.0.0.1:{self.server.server_address[1]}/auth-check"
+        url_with_creds = (
+            f"http://secret_user:secret_pass@127.0.0.1:{self.server.server_address[1]}/auth-check"
+        )
         res = check_link(url_with_creds, policy=LOOPBACK_POLICY)
         # Server verifies no credentials arrived and returns 200
         self.assertEqual(res.status, "OK")
@@ -567,22 +582,24 @@ source_reference = "ftp://example.com/spec.txt"
         opener.open.assert_called_once()
         request = opener.open.call_args.args[0]
         self.assertEqual(request.get_method(), "POST")
-        self.assertEqual(json.loads(request.data), {
-            "jsonrpc": "2.0", "id": 1, "method": "getNetwork"
-        })
+        self.assertEqual(
+            json.loads(request.data), {"jsonrpc": "2.0", "id": 1, "method": "getNetwork"}
+        )
         self.assertEqual(request.get_header("Content-type"), "application/json")
         response.close.assert_called_once_with()
 
     def test_futurenet_rpc_service_checks_the_futurenet_identity(self) -> None:
         response = Mock(status=200)
-        response.read.return_value = json.dumps({
-            "jsonrpc": "2.0",
-            "id": 1,
-            "result": {
-                "passphrase": "Test SDF Future Network ; October 2022",
-                "protocolVersion": 29,
-            },
-        }).encode("utf-8")
+        response.read.return_value = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": {
+                    "passphrase": "Test SDF Future Network ; October 2022",
+                    "protocolVersion": 29,
+                },
+            }
+        ).encode("utf-8")
         opener = Mock()
         opener.open.return_value = response
 
@@ -600,15 +617,21 @@ source_reference = "ftp://example.com/spec.txt"
     def test_rpc_service_rejects_wrong_passphrase_and_bad_protocol(self) -> None:
         cases = (
             ({"passphrase": "wrong", "protocolVersion": 29}, "passphrase"),
-            ({"passphrase": "Test SDF Network ; September 2015", "protocolVersion": True}, "protocolVersion"),
-            ({"passphrase": "Test SDF Network ; September 2015", "protocolVersion": "29"}, "protocolVersion"),
+            (
+                {"passphrase": "Test SDF Network ; September 2015", "protocolVersion": True},
+                "protocolVersion",
+            ),
+            (
+                {"passphrase": "Test SDF Network ; September 2015", "protocolVersion": "29"},
+                "protocolVersion",
+            ),
         )
         for result_data, expected_detail in cases:
             with self.subTest(result=result_data):
                 response = Mock(status=200)
-                response.read.return_value = json.dumps({
-                    "jsonrpc": "2.0", "id": 1, "result": result_data
-                }).encode("utf-8")
+                response.read.return_value = json.dumps(
+                    {"jsonrpc": "2.0", "id": 1, "result": result_data}
+                ).encode("utf-8")
                 opener = Mock()
                 opener.open.return_value = response
                 result = check_link(
@@ -670,7 +693,9 @@ source_reference = "ftp://example.com/spec.txt"
                 opener.open.assert_not_called()
 
     def test_redirect_hop_to_friendbot_is_not_probed(self) -> None:
-        redirect = Mock(status=302, headers={"Location": "https://friendbot.stellar.org/?addr=GABC"})
+        redirect = Mock(
+            status=302, headers={"Location": "https://friendbot.stellar.org/?addr=GABC"}
+        )
         redirect.close = Mock()
         opener = Mock()
         opener.open.return_value = redirect
@@ -688,9 +713,7 @@ source_reference = "ftp://example.com/spec.txt"
         redirect = Mock(status=302, headers={"Location": "https://soroban-testnet.stellar.org"})
         redirect.close = Mock()
         rpc_response = Mock(status=200)
-        rpc_response.read.return_value = (
-            b'{"jsonrpc":"2.0","id":1,"result":{"passphrase":"Test SDF Network ; September 2015","protocolVersion":20}}'
-        )
+        rpc_response.read.return_value = b'{"jsonrpc":"2.0","id":1,"result":{"passphrase":"Test SDF Network ; September 2015","protocolVersion":20}}'
         rpc_response.close = Mock()
         opener = Mock()
         opener.open.side_effect = [redirect, rpc_response]
@@ -733,13 +756,19 @@ source_reference = "ftp://example.com/spec.txt"
     def test_generate_markdown_table(self) -> None:
         rows = [
             ("https://example.com/a", "protocol-28/a.toml", CheckResult("OK")),
-            ("https://example.com/b", "protocol-28/b.toml", CheckResult("Inconclusive", "HTTP 429")),
+            (
+                "https://example.com/b",
+                "protocol-28/b.toml",
+                CheckResult("Inconclusive", "HTTP 429"),
+            ),
             ("https://example.com/c", "protocol-28/c.toml", CheckResult("Failed", "HTTP 404")),
         ]
         table = generate_markdown_table(rows)
         self.assertIn("| URL | Fixture File | Result |", table)
         self.assertIn("| https://example.com/a | protocol-28/a.toml | OK |", table)
-        self.assertIn("| https://example.com/b | protocol-28/b.toml | Inconclusive (HTTP 429) |", table)
+        self.assertIn(
+            "| https://example.com/b | protocol-28/b.toml | Inconclusive (HTTP 429) |", table
+        )
         self.assertIn("| https://example.com/c | protocol-28/c.toml | Failed (HTTP 404) |", table)
 
     def test_main_cli_passes_with_ok_and_inconclusive(self) -> None:
@@ -753,9 +782,12 @@ source_reference = "ftp://example.com/spec.txt"
             summary_file = Path(tmp_dir) / "summary.md"
 
             stdout_buf = io.StringIO()
-            with patch("sys.stdout", stdout_buf), patch(
-                "tools.validate.check_source_links.DEFAULT_ADDRESS_POLICY",
-                LOOPBACK_POLICY,
+            with (
+                patch("sys.stdout", stdout_buf),
+                patch(
+                    "tools.validate.check_source_links.DEFAULT_ADDRESS_POLICY",
+                    LOOPBACK_POLICY,
+                ),
             ):
                 exit_code = main([tmp_dir, "--summary-file", str(summary_file)])
 
@@ -777,9 +809,12 @@ source_reference = "ftp://example.com/spec.txt"
             f1.write_text(f'source_reference = "{self.base_url}/404"\n')
 
             stdout_buf = io.StringIO()
-            with patch("sys.stdout", stdout_buf), patch(
-                "tools.validate.check_source_links.DEFAULT_ADDRESS_POLICY",
-                LOOPBACK_POLICY,
+            with (
+                patch("sys.stdout", stdout_buf),
+                patch(
+                    "tools.validate.check_source_links.DEFAULT_ADDRESS_POLICY",
+                    LOOPBACK_POLICY,
+                ),
             ):
                 exit_code = main([tmp_dir])
 
@@ -824,9 +859,12 @@ source_reference = "ftp://example.com/spec.txt"
 
     def test_main_uses_default_roots_without_rejecting_empty_packs(self) -> None:
         default_root = Path("protocol-27")
-        with patch.object(Path, "glob", return_value=[default_root]), patch(
-            "tools.validate.check_source_links.find_fixture_files", return_value=[]
-        ) as find_files:
+        with (
+            patch.object(Path, "glob", return_value=[default_root]),
+            patch(
+                "tools.validate.check_source_links.find_fixture_files", return_value=[]
+            ) as find_files,
+        ):
             stdout_buf = io.StringIO()
             with patch("sys.stdout", stdout_buf):
                 exit_code = main([])
@@ -881,9 +919,7 @@ class NonPublicDestinationTests(unittest.TestCase):
                     (address, port, 0, 0),
                 )
             ]
-        return [
-            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (address, port))
-        ]
+        return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (address, port))]
 
     @staticmethod
     def fake_socket():
@@ -944,9 +980,12 @@ class NonPublicDestinationTests(unittest.TestCase):
         for url in urls:
             with self.subTest(url=url):
                 fake_socket = self.fake_socket()
-                with patch("socket.create_connection", fake_socket), patch(
-                    "socket.getaddrinfo",
-                    side_effect=AssertionError("DNS must not be queried for an IP literal"),
+                with (
+                    patch("socket.create_connection", fake_socket),
+                    patch(
+                        "socket.getaddrinfo",
+                        side_effect=AssertionError("DNS must not be queried for an IP literal"),
+                    ),
                 ):
                     result = check_link(url)
                 self.assertEqual(result.formatted(), "Failed (refused: non-public address)")
@@ -973,9 +1012,7 @@ class NonPublicDestinationTests(unittest.TestCase):
     def test_documentation_405_does_not_trigger_a_second_post_request(self) -> None:
         url = "https://docs.example.org/page"
         opener = Mock()
-        opener.open.side_effect = urllib.error.HTTPError(
-            url, 405, "Method Not Allowed", {}, None
-        )
+        opener.open.side_effect = urllib.error.HTTPError(url, 405, "Method Not Allowed", {}, None)
 
         result = check_link(url, opener=opener, policy=FAKE_PUBLIC_POLICY)
 
@@ -1000,9 +1037,7 @@ class NonPublicDestinationTests(unittest.TestCase):
             raise OSError("connection blocked by test")
 
         with patch("socket.create_connection", side_effect=fake_connect):
-            result = check_link(
-                "https://example.org/page", policy=AddressPolicy(resolver=resolve)
-            )
+            result = check_link("https://example.org/page", policy=AddressPolicy(resolver=resolve))
 
         self.assertEqual(result.status, "Failed")
         self.assertEqual(dialed, [("93.184.216.34", 443)])
@@ -1017,8 +1052,9 @@ class NonPublicDestinationTests(unittest.TestCase):
                 encoding="utf-8",
             )
             stdout_buf = io.StringIO()
-            with patch("sys.stdout", stdout_buf), patch(
-                "socket.create_connection", self.fake_socket()
+            with (
+                patch("sys.stdout", stdout_buf),
+                patch("socket.create_connection", self.fake_socket()),
             ):
                 exit_code = main([tmp_dir])
         self.assertEqual(exit_code, 1)
@@ -1042,10 +1078,14 @@ class NonPublicDestinationTests(unittest.TestCase):
         conn._tunnel_host = "proxy.internal"
         conn._tunnel = Mock()
 
-        with patch("tools.validate.check_source_links.socket.create_connection", return_value=fake_sock) as create_conn:
+        with patch(
+            "tools.validate.check_source_links.socket.create_connection", return_value=fake_sock
+        ) as create_conn:
             conn.connect()
 
-        create_conn.assert_called_once_with(("93.184.216.34", 443), conn.timeout, conn.source_address)
+        create_conn.assert_called_once_with(
+            ("93.184.216.34", 443), conn.timeout, conn.source_address
+        )
         self.assertIn((socket.IPPROTO_TCP, socket.TCP_NODELAY, 1), fake_sock.options)
         conn._tunnel.assert_called_once_with()
         context.wrap_socket.assert_called_once_with(fake_sock, server_hostname="proxy.internal")

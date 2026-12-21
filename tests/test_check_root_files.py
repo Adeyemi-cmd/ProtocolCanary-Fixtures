@@ -3,6 +3,7 @@
 All tests run completely offline and use stubbed file lists and temporary
 directories to verify that root file checking behaves deterministically.
 """
+
 from __future__ import annotations
 
 import io
@@ -111,7 +112,9 @@ class TestCheckRootFiles(unittest.TestCase):
     def test_check_root_entries_with_custom_allowlist(self) -> None:
         """check_root_entries respects a user-provided custom allow-list."""
         custom_allowlist = frozenset({"README.md", "src"})
-        self.assertEqual(check_root_entries(["README.md", "src/main.py"], allowlist=custom_allowlist), [])
+        self.assertEqual(
+            check_root_entries(["README.md", "src/main.py"], allowlist=custom_allowlist), []
+        )
         self.assertEqual(
             check_root_entries(["README.md", "Makefile"], allowlist=custom_allowlist),
             ["Makefile"],
@@ -174,7 +177,9 @@ class TestCheckRootFiles(unittest.TestCase):
             (temp_path / "Makefile").write_text("all:\n", encoding="utf-8")
             (temp_path / ".git").mkdir()
 
-            completed = subprocess.CompletedProcess(args=["git", "ls-files"], returncode=0, stdout="")
+            completed = subprocess.CompletedProcess(
+                args=["git", "ls-files"], returncode=0, stdout=""
+            )
             with patch("subprocess.run", return_value=completed):
                 entries = get_root_entries(temp_path)
 
@@ -195,7 +200,15 @@ class TestCheckRootFiles(unittest.TestCase):
         run_mock.assert_called_once()
         self.assertEqual(
             run_mock.call_args.args[0],
-            ["git", "-c", "core.quotePath=false", "ls-files", "--cached", "--others", "--exclude-standard"],
+            [
+                "git",
+                "-c",
+                "core.quotePath=false",
+                "ls-files",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ],
         )
         self.assertEqual(run_mock.call_args.kwargs["cwd"], temp_path)
 
@@ -227,7 +240,10 @@ class TestCheckRootFiles(unittest.TestCase):
         stdout_buf = io.StringIO()
         stderr_buf = io.StringIO()
         with (
-            patch("tools.validate.check_root_files.get_root_entries", return_value=["README.md", "diff.txt"]),
+            patch(
+                "tools.validate.check_root_files.get_root_entries",
+                return_value=["README.md", "diff.txt"],
+            ),
             patch("sys.stdout", stdout_buf),
             patch("sys.stderr", stderr_buf),
         ):
@@ -271,7 +287,10 @@ class TestCheckRootFiles(unittest.TestCase):
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
             with (
-                patch("tools.validate.check_root_files.get_root_entries", return_value=["README.md", "tools"]),
+                patch(
+                    "tools.validate.check_root_files.get_root_entries",
+                    return_value=["README.md", "tools"],
+                ),
                 patch("sys.stdout", stdout_buf),
                 patch("sys.stderr", stderr_buf),
             ):

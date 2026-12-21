@@ -226,9 +226,7 @@ class ValidatorTests(unittest.TestCase):
         # through the whole subtree rather than only compare files that sit
         # directly in the root. This guards against a regression that keeps
         # flat-directory detection working while breaking the recursive case.
-        other = VALID_XDR.replace(
-            'category = "cap-0083"', 'category = "cap-0083-2"'
-        )
+        other = VALID_XDR.replace('category = "cap-0083"', 'category = "cap-0083-2"')
         report = self.run_validation(
             {
                 "xdr/cap-0083/a.toml": VALID_XDR,
@@ -260,9 +258,7 @@ class ValidatorTests(unittest.TestCase):
             self.assertIn("a.toml", err)
             self.assertIn("b.toml", err)
 
-            code_json, out_json, err_json = run_main(
-                ["--format", "json", str(root1), str(root2)]
-            )
+            code_json, out_json, err_json = run_main(["--format", "json", str(root1), str(root2)])
             self.assertEqual(code_json, 1)
             doc_parsed = json.loads(out_json)
             self.assertIs(doc_parsed["valid"], False)
@@ -295,10 +291,10 @@ class ValidatorTests(unittest.TestCase):
         # errors naming the field and the offending type rather than crashing with
         # TypeError: unhashable type.
         cases = [
-            (VALID_XDR.replace('surface = "xdr"', 'surface = []'), "surface", "list"),
-            (VALID_XDR.replace('surface = "xdr"', 'surface = {}'), "surface", "dict"),
-            (VALID_RPC.replace('kind = "field-equals"', 'kind = []'), "assert[0].kind", "list"),
-            (VALID_RPC.replace('kind = "field-equals"', 'kind = {}'), "assert[0].kind", "dict"),
+            (VALID_XDR.replace('surface = "xdr"', "surface = []"), "surface", "list"),
+            (VALID_XDR.replace('surface = "xdr"', "surface = {}"), "surface", "dict"),
+            (VALID_RPC.replace('kind = "field-equals"', "kind = []"), "assert[0].kind", "list"),
+            (VALID_RPC.replace('kind = "field-equals"', "kind = {}"), "assert[0].kind", "dict"),
             (
                 RPC_HEADER
                 + '[[assert]]\nkind = "field-type"\nfield = "version"\nexpected_type = []\n',
@@ -312,12 +308,12 @@ class ValidatorTests(unittest.TestCase):
                 "dict",
             ),
             (
-                VALID_SOROBAN.replace('kind = "simulation-success"', 'kind = []'),
+                VALID_SOROBAN.replace('kind = "simulation-success"', "kind = []"),
                 "expect.kind",
                 "list",
             ),
             (
-                VALID_SOROBAN.replace('kind = "simulation-success"', 'kind = {}'),
+                VALID_SOROBAN.replace('kind = "simulation-success"', "kind = {}"),
                 "expect.kind",
                 "dict",
             ),
@@ -333,9 +329,7 @@ class ValidatorTests(unittest.TestCase):
                         field_name in err and offending_type in err,
                         f"Expected {field_name} and {offending_type} in stderr: {err}",
                     )
-                    code_json, out_json, err_json = run_main(
-                        ["--format", "json", tmp]
-                    )
+                    code_json, out_json, err_json = run_main(["--format", "json", tmp])
                     self.assertEqual(code_json, 1)
                     self.assertNotIn("Traceback", err_json)
                     doc_parsed = json.loads(out_json)
@@ -370,8 +364,7 @@ class ValidatorTests(unittest.TestCase):
         self.assertFalse(report.ok)
         self.assertTrue(
             any(
-                "field 'sequence_number' must be of type int, got bool" in e
-                for e in report.errors
+                "field 'sequence_number' must be of type int, got bool" in e for e in report.errors
             ),
             report.errors,
         )
@@ -393,10 +386,7 @@ class ValidatorTests(unittest.TestCase):
         report_exp = self.run_validation({"a.toml": bad_exp})
         self.assertFalse(report_exp.ok)
         self.assertTrue(
-            any(
-                "field 'expected_base64' is not canonical base64" in e
-                for e in report_exp.errors
-            ),
+            any("field 'expected_base64' is not canonical base64" in e for e in report_exp.errors),
             report_exp.errors,
         )
 
@@ -419,9 +409,7 @@ class ValidatorTests(unittest.TestCase):
         report = self.run_validation({"a.toml": bad})
         matching = [e for e in report.errors if "'surface'" in e]
         self.assertTrue(matching, report.errors)
-        self.assertTrue(
-            all("p28-xdr-cap83-example" in e for e in matching), matching
-        )
+        self.assertTrue(all("p28-xdr-cap83-example" in e for e in matching), matching)
         # The id must be an annotation on the message, not a replacement for
         # the path that locates the offending file.
         self.assertTrue(all("a.toml" in e for e in matching), matching)
@@ -436,9 +424,7 @@ class ValidatorTests(unittest.TestCase):
         report = self.run_validation({"a.toml": bad})
         matching = [e for e in report.errors if "'surface'" in e]
         self.assertTrue(matching, report.errors)
-        self.assertTrue(
-            all("P28-XDR-CAP83-EXAMPLE" not in e for e in matching), matching
-        )
+        self.assertTrue(all("P28-XDR-CAP83-EXAMPLE" not in e for e in matching), matching)
 
     def test_warning_message_includes_fixture_id(self) -> None:
         # Report.warning shares Report.error's formatting, so a warning about a
@@ -447,9 +433,7 @@ class ValidatorTests(unittest.TestCase):
         path = Path("a.toml")
         report.register_fixture_id(path, "p28-xdr-cap83-example")
         report.warning(path, "an advisory")
-        self.assertEqual(
-            report.warnings, ["a.toml [p28-xdr-cap83-example]: an advisory"]
-        )
+        self.assertEqual(report.warnings, ["a.toml [p28-xdr-cap83-example]: an advisory"])
 
     def test_rejects_invalid_protocol_type(self) -> None:
         bad = VALID_XDR.replace("protocol = 28", 'protocol = "28"')
@@ -542,15 +526,16 @@ class ValidatorTests(unittest.TestCase):
     def test_rejects_missing_expected_file_with_xdr_extension(self) -> None:
         bad = VALID_XDR + '\nexpected_file = "does-not-exist.xdr.b64"\n'
         report = self.run_validation({"a.toml": bad})
-        self.assertTrue(
-            any("does not resolve to an existing file" in e for e in report.errors)
-        )
+        self.assertTrue(any("does not resolve to an existing file" in e for e in report.errors))
 
     def test_rejects_empty_input_file(self) -> None:
         bad = VALID_XDR + '\ninput_file = ""\n'
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(
-            any("field 'input_file', if present, must be a non-empty string" in e for e in report.errors)
+            any(
+                "field 'input_file', if present, must be a non-empty string" in e
+                for e in report.errors
+            )
         )
 
     def test_rejects_non_string_input_file(self) -> None:
@@ -561,14 +546,20 @@ class ValidatorTests(unittest.TestCase):
         bad = VALID_XDR + "\ninput_file = 42\n"
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(
-            any("field 'input_file', if present, must be a non-empty string" in e for e in report.errors)
+            any(
+                "field 'input_file', if present, must be a non-empty string" in e
+                for e in report.errors
+            )
         )
 
     def test_rejects_non_string_expected_file(self) -> None:
-        bad = VALID_XDR + '\nexpected_file = 123\n'
+        bad = VALID_XDR + "\nexpected_file = 123\n"
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(
-            any("field 'expected_file', if present, must be a non-empty string" in e for e in report.errors)
+            any(
+                "field 'expected_file', if present, must be a non-empty string" in e
+                for e in report.errors
+            )
         )
 
     def test_accepts_an_existing_input_file(self) -> None:
@@ -598,9 +589,7 @@ class ValidatorTests(unittest.TestCase):
         self.assertTrue(any("'kind'" in e for e in report.errors))
 
     def test_rejects_xdr_type_not_in_xdr_types(self) -> None:
-        bad = VALID_XDR.replace(
-            'type = "StellarValue"', 'type = "TransactionEnvelopeV2"'
-        )
+        bad = VALID_XDR.replace('type = "StellarValue"', 'type = "TransactionEnvelopeV2"')
         report = self.run_validation({"a.toml": bad})
         matching = [e for e in report.errors if "TransactionEnvelopeV2" in e]
         self.assertTrue(matching, report.errors)
@@ -627,9 +616,7 @@ class ValidatorTests(unittest.TestCase):
         # list of allowed types in the message.
         for bad_type in ("TransactionEnvelopeV2", "transactionenvelope", ""):
             with self.subTest(type=bad_type):
-                bad = VALID_XDR.replace(
-                    'type = "StellarValue"', f'type = "{bad_type}"'
-                )
+                bad = VALID_XDR.replace('type = "StellarValue"', f'type = "{bad_type}"')
                 report = self.run_validation({"a.toml": bad})
                 matching = [e for e in report.errors if "field 'type' must be one of" in e]
                 self.assertTrue(matching, report.errors)
@@ -640,24 +627,21 @@ class ValidatorTests(unittest.TestCase):
         # F-016 (issue #281): canary-xdr supports ScVal, so the validator
         # must accept it. AAAA...AAAD is the XDR encoding of ScVal u32 0:
         # discriminant SCV_U32 (3) followed by a zero word.
-        good = VALID_XDR.replace(
-            'type = "StellarValue"', 'type = "ScVal"'
-        ).replace('value_base64 = "AAAAAA=="', 'value_base64 = "AAAAAwAAAAA="')
+        good = VALID_XDR.replace('type = "StellarValue"', 'type = "ScVal"').replace(
+            'value_base64 = "AAAAAA=="', 'value_base64 = "AAAAAwAAAAA="'
+        )
         report = self.run_validation({"a.toml": good})
         self.assertEqual(report.errors, [])
 
     def test_rejects_invalid_base64_scval_payload(self) -> None:
         # F-016 (issue #281): a ScVal fixture with a malformed base64
         # payload must fail validation with a base64 error.
-        bad = VALID_XDR.replace(
-            'type = "StellarValue"', 'type = "ScVal"'
-        ).replace('value_base64 = "AAAAAA=="', 'value_base64 = "!!!not-base64!!!"')
+        bad = VALID_XDR.replace('type = "StellarValue"', 'type = "ScVal"').replace(
+            'value_base64 = "AAAAAA=="', 'value_base64 = "!!!not-base64!!!"'
+        )
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(
-            any(
-                "value_base64" in e and "not valid base64" in e
-                for e in report.errors
-            ),
+            any("value_base64" in e and "not valid base64" in e for e in report.errors),
             report.errors,
         )
 
@@ -681,10 +665,7 @@ class ValidatorTests(unittest.TestCase):
         bad = VALID_XDR.replace('value_base64 = "AAAAAA=="\n', "")
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(
-            any(
-                "missing required field 'value_base64'" in e
-                for e in report.errors
-            ),
+            any("missing required field 'value_base64'" in e for e in report.errors),
             report.errors,
         )
 
@@ -719,7 +700,7 @@ class ValidatorTests(unittest.TestCase):
                 )
 
     def test_rejects_non_string_source_reference(self) -> None:
-        bad = VALID_XDR.replace('source_reference = "CAP-0083"', 'source_reference = 83')
+        bad = VALID_XDR.replace('source_reference = "CAP-0083"', "source_reference = 83")
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(any("source_reference" in e for e in report.errors))
 
@@ -754,9 +735,7 @@ class ValidatorTests(unittest.TestCase):
         # The pass case for the rule above: a fixture that cites an
         # authoritative source produces no source_reference error.
         report = self.run_validation({"a.toml": VALID_XDR})
-        self.assertFalse(
-            any("source_reference" in e for e in report.errors), report.errors
-        )
+        self.assertFalse(any("source_reference" in e for e in report.errors), report.errors)
 
     def test_rejects_malformed_toml(self) -> None:
         report = self.run_validation({"a.toml": "not valid [[[ toml"})
@@ -936,9 +915,7 @@ class ValidatorTests(unittest.TestCase):
         )
 
     def test_rejects_empty_id_reports_must_not_be_empty(self) -> None:
-        bad = VALID_XDR.replace(
-            'id = "p28-xdr-cap83-example"', 'id = ""'
-        )
+        bad = VALID_XDR.replace('id = "p28-xdr-cap83-example"', 'id = ""')
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(any("must not be empty" in e and "'id'" in e for e in report.errors))
 
@@ -953,9 +930,7 @@ class ValidatorTests(unittest.TestCase):
         self.assertTrue(any("lowercase" in e for e in report.errors))
 
     def test_rejects_empty_id(self) -> None:
-        bad = VALID_XDR.replace(
-            'id = "p28-xdr-cap83-example"', 'id = ""'
-        )
+        bad = VALID_XDR.replace('id = "p28-xdr-cap83-example"', 'id = ""')
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(any("field 'id' must not be empty" in e for e in report.errors))
 
@@ -1022,16 +997,18 @@ assert = [
     def test_unknown_key_in_assert_table_is_rejected(self) -> None:
         # Section keys are closed too: a misspelled key inside [[assert]]
         # fails with the key named (the [expect] table has its own test).
-        bad_rpc = RPC_HEADER + RPC_ASSERT_TABLE + '''
+        bad_rpc = (
+            RPC_HEADER
+            + RPC_ASSERT_TABLE
+            + """
 [[assert]]
 kind = "field-exists"
 requrest = "passphrase"
-'''
+"""
+        )
         report = self.run_validation({"a.toml": bad_rpc})
         self.assertTrue(
-            any(
-                "unexpected key(s) 'requrest' in assert[1]" in e for e in report.errors
-            ),
+            any("unexpected key(s) 'requrest' in assert[1]" in e for e in report.errors),
             report.errors,
         )
 
@@ -1055,9 +1032,7 @@ method = "get-network"
         # be silently accepted just because it looks like a plausible name.
         for invalid_method in ("get-balance", "getTransactions"):
             with self.subTest(method=invalid_method):
-                bad = VALID_RPC.replace(
-                    'method = "get-network"', f'method = "{invalid_method}"'
-                )
+                bad = VALID_RPC.replace('method = "get-network"', f'method = "{invalid_method}"')
                 report = self.run_validation({"a.toml": bad})
                 errors = [e for e in report.errors if "'method'" in e]
                 self.assertEqual(len(errors), 1, report.errors)
@@ -1098,30 +1073,39 @@ method = "get-network"
         self.assertTrue(any("assert[0] must be a table" in e for e in report.errors))
 
     def test_rpc_fixture_rejects_invalid_assert_kind(self) -> None:
-        bad = RPC_HEADER + """
+        bad = (
+            RPC_HEADER
+            + """
 [[assert]]
 kind = "not-a-real-kind"
 field = "protocolVersion"
 """
+        )
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(any("assert[0].kind" in e for e in report.errors))
 
     def test_rpc_fixture_rejects_missing_assert_field(self) -> None:
-        bad = RPC_HEADER + """
+        bad = (
+            RPC_HEADER
+            + """
 [[assert]]
 kind = "field-equals"
 value = 28
 """
+        )
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(any("missing required non-empty 'field'" in e for e in report.errors))
 
     def test_rpc_fixture_rejects_empty_assert_field(self) -> None:
-        bad = RPC_HEADER + """
+        bad = (
+            RPC_HEADER
+            + """
 [[assert]]
 kind = "field-equals"
 field = ""
 value = 28
 """
+        )
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(any("missing required non-empty 'field'" in e for e in report.errors))
 
@@ -1129,38 +1113,49 @@ value = 28
         cases = (("42", "int"), ("true", "bool"), ('["a"]', "list"), ("{a = 1}", "dict"))
         for value, actual_type in cases:
             with self.subTest(value=value):
-                bad = RPC_HEADER + f"""
+                bad = (
+                    RPC_HEADER
+                    + f"""
 [[assert]]
 kind = "field-equals"
 field = {value}
 value = 28
 """
+                )
                 report = self.run_validation({"a.toml": bad})
                 errors = [error for error in report.errors if "assert[0].field" in error]
                 self.assertEqual(len(errors), 1, report.errors)
                 self.assertIn(actual_type, errors[0])
 
     def test_rpc_fixture_rejects_field_equals_without_value(self) -> None:
-        bad = RPC_HEADER + """
+        bad = (
+            RPC_HEADER
+            + """
 [[assert]]
 kind = "field-equals"
 field = "protocolVersion"
 """
+        )
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(any("kind=field-equals requires 'value'" in e for e in report.errors))
 
     def test_rpc_fixture_rejects_invalid_expected_type(self) -> None:
-        bad = RPC_HEADER + """
+        bad = (
+            RPC_HEADER
+            + """
 [[assert]]
 kind = "field-type"
 field = "protocolVersion"
 expected_type = "not-a-real-type"
 """
+        )
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(any("assert[0].expected_type" in e for e in report.errors))
 
     def test_accepts_rpc_field_one_of_and_integer_type(self) -> None:
-        good = RPC_HEADER + """
+        good = (
+            RPC_HEADER
+            + """
 [[assert]]
 kind = "field-one-of"
 field = "status"
@@ -1171,6 +1166,7 @@ kind = "field-type"
 field = "latestLedger"
 expected_type = "integer"
 """
+        )
         report = self.run_validation({"a.toml": good})
         self.assertEqual(report.errors, [], report.errors)
 
@@ -1182,23 +1178,29 @@ expected_type = "integer"
         )
         for values, expected in cases:
             with self.subTest(values=values):
-                bad = RPC_HEADER + f"""
+                bad = (
+                    RPC_HEADER
+                    + f"""
 [[assert]]
 kind = "field-one-of"
 field = "status"
 {values}
 """
+                )
                 report = self.run_validation({"a.toml": bad})
                 self.assertTrue(any(expected in error for error in report.errors), report.errors)
 
     def test_rpc_field_one_of_rejects_assertion_fields_from_other_kinds(self) -> None:
-        bad = RPC_HEADER + """
+        bad = (
+            RPC_HEADER
+            + """
 [[assert]]
 kind = "field-one-of"
 field = "status"
 values = ["healthy"]
 value = "healthy"
 """
+        )
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(any("unexpected key(s) 'value'" in error for error in report.errors))
 
@@ -1215,11 +1217,14 @@ value = "healthy"
             self.assertIn(supported, errors[0])
 
     def test_accepts_rpc_fixture_with_field_absent(self) -> None:
-        fixture = RPC_HEADER + """
+        fixture = (
+            RPC_HEADER
+            + """
 [[assert]]
 kind = "field-absent"
 field = "error"
 """
+        )
         report = self.run_validation({"a.toml": fixture})
         self.assertEqual(report.errors, [])
 
@@ -1258,9 +1263,7 @@ field = "id"
         # of them is a request the engine can run, not a misspelling.
         for method in ("get-health", "get-version-info", "get-fee-stats"):
             with self.subTest(method=method):
-                good = VALID_RPC.replace(
-                    'method = "get-network"', f'method = "{method}"'
-                )
+                good = VALID_RPC.replace('method = "get-network"', f'method = "{method}"')
                 report = self.run_validation({"a.toml": good})
                 self.assertEqual(report.errors, [], report.errors)
 
@@ -1298,9 +1301,7 @@ field = "id"
         # accepted, and the diagnostic must name the allowed methods.
         for invalid_method in ("get_health", "getHealthy", "get_fee_stats"):
             with self.subTest(method=invalid_method):
-                bad = VALID_RPC.replace(
-                    'method = "get-network"', f'method = "{invalid_method}"'
-                )
+                bad = VALID_RPC.replace('method = "get-network"', f'method = "{invalid_method}"')
                 report = self.run_validation({"a.toml": bad})
                 errors = [e for e in report.errors if "'method'" in e]
                 self.assertEqual(len(errors), 1, report.errors)
@@ -1364,16 +1365,21 @@ source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-refere
 method = "get-ledger-entries"
 """
         # Missing [request] table entirely
-        no_req = base + """
+        no_req = (
+            base
+            + """
 [[assert]]
 kind = "field-exists"
 field = "entries"
 """
+        )
         rep = self.run_validation({"a.toml": no_req})
         self.assertTrue(any("requires a [request] table with 'keys'" in e for e in rep.errors))
 
         # Valid keys and xdrFormat
-        valid = base + """
+        valid = (
+            base
+            + """
 [request]
 keys = ["AAAAAA=="]
 xdrFormat = "base64"
@@ -1382,11 +1388,14 @@ xdrFormat = "base64"
 kind = "field-exists"
 field = "entries"
 """
+        )
         rep = self.run_validation({"a.toml": valid})
         self.assertEqual(rep.errors, [])
 
         # Empty keys
-        empty_keys = base + """
+        empty_keys = (
+            base
+            + """
 [request]
 keys = []
 
@@ -1394,35 +1403,44 @@ keys = []
 kind = "field-exists"
 field = "entries"
 """
+        )
         rep = self.run_validation({"a.toml": empty_keys})
         self.assertTrue(any("keys: must not be empty" in e for e in rep.errors))
 
         # 50 keys accepted
-        fifty = base + f"""
+        fifty = (
+            base
+            + f"""
 [request]
-keys = {['AAAA'] * 50}
+keys = {["AAAA"] * 50}
 
 [[assert]]
 kind = "field-exists"
 field = "entries"
 """
+        )
         rep = self.run_validation({"a.toml": fifty})
         self.assertEqual(rep.errors, [])
 
         # 51 keys rejected (> MAX_KEYS)
-        fifty_one = base + f"""
+        fifty_one = (
+            base
+            + f"""
 [request]
-keys = {['AAAA'] * 51}
+keys = {["AAAA"] * 51}
 
 [[assert]]
 kind = "field-exists"
 field = "entries"
 """
+        )
         rep = self.run_validation({"a.toml": fifty_one})
         self.assertTrue(any("allows at most 50" in e for e in rep.errors))
 
         # Non-base64 key
-        bad_b64 = base + """
+        bad_b64 = (
+            base
+            + """
 [request]
 keys = ["not base64!"]
 
@@ -1430,11 +1448,14 @@ keys = ["not base64!"]
 kind = "field-exists"
 field = "entries"
 """
+        )
         rep = self.run_validation({"a.toml": bad_b64})
         self.assertTrue(any("not a base64 string" in e for e in rep.errors))
 
         # Unknown key in request
-        extra_key = base + """
+        extra_key = (
+            base
+            + """
 [request]
 keys = ["AAAAAA=="]
 unknownKey = 123
@@ -1443,11 +1464,14 @@ unknownKey = 123
 kind = "field-exists"
 field = "entries"
 """
+        )
         rep = self.run_validation({"a.toml": extra_key})
         self.assertTrue(any("unknown [request] key(s)" in e for e in rep.errors))
 
         # Invalid xdrFormat
-        bad_format = base + """
+        bad_format = (
+            base
+            + """
 [request]
 keys = ["AAAAAA=="]
 xdrFormat = "json"
@@ -1456,6 +1480,7 @@ xdrFormat = "json"
 kind = "field-exists"
 field = "entries"
 """
+        )
         rep = self.run_validation({"a.toml": bad_format})
         self.assertTrue(any("only 'base64' is supported" in e for e in rep.errors))
 
@@ -1470,16 +1495,21 @@ source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-refere
 method = "get-transaction"
 """
         # Missing hash
-        no_req = base + """
+        no_req = (
+            base
+            + """
 [[assert]]
 kind = "field-exists"
 field = "status"
 """
+        )
         rep = self.run_validation({"a.toml": no_req})
         self.assertTrue(any("requires a [request] table with 'hash'" in e for e in rep.errors))
 
         # Valid 64 lowercase hex
-        valid = base + f"""
+        valid = (
+            base
+            + f"""
 [request]
 hash = "{"ab" * 32}"
 
@@ -1487,11 +1517,14 @@ hash = "{"ab" * 32}"
 kind = "field-exists"
 field = "status"
 """
+        )
         rep = self.run_validation({"a.toml": valid})
         self.assertEqual(rep.errors, [])
 
         # Uppercase hex rejected
-        bad_upper = base + f"""
+        bad_upper = (
+            base
+            + f"""
 [request]
 hash = "{"AB" * 32}"
 
@@ -1499,11 +1532,14 @@ hash = "{"AB" * 32}"
 kind = "field-exists"
 field = "status"
 """
+        )
         rep = self.run_validation({"a.toml": bad_upper})
         self.assertTrue(any("64 lowercase hex characters" in e for e in rep.errors))
 
         # Wrong length (63 chars)
-        bad_len = base + f"""
+        bad_len = (
+            base
+            + f"""
 [request]
 hash = "{"a" * 63}"
 
@@ -1511,11 +1547,14 @@ hash = "{"a" * 63}"
 kind = "field-exists"
 field = "status"
 """
+        )
         rep = self.run_validation({"a.toml": bad_len})
         self.assertTrue(any("64 lowercase hex characters" in e for e in rep.errors))
 
         # Non-hex characters
-        bad_chars = base + f"""
+        bad_chars = (
+            base
+            + f"""
 [request]
 hash = "{"g" * 64}"
 
@@ -1523,6 +1562,7 @@ hash = "{"g" * 64}"
 kind = "field-exists"
 field = "status"
 """
+        )
         rep = self.run_validation({"a.toml": bad_chars})
         self.assertTrue(any("64 lowercase hex characters" in e for e in rep.errors))
 
@@ -1539,16 +1579,21 @@ source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-refere
 method = "{method}"
 """
                 # Valid without [request] table
-                valid_no_req = base + """
+                valid_no_req = (
+                    base
+                    + """
 [[assert]]
 kind = "field-exists"
 field = "latestLedger"
 """
+                )
                 rep = self.run_validation({"a.toml": valid_no_req})
                 self.assertEqual(rep.errors, [])
 
                 # Pagination limit = 1 accepted
-                lim1 = base + """
+                lim1 = (
+                    base
+                    + """
 [request]
 startLedger = 0
 [request.pagination]
@@ -1559,11 +1604,14 @@ cursor = "c1"
 kind = "field-exists"
 field = "latestLedger"
 """
+                )
                 rep = self.run_validation({"a.toml": lim1})
                 self.assertEqual(rep.errors, [])
 
                 # Pagination limit = 50 accepted
-                lim50 = base + """
+                lim50 = (
+                    base
+                    + """
 [request.pagination]
 limit = 50
 
@@ -1571,11 +1619,14 @@ limit = 50
 kind = "field-exists"
 field = "latestLedger"
 """
+                )
                 rep = self.run_validation({"a.toml": lim50})
                 self.assertEqual(rep.errors, [])
 
                 # Pagination limit = 0 rejected
-                lim0 = base + """
+                lim0 = (
+                    base
+                    + """
 [request.pagination]
 limit = 0
 
@@ -1583,11 +1634,14 @@ limit = 0
 kind = "field-exists"
 field = "latestLedger"
 """
+                )
                 rep = self.run_validation({"a.toml": lim0})
                 self.assertTrue(any("limit 0 is outside 1..=50" in e for e in rep.errors))
 
                 # Pagination limit = 51 rejected
-                lim51 = base + """
+                lim51 = (
+                    base
+                    + """
 [request.pagination]
 limit = 51
 
@@ -1595,11 +1649,14 @@ limit = 51
 kind = "field-exists"
 field = "latestLedger"
 """
+                )
                 rep = self.run_validation({"a.toml": lim51})
                 self.assertTrue(any("limit 51 is outside 1..=50" in e for e in rep.errors))
 
                 # Empty cursor rejected
-                empty_cur = base + """
+                empty_cur = (
+                    base
+                    + """
 [request.pagination]
 cursor = ""
 
@@ -1607,11 +1664,14 @@ cursor = ""
 kind = "field-exists"
 field = "latestLedger"
 """
+                )
                 rep = self.run_validation({"a.toml": empty_cur})
                 self.assertTrue(any("cursor must be a non-empty string" in e for e in rep.errors))
 
                 # Unknown key in pagination
-                bad_pag_key = base + """
+                bad_pag_key = (
+                    base
+                    + """
 [request.pagination]
 unknown = 1
 
@@ -1619,11 +1679,14 @@ unknown = 1
 kind = "field-exists"
 field = "latestLedger"
 """
+                )
                 rep = self.run_validation({"a.toml": bad_pag_key})
                 self.assertTrue(any("expected 'cursor' or 'limit'" in e for e in rep.errors))
 
                 # startLedger out of range: negative
-                neg_ledger = base + """
+                neg_ledger = (
+                    base
+                    + """
 [request]
 startLedger = -1
 
@@ -1631,11 +1694,14 @@ startLedger = -1
 kind = "field-exists"
 field = "latestLedger"
 """
+                )
                 rep = self.run_validation({"a.toml": neg_ledger})
                 self.assertTrue(any("is not a ledger sequence" in e for e in rep.errors))
 
                 # startLedger > 4294967295
-                huge_ledger = base + """
+                huge_ledger = (
+                    base
+                    + """
 [request]
 startLedger = 4294967296
 
@@ -1643,6 +1709,7 @@ startLedger = 4294967296
 kind = "field-exists"
 field = "latestLedger"
 """
+                )
                 rep = self.run_validation({"a.toml": huge_ledger})
                 self.assertTrue(any("is not a ledger sequence" in e for e in rep.errors))
 
@@ -1657,7 +1724,9 @@ source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-refere
 method = "get-events"
 """
         # Valid events request
-        valid = base + """
+        valid = (
+            base
+            + """
 [request]
 startLedger = 100
 endLedger = 200
@@ -1670,11 +1739,14 @@ topics = [["topic1"], ["topic2"]]
 kind = "field-exists"
 field = "events"
 """
+        )
         rep = self.run_validation({"a.toml": valid})
         self.assertEqual(rep.errors, [])
 
         # More than 2 filters rejected
-        three_filters = base + """
+        three_filters = (
+            base
+            + """
 [request]
 [[request.filters]]
 type = "contract"
@@ -1687,11 +1759,14 @@ type = "diagnostic"
 kind = "field-exists"
 field = "events"
 """
+        )
         rep = self.run_validation({"a.toml": three_filters})
         self.assertTrue(any("has 3 filters; the engine allows at most 2" in e for e in rep.errors))
 
         # Invalid filter type
-        bad_type = base + """
+        bad_type = (
+            base
+            + """
 [request]
 [[request.filters]]
 type = "other"
@@ -1700,25 +1775,33 @@ type = "other"
 kind = "field-exists"
 field = "events"
 """
+        )
         rep = self.run_validation({"a.toml": bad_type})
-        self.assertTrue(any("type must be 'contract', 'system' or 'diagnostic'" in e for e in rep.errors))
+        self.assertTrue(
+            any("type must be 'contract', 'system' or 'diagnostic'" in e for e in rep.errors)
+        )
 
         # Filter contractIds > 5 rejected
-        six_cids = base + f"""
+        six_cids = (
+            base
+            + f"""
 [request]
 [[request.filters]]
 type = "contract"
-contractIds = {['C' + str(i) for i in range(6)]}
+contractIds = {["C" + str(i) for i in range(6)]}
 
 [[assert]]
 kind = "field-exists"
 field = "events"
 """
+        )
         rep = self.run_validation({"a.toml": six_cids})
         self.assertTrue(any("contractIds has more than 5 entries" in e for e in rep.errors))
 
         # Filter topics > 5 rejected
-        six_topics = base + f"""
+        six_topics = (
+            base
+            + f"""
 [request]
 [[request.filters]]
 type = "contract"
@@ -1728,6 +1811,7 @@ topics = {[["t"] for _ in range(6)]}
 kind = "field-exists"
 field = "events"
 """
+        )
         rep = self.run_validation({"a.toml": six_topics})
         self.assertTrue(any("topics has more than 5 entries" in e for e in rep.errors))
 
@@ -1741,12 +1825,16 @@ field = "events"
 
         # 2. keys is not a list
         rep = Report()
-        validate_rpc_request("get-ledger-entries", {"request": {"keys": "not-a-list"}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-ledger-entries", {"request": {"keys": "not-a-list"}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("keys: must be an array of strings" in e for e in rep.errors))
 
         # 3. keys entry is not a string
         rep = Report()
-        validate_rpc_request("get-ledger-entries", {"request": {"keys": [123]}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-ledger-entries", {"request": {"keys": [123]}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("keys: entry 0 must be a string" in e for e in rep.errors))
 
         # 4. hash is not a string
@@ -1756,62 +1844,95 @@ field = "events"
 
         # 5. startLedger is bool or not int
         rep = Report()
-        validate_rpc_request("get-ledgers", {"request": {"startLedger": True}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-ledgers", {"request": {"startLedger": True}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("startLedger: must be an integer" in e for e in rep.errors))
 
         # 6. pagination is not a table
         rep = Report()
-        validate_rpc_request("get-ledgers", {"request": {"pagination": "not-a-table"}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-ledgers", {"request": {"pagination": "not-a-table"}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("pagination: must be a table" in e for e in rep.errors))
 
         # 7. pagination limit is bool or not int
         rep = Report()
-        validate_rpc_request("get-ledgers", {"request": {"pagination": {"limit": "not-int"}}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-ledgers", {"request": {"pagination": {"limit": "not-int"}}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("pagination: limit must be an integer" in e for e in rep.errors))
 
         # 8. filters is not a list
         rep = Report()
-        validate_rpc_request("get-events", {"request": {"filters": "not-a-list"}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-events", {"request": {"filters": "not-a-list"}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("filters: must be an array of tables" in e for e in rep.errors))
 
         # 9. filter is not a dict
         rep = Report()
-        validate_rpc_request("get-events", {"request": {"filters": ["not-a-dict"]}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-events", {"request": {"filters": ["not-a-dict"]}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("filter 0 must be a table" in e for e in rep.errors))
 
         # 10. filter unknown key
         rep = Report()
-        validate_rpc_request("get-events", {"request": {"filters": [{"bad_key": 1}]}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-events", {"request": {"filters": [{"bad_key": 1}]}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("unknown key 'bad_key'" in e for e in rep.errors))
 
         # 11. filter contractIds not a list
         rep = Report()
-        validate_rpc_request("get-events", {"request": {"filters": [{"contractIds": "not-a-list"}]}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-events",
+            {"request": {"filters": [{"contractIds": "not-a-list"}]}},
+            Path("a.toml"),
+            rep,
+        )
         self.assertTrue(any("contractIds must be an array of strings" in e for e in rep.errors))
 
         # 12. filter contractIds contains non-string
         rep = Report()
-        validate_rpc_request("get-events", {"request": {"filters": [{"contractIds": [123]}]}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-events", {"request": {"filters": [{"contractIds": [123]}]}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("contractIds must contain only strings" in e for e in rep.errors))
 
         # 13. filter topics not a list
         rep = Report()
-        validate_rpc_request("get-events", {"request": {"filters": [{"topics": "not-a-list"}]}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-events", {"request": {"filters": [{"topics": "not-a-list"}]}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("topics must be an array of arrays" in e for e in rep.errors))
 
         # 14. filter topics row not a list
         rep = Report()
-        validate_rpc_request("get-events", {"request": {"filters": [{"topics": ["not-a-row-list"]}]}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-events",
+            {"request": {"filters": [{"topics": ["not-a-row-list"]}]}},
+            Path("a.toml"),
+            rep,
+        )
         self.assertTrue(any("a topics entry must be an array of strings" in e for e in rep.errors))
 
         # 15. filter topics row len > 5
         rep = Report()
-        validate_rpc_request("get-events", {"request": {"filters": [{"topics": [["a", "b", "c", "d", "e", "f"]]}]}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-events",
+            {"request": {"filters": [{"topics": [["a", "b", "c", "d", "e", "f"]]}]}},
+            Path("a.toml"),
+            rep,
+        )
         self.assertTrue(any("a topics entry has more than 5 entries" in e for e in rep.errors))
 
         # 16. filter topics row contains non-string
         rep = Report()
-        validate_rpc_request("get-events", {"request": {"filters": [{"topics": [[123]]}]}}, Path("a.toml"), rep)
+        validate_rpc_request(
+            "get-events", {"request": {"filters": [{"topics": [[123]]}]}}, Path("a.toml"), rep
+        )
         self.assertTrue(any("a topics entry must contain only strings" in e for e in rep.errors))
 
     def test_soroban_fixture_requires_expect(self) -> None:
@@ -1831,8 +1952,7 @@ field = "events"
                 report = self.run_validation({"a.toml": bad})
                 self.assertTrue(
                     any("'args'" in e and "array" in e for e in report.errors),
-                    f"expected an 'args' array error for args = {literal}, "
-                    f"got: {report.errors}",
+                    f"expected an 'args' array error for args = {literal}, got: {report.errors}",
                 )
 
     def test_accepts_an_array_of_arg_tables(self) -> None:
@@ -1856,9 +1976,7 @@ field = "events"
         "i64": 'kind = "i64"\nvalue = -1000000000',
         "u128": 'kind = "u128"\nvalue = "340282366920938463463374607431768211455"',
         "i128": 'kind = "i128"\nvalue = "-170141183460469231731687303715884105728"',
-        "u256": 'kind = "u256"\nvalue = "0x'
-        + "f" * 64
-        + '"',
+        "u256": 'kind = "u256"\nvalue = "0x' + "f" * 64 + '"',
         "i256": 'kind = "i256"\nvalue = '
         '"-57896044618658097711785492504343953926634992332820282019728792003956564819968"',
         "duration": 'kind = "duration"\nvalue = 86400',
@@ -1965,7 +2083,7 @@ field = "events"
     def _nested_vec(levels: int) -> str:
         expression = '{ kind = "u32", value = 1 }'
         for _ in range(levels):
-            expression = '{ kind = "vec", value = [' + expression + '] }'
+            expression = '{ kind = "vec", value = [' + expression + "] }"
         return expression
 
     @staticmethod
@@ -1988,9 +2106,7 @@ field = "events"
     def test_accepts_a_void_arg_with_an_ignored_value(self) -> None:
         # parse_arg_at returns Void before reading a value, so a present value
         # is ignored rather than rejected.
-        fixture = self._soroban_with_args(
-            '[[args]]\nkind = "void"\nvalue = "ignored"\n'
-        )
+        fixture = self._soroban_with_args('[[args]]\nkind = "void"\nvalue = "ignored"\n')
         report = self.run_validation({"a.toml": fixture})
         self.assertEqual(report.errors, [])
 
@@ -2011,9 +2127,7 @@ field = "events"
                 )
 
     def test_rejects_an_unknown_arg_kind_with_the_supported_list(self) -> None:
-        fixture = self._soroban_with_args(
-            '[[args]]\nkind = "f64"\nvalue = 1.5\n'
-        )
+        fixture = self._soroban_with_args('[[args]]\nkind = "f64"\nvalue = 1.5\n')
         report = self.run_validation({"a.toml": fixture})
         matching = [e for e in report.errors if "args[0].kind" in e]
         self.assertTrue(matching, report.errors)
@@ -2021,9 +2135,7 @@ field = "events"
             self.assertIn(kind, matching[0])
 
     def test_rejects_an_arg_with_an_unknown_key(self) -> None:
-        fixture = self._soroban_with_args(
-            '[[args]]\nkind = "u32"\nvalue = 1\nextra = true\n'
-        )
+        fixture = self._soroban_with_args('[[args]]\nkind = "u32"\nvalue = 1\nextra = true\n')
         report = self.run_validation({"a.toml": fixture})
         self.assertTrue(
             any("args[0]" in e and "'extra'" in e for e in report.errors),
@@ -2052,14 +2164,10 @@ field = "events"
         ):
             with self.subTest(container=name):
                 fixture = self._soroban_with_args(
-                    "args = ["
-                    + builder(validate.MAX_ARG_DEPTH + 1)
-                    + "]\n"
+                    "args = [" + builder(validate.MAX_ARG_DEPTH + 1) + "]\n"
                 )
                 report = self.run_validation({"a.toml": fixture})
-                matching = [
-                    e for e in report.errors if "nested deeper than the limit" in e
-                ]
+                matching = [e for e in report.errors if "nested deeper than the limit" in e]
                 self.assertTrue(matching, report.errors)
                 self.assertIn(str(validate.MAX_ARG_DEPTH), matching[0])
 
@@ -2071,9 +2179,7 @@ field = "events"
         # [expect] is present but its kind is not in SOROBAN_EXPECT_KINDS —
         # a different branch of validate_soroban_body than the missing-
         # [expect] case above.
-        bad = VALID_SOROBAN.replace(
-            'kind = "simulation-success"', 'kind = "simulation-timeout"'
-        )
+        bad = VALID_SOROBAN.replace('kind = "simulation-success"', 'kind = "simulation-timeout"')
         report = self.run_validation({"a.toml": bad})
         errors = [e for e in report.errors if "expect.kind" in e]
         self.assertEqual(len(errors), 1, report.errors)
@@ -2090,9 +2196,7 @@ field = "events"
             "",
         )
         report = self.run_validation({"a.toml": bad})
-        self.assertTrue(
-            any("missing required field 'source_account'" in e for e in report.errors)
-        )
+        self.assertTrue(any("missing required field 'source_account'" in e for e in report.errors))
 
     def test_soroban_fixture_rejects_non_string_source_account(self) -> None:
         bad = VALID_SOROBAN.replace(
@@ -2114,14 +2218,12 @@ field = "events"
             "",
         )
         report = self.run_validation({"a.toml": bad})
-        self.assertTrue(
-            any("missing required field 'contract_id'" in e for e in report.errors)
-        )
+        self.assertTrue(any("missing required field 'contract_id'" in e for e in report.errors))
 
     def test_soroban_fixture_rejects_non_string_contract_id(self) -> None:
         bad = VALID_SOROBAN.replace(
             'contract_id = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"',
-            'contract_id = true',
+            "contract_id = true",
         )
         report = self.run_validation({"a.toml": bad})
         self.assertTrue(
@@ -2135,9 +2237,7 @@ field = "events"
     def test_soroban_fixture_rejects_missing_function(self) -> None:
         bad = VALID_SOROBAN.replace('function = "name"\n', "")
         report = self.run_validation({"a.toml": bad})
-        self.assertTrue(
-            any("missing required field 'function'" in e for e in report.errors)
-        )
+        self.assertTrue(any("missing required field 'function'" in e for e in report.errors))
 
     def test_soroban_fixture_rejects_non_string_function(self) -> None:
         bad = VALID_SOROBAN.replace('function = "name"', 'function = ["name"]')
@@ -2170,7 +2270,7 @@ field = "events"
 
     def test_soroban_fixture_rejects_non_table_expect(self) -> None:
         bad = VALID_SOROBAN.replace(
-            "[expect]\nkind = \"simulation-success\"\n",
+            '[expect]\nkind = "simulation-success"\n',
             'expect = "simulation-success"\n',
         )
         report = self.run_validation({"a.toml": bad})
@@ -2289,9 +2389,7 @@ class ExpectedBase64KindTests(unittest.TestCase):
         text = self.fixture("roundtrip")
         report = self.run_validation(text)
         self.assertEqual(len(report.error_entries), 1, report.errors)
-        self.assertEqual(
-            report.error_entries[0].line, len(text.splitlines()), report.errors
-        )
+        self.assertEqual(report.error_entries[0].line, len(text.splitlines()), report.errors)
 
     def test_an_empty_value_on_another_kind_is_this_error_and_not_a_base64_one(self) -> None:
         report = self.run_validation(self.fixture("roundtrip", expected=""))
@@ -2310,9 +2408,7 @@ class ExpectedBase64KindTests(unittest.TestCase):
             empty.errors,
         )
         invalid = self.run_validation(self.fixture("encode-equals", expected="!!!not-base64!!!"))
-        self.assertTrue(
-            any("not valid base64" in e for e in invalid.errors), invalid.errors
-        )
+        self.assertTrue(any("not valid base64" in e for e in invalid.errors), invalid.errors)
 
     def test_a_fixture_without_the_field_is_unaffected_for_every_kind(self) -> None:
         for kind in sorted(validate.XDR_KINDS):
@@ -2323,8 +2419,7 @@ class ExpectedBase64KindTests(unittest.TestCase):
                     # missing-field error is unchanged.
                     self.assertTrue(
                         any(
-                            "missing required field 'expected_base64'" in e
-                            for e in report.errors
+                            "missing required field 'expected_base64'" in e for e in report.errors
                         ),
                         report.errors,
                     )
@@ -2341,8 +2436,7 @@ class ExpectedBase64KindTests(unittest.TestCase):
         self.assertIn("field 'kind' must be one of", report.errors[0])
 
         missing = (
-            VALID_XDR.replace('kind = "decode-success"\n', "")
-            + 'expected_base64 = "AAAAAA=="\n'
+            VALID_XDR.replace('kind = "decode-success"\n', "") + 'expected_base64 = "AAAAAA=="\n'
         )
         report = self.run_validation(missing)
         self.assertEqual(len(report.errors), 1, report.errors)
@@ -2516,7 +2610,7 @@ class JsonFormatTests(unittest.TestCase):
         # quote, a backslash (0x5C) and a newline. TOML and JSON basic strings
         # share the same escape rules, so json.dumps renders a valid TOML
         # literal for a value that carries all three.
-        needle = 'bad"quote' + chr(92) + 'slash' + chr(10) + 'nl'
+        needle = 'bad"quote' + chr(92) + "slash" + chr(10) + "nl"
         bad = VALID_XDR.replace('surface = "xdr"', "surface = " + json.dumps(needle))
         with tempfile.TemporaryDirectory() as tmp:
             write(Path(tmp), "a.toml", bad)
@@ -2691,17 +2785,13 @@ class SchemaSyncTests(unittest.TestCase):
                 "LedgerCloseMeta",
             ],
         )
-        self.assertEqual(
-            set(block["properties"]["type"]["enum"]), validate.XDR_TYPES
-        )
+        self.assertEqual(set(block["properties"]["type"]["enum"]), validate.XDR_TYPES)
 
     def test_detects_soroban_args_kind_drift(self) -> None:
         drift = copy.deepcopy(self.schema)
         block = schema_sync.surface_block(drift, "soroban")
         assert block is not None
-        block["properties"]["args"]["items"]["properties"]["kind"]["enum"].remove(
-            "map"
-        )
+        block["properties"]["args"]["items"]["properties"]["kind"]["enum"].remove("map")
         errors = schema_sync.check_sync(drift, self.validator)
         self.assertTrue(any("soroban args kind enum" in e for e in errors), errors)
         self.assertTrue(any("'map'" in e or "map" in e for e in errors), errors)
@@ -2710,9 +2800,7 @@ class SchemaSyncTests(unittest.TestCase):
         drift = copy.deepcopy(self.schema)
         block = schema_sync.surface_block(drift, "soroban")
         assert block is not None
-        block["properties"]["args"]["items"]["properties"]["extra"] = {
-            "type": "string"
-        }
+        block["properties"]["args"]["items"]["properties"]["extra"] = {"type": "string"}
         errors = schema_sync.check_sync(drift, self.validator)
         self.assertTrue(any("soroban args fields" in e for e in errors), errors)
 
@@ -2750,9 +2838,7 @@ class SchemaSyncTests(unittest.TestCase):
 
     def test_detects_capability_drift(self) -> None:
         drift = copy.deepcopy(self.schema)
-        drift["properties"]["required_capabilities"]["items"]["enum"].append(
-            "time-travel"
-        )
+        drift["properties"]["required_capabilities"]["items"]["enum"].append("time-travel")
         errors = schema_sync.check_sync(drift, self.validator)
         self.assertTrue(any("required_capabilities enum" in e for e in errors), errors)
 
@@ -2801,9 +2887,7 @@ class SchemaSyncTests(unittest.TestCase):
         self.assertTrue(any("xdr kind enum" in e for e in errors), errors)
 
     def test_main_reports_failure_on_schema_validator_drift(self) -> None:
-        with mock.patch.object(
-            schema_sync, "check_sync", return_value=["rpc method enum drift"]
-        ):
+        with mock.patch.object(schema_sync, "check_sync", return_value=["rpc method enum drift"]):
             out, err = io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = schema_sync.main([])
@@ -2912,7 +2996,12 @@ class SourceReferenceFormatTests(unittest.TestCase):
         self.assertIn("https://", message)
 
     def test_rejects_urls_without_a_host_or_a_path(self) -> None:
-        for value in ("https://", "https:///docs/x", "https://example.com", "https://example.com/"):
+        for value in (
+            "https://",
+            "https:///docs/x",
+            "https://example.com",
+            "https://example.com/",
+        ):
             self.assertIsNotNone(self.problem(value), value)
         message = self.problem("https://localhost/docs/x")
         self.assertIsNotNone(message)
@@ -3036,7 +3125,9 @@ class SourceReferenceFormatTests(unittest.TestCase):
             self.assertIn("pin", message)
         self.assertIsNotNone(self.problem(f"{base}/tree/master/core"))
         self.assertIsNotNone(
-            self.problem("https://raw.githubusercontent.com/stellar/stellar-protocol/master/core/cap-0083.md")
+            self.problem(
+                "https://raw.githubusercontent.com/stellar/stellar-protocol/master/core/cap-0083.md"
+            )
         )
         self.assertIsNotNone(
             self.problem(
@@ -3123,9 +3214,7 @@ class SourceReferenceFormatTests(unittest.TestCase):
             self.assertIsNotNone(self.problem(value), value)
 
     def test_rejects_a_raw_github_link_without_a_ref_or_file(self) -> None:
-        message = self.problem(
-            "https://raw.githubusercontent.com/stellar/stellar-protocol/master"
-        )
+        message = self.problem("https://raw.githubusercontent.com/stellar/stellar-protocol/master")
         self.assertEqual(
             message,
             "has no ref and file path; link to a file at a commit or tag",
@@ -3153,7 +3242,11 @@ class SourceReferenceFormatTests(unittest.TestCase):
             (p2048, None, "2048 characters (exact limit)"),
             (p2049, "characters", "2049 characters (limit plus one)"),
             ("https://github.com/o/r", "repository root", "github repository root"),
-            ("https://github.com/o/r/", "repository root", "github repository root trailing slash"),
+            (
+                "https://github.com/o/r/",
+                "repository root",
+                "github repository root trailing slash",
+            ),
             ("https://github.com/o/r/blob", "has no ref after", "github blob without ref"),
             (f"https://github.com/o/r/blob/{h40}/f.md", None, "github blob 40-hex commit"),
             (f"https://github.com/o/r/blob/{h64}/f.md", None, "github blob 64-hex commit"),
@@ -3161,13 +3254,41 @@ class SourceReferenceFormatTests(unittest.TestCase):
             ("https://github.com/o/r/blob/protocol-28/f.md", None, "github blob tag with prefix"),
             (f"https://github.com/o/r/tree/{h40}/core", None, "github tree with pinned ref"),
             ("https://github.com/o/r/blob/master/f.md", "branch name", "github blob branch ref"),
-            ("https://raw.githubusercontent.com/o/r", "has no ref and file path", "raw github without ref and path"),
-            (f"https://raw.githubusercontent.com/o/r/{h40}", "has no ref and file path", "raw github without file path"),
-            (f"https://raw.githubusercontent.com/o/r/{h40}/f.md", None, "raw github with 40-hex commit and file path"),
-            ("https://raw.githubusercontent.com/o/r/master/f.md", "branch name", "raw github branch ref"),
-            ("https://raw.githubusercontent.com/o/r/refs/heads/master/f.md", "links to a branch (refs/heads/...)", "raw github refs/heads branch"),
-            ("https://raw.githubusercontent.com/o/r/refs/tags/v1.0.0/f.md", None, "raw github refs/tags release tag"),
-            ("https://raw.githubusercontent.com/o/r/refs/tags/master/f.md", "branch name", "raw github refs/tags branch name"),
+            (
+                "https://raw.githubusercontent.com/o/r",
+                "has no ref and file path",
+                "raw github without ref and path",
+            ),
+            (
+                f"https://raw.githubusercontent.com/o/r/{h40}",
+                "has no ref and file path",
+                "raw github without file path",
+            ),
+            (
+                f"https://raw.githubusercontent.com/o/r/{h40}/f.md",
+                None,
+                "raw github with 40-hex commit and file path",
+            ),
+            (
+                "https://raw.githubusercontent.com/o/r/master/f.md",
+                "branch name",
+                "raw github branch ref",
+            ),
+            (
+                "https://raw.githubusercontent.com/o/r/refs/heads/master/f.md",
+                "links to a branch (refs/heads/...)",
+                "raw github refs/heads branch",
+            ),
+            (
+                "https://raw.githubusercontent.com/o/r/refs/tags/v1.0.0/f.md",
+                None,
+                "raw github refs/tags release tag",
+            ),
+            (
+                "https://raw.githubusercontent.com/o/r/refs/tags/master/f.md",
+                "branch name",
+                "raw github refs/tags branch name",
+            ),
             ("https://user@example.com/x", "credentials", "credentials in url"),
             ("https://example.com/a b", "whitespace", "whitespace inside url"),
             (" https://example.com/x", "whitespace", "leading whitespace"),
@@ -3292,9 +3413,7 @@ class VerificationEvidenceTests(unittest.TestCase):
 
     def test_offline_methods_may_carry_null_network_fields(self) -> None:
         record = copy.deepcopy(self.OFFLINE)
-        record.update(
-            method="source-checked", network=None, endpointHost=None, evidenceRef=None
-        )
+        record.update(method="source-checked", network=None, endpointHost=None, evidenceRef=None)
         self.assertEqual(validate.validate_evidence(record, now=self.NOW), [])
 
     def test_a_record_must_be_an_object(self) -> None:
@@ -3428,7 +3547,9 @@ class VerificationEvidenceTests(unittest.TestCase):
         ):
             with self.subTest(host=host):
                 found = self.problems(endpointHost=host)
-                self.assertTrue(any("endpointHost uses a non-public host" in p for p in found), found)
+                self.assertTrue(
+                    any("endpointHost uses a non-public host" in p for p in found), found
+                )
 
         # Shape errors retain precedence and do not also receive host-policy errors.
         found = self.problems(endpointHost="127.0.0.1:443")
@@ -3443,14 +3564,27 @@ class VerificationEvidenceTests(unittest.TestCase):
         for host in ("127.0.0.1", "localhost", "LOCALHOST"):
             with self.subTest(host=host):
                 self.assertEqual(self.problems(network=mock_network, endpointHost=host), [])
-        for host in ("10.0.0.5", "169.254.169.254", "192.168.1.1", "127.0.0.2", "service.local", "2130706433"):
+        for host in (
+            "10.0.0.5",
+            "169.254.169.254",
+            "192.168.1.1",
+            "127.0.0.2",
+            "service.local",
+            "2130706433",
+        ):
             with self.subTest(still_rejected=host):
                 found = self.problems(network=mock_network, endpointHost=host)
-                self.assertTrue(any("endpointHost uses a non-public host" in p for p in found), found)
+                self.assertTrue(
+                    any("endpointHost uses a non-public host" in p for p in found), found
+                )
         for name in ("testnet", "mainnet", "futurenet", "LOCAL-MOCK", "local-mock "):
             with self.subTest(other_network=name):
-                found = self.problems(network=dict(self.LIVE["network"], name=name), endpointHost="127.0.0.1")
-                self.assertTrue(any("endpointHost uses a non-public host" in p for p in found), found)
+                found = self.problems(
+                    network=dict(self.LIVE["network"], name=name), endpointHost="127.0.0.1"
+                )
+                self.assertTrue(
+                    any("endpointHost uses a non-public host" in p for p in found), found
+                )
         found = self.problems(network=None, endpointHost="127.0.0.1")
         self.assertTrue(any("endpointHost uses a non-public host" in p for p in found), found)
 
@@ -3575,34 +3709,24 @@ class FutureCheckedAtTests(unittest.TestCase):
     def test_a_naive_now_is_refused(self) -> None:
         naive = datetime(2026, 10, 21, 10, 0, 0)
         with self.assertRaises(ValueError):
-            validate.validate_evidence(
-                self.record("2026-10-21T10:00:00Z"), now=naive
-            )
+            validate.validate_evidence(self.record("2026-10-21T10:00:00Z"), now=naive)
 
     def test_the_default_clock_accepts_the_past_and_rejects_the_far_future(self) -> None:
         # The only test here that reads the real clock: the default path
         # (now=None) must accept an obviously past date and reject an
         # obviously future one.
-        past = validate.validate_evidence(
-            self.record("2000-01-01T00:00:00Z"), now=None
-        )
+        past = validate.validate_evidence(self.record("2000-01-01T00:00:00Z"), now=None)
         self.assertEqual(past, [])
-        problems = validate.validate_evidence(
-            self.record("2999-01-01T00:00:00Z"), now=None
-        )
+        problems = validate.validate_evidence(self.record("2999-01-01T00:00:00Z"), now=None)
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("is later than the current time", problems[0])
 
     def test_the_file_helper_judges_the_record_against_the_given_instant(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "record.json"
-            path.write_text(
-                json.dumps(self.record("2099-01-01T00:00:00Z")), encoding="utf-8"
-            )
+            path.write_text(json.dumps(self.record("2099-01-01T00:00:00Z")), encoding="utf-8")
             report = validate.Report()
-            self.assertIsNone(
-                validate.validate_evidence_file(path, report, now=self.NOW)
-            )
+            self.assertIsNone(validate.validate_evidence_file(path, report, now=self.NOW))
             self.assertTrue(
                 any("is later than the current time" in e for e in report.errors),
                 report.errors,
@@ -3610,9 +3734,7 @@ class FutureCheckedAtTests(unittest.TestCase):
             # The same file is fine when the record is not in the future.
             later = datetime(2100, 1, 1, tzinfo=UTC)
             report = validate.Report()
-            self.assertIsNotNone(
-                validate.validate_evidence_file(path, report, now=later)
-            )
+            self.assertIsNotNone(validate.validate_evidence_file(path, report, now=later))
             self.assertEqual(report.errors, [])
 
 
@@ -3744,9 +3866,7 @@ class EvidenceCommandLineTests(unittest.TestCase):
         path = self.evidence / "unsafe.json"
         # ensure_ascii=False writes the actual invisible character to disk, so
         # the validator has to scan the decoded text rather than JSON escapes.
-        path.write_text(
-            __import__("json").dumps(data, ensure_ascii=False), encoding="utf-8"
-        )
+        path.write_text(__import__("json").dumps(data, ensure_ascii=False), encoding="utf-8")
         code, _, err = self.run_main("--evidence", str(path))
         self.assertEqual(code, 1)
         self.assertIn("unsafe.json", err)
@@ -3807,9 +3927,7 @@ class FileTextSafetyTests(unittest.TestCase):
         )
 
     def test_allowed_whitespace_and_leading_bom_are_not_reported(self) -> None:
-        self.assertEqual(
-            validate.find_unsafe_characters("\ufeffid = 1\n\t\r\n"), []
-        )
+        self.assertEqual(validate.find_unsafe_characters("\ufeffid = 1\n\t\r\n"), [])
 
     def test_every_bidirectional_control_is_reported(self) -> None:
         codepoints = list(range(0x202A, 0x202F)) + list(range(0x2066, 0x206A))
@@ -3834,7 +3952,9 @@ class FileTextSafetyTests(unittest.TestCase):
     def test_bom_is_only_allowed_as_the_first_character(self) -> None:
         self.assertEqual(validate.find_unsafe_characters("\ufeffid = 1\n"), [])
         found = validate.find_unsafe_characters(" \ufeff")
-        self.assertEqual([(item.codepoint, item.line, item.column) for item in found], [(0xFEFF, 1, 2)])
+        self.assertEqual(
+            [(item.codepoint, item.line, item.column) for item in found], [(0xFEFF, 1, 2)]
+        )
 
     def test_fixture_with_each_forbidden_class_names_file_line_column_and_codepoint(self) -> None:
         cases = {
@@ -3866,9 +3986,7 @@ class FileTextSafetyTests(unittest.TestCase):
         self.assertTrue(any("line 6" in error for error in report.errors), report.errors)
 
     def test_bom_in_the_middle_of_a_value_fails(self) -> None:
-        fixture = VALID_XDR.replace(
-            'description = "example"', 'description = "ex\ufeffample"'
-        )
+        fixture = VALID_XDR.replace('description = "example"', 'description = "ex\ufeffample"')
         report = self.run_validation(fixture)
         self.assertTrue(any("U+FEFF" in error for error in report.errors), report.errors)
 
@@ -4035,9 +4153,7 @@ class FixtureFileReadingTests(unittest.TestCase):
         self.assertTrue(report.ok, report.errors)
 
     def test_a_second_bom_is_rejected_as_invalid_toml(self) -> None:
-        report = self.run_validation(
-            b"\xef\xbb\xbf\xef\xbb\xbf" + VALID_XDR.encode("utf-8")
-        )
+        report = self.run_validation(b"\xef\xbb\xbf\xef\xbb\xbf" + VALID_XDR.encode("utf-8"))
         self.assertFalse(report.ok)
         matching = [error for error in report.errors if "invalid TOML" in error]
         self.assertTrue(matching, report.errors)
@@ -4050,14 +4166,10 @@ class FixtureFileReadingTests(unittest.TestCase):
         self.assertTrue(matching, report.errors)
         # Negative: the failure is the TOML parser's complaint about the
         # newline, not a decoding error.
-        self.assertFalse(
-            any("not valid UTF-8" in error for error in report.errors), report.errors
-        )
+        self.assertFalse(any("not valid UTF-8" in error for error in report.errors), report.errors)
         self.assertTrue(any("line " in error for error in matching), matching)
         # The structured diagnostic carries the same line number.
-        entries = [
-            entry for entry in report.error_entries if "invalid TOML" in entry.message
-        ]
+        entries = [entry for entry in report.error_entries if "invalid TOML" in entry.message]
         self.assertTrue(all(isinstance(entry.line, int) for entry in entries), entries)
 
     def test_crlf_line_endings_are_accepted(self) -> None:
@@ -4078,9 +4190,9 @@ class FixtureFileReadingTests(unittest.TestCase):
             self.assertEqual(validate._field_line(path, "id"), 2)
 
     def test_type_error_on_a_bom_file_still_points_at_the_right_line(self) -> None:
-        contents = b"\xef\xbb\xbf" + VALID_XDR.replace(
-            "protocol = 28", 'protocol = "28"'
-        ).encode("utf-8")
+        contents = b"\xef\xbb\xbf" + VALID_XDR.replace("protocol = 28", 'protocol = "28"').encode(
+            "utf-8"
+        )
         report = self.run_validation(contents)
         matching = [
             entry

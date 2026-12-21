@@ -1,4 +1,5 @@
 """Focused test for TransactionEnvelope with BUMP_SEQUENCE signed boundary (issue #545)."""
+
 from __future__ import annotations
 
 import base64

@@ -11,6 +11,7 @@ phantom entry, hash mismatch), the payload entries, unusable inputs (exit
 
 Run with: python3 -m unittest tests/test_validate_registry.py
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -365,9 +366,7 @@ class UnusableInputTests(ValidateRegistryTestCase):
             "packDigest": PACK_DIGEST,
         }
         document["fixtures"][0]["path"] = "../outside.toml"
-        registry_path_for(self.pack).write_text(
-            json.dumps(document) + "\n", encoding="utf-8"
-        )
+        registry_path_for(self.pack).write_text(json.dumps(document) + "\n", encoding="utf-8")
         code, out, err = self.run_tool(str(self.pack))
         self.assertEqual(code, 2)
         self.assertIn("'..' segment", err)

@@ -5,6 +5,7 @@ fixtures must decode to the documented synthetic values and re-encode byte for
 byte; the two negative fixtures push `dataName` (string64) and `dataValue`
 (opaque<64>) one byte past their bound and must be rejected for the length.
 """
+
 from __future__ import annotations
 
 import base64
@@ -83,7 +84,7 @@ class LedgerEntryOfferDataFixtureTests(unittest.TestCase):
             with self.subTest(fixture_id=fixture_id):
                 data, text, raw = _load(fixture_id)
                 self.assertEqual(data["kind"], "decode-failure")
-                self.assertEqual(int.from_bytes(raw[offset:offset + 4], "big"), 65)
+                self.assertEqual(int.from_bytes(raw[offset : offset + 4], "big"), 65)
                 self.assertIn(f"offset {offset}", text)
                 with self.assertRaises(xdr_codec.XdrCodecError) as caught:
                     xdr_codec.decode_xdr("LedgerEntry", raw)
@@ -105,7 +106,9 @@ class LedgerEntryOfferDataFixtureTests(unittest.TestCase):
                 xdr_codec.LedgerEntry(
                     last_modified_ledger_seq=7,
                     entry_type=xdr_codec.LEDGER_ENTRY_TYPE_DATA,
-                    data=xdr_codec.DataEntry(account_id=account, data_name=b"n" * 65, data_value=b""),
+                    data=xdr_codec.DataEntry(
+                        account_id=account, data_name=b"n" * 65, data_value=b""
+                    ),
                 ),
             )
 
@@ -113,12 +116,16 @@ class LedgerEntryOfferDataFixtureTests(unittest.TestCase):
         for fixture_id in IDS:
             with self.subTest(fixture_id=fixture_id):
                 record = json.loads(
-                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(encoding="utf-8")
+                    (PACK / "evidence" / "records" / f"{fixture_id}.json").read_text(
+                        encoding="utf-8"
+                    )
                 )
                 fixture_bytes = (DIRECTORY / f"{fixture_id}.toml").read_bytes()
                 self.assertEqual(record["fixtureId"], fixture_id)
                 self.assertEqual(record["method"], "structural")
-                self.assertEqual(record["fixtureSha256"], hashlib.sha256(fixture_bytes).hexdigest())
+                self.assertEqual(
+                    record["fixtureSha256"], hashlib.sha256(fixture_bytes).hexdigest()
+                )
 
 
 if __name__ == "__main__":

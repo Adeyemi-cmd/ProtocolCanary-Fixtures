@@ -8,6 +8,7 @@ vectors. Malformed recursive payloads must fail even without a depth limit.
 
 Run with: ``python3 -m unittest tests/test_scval_depth_vectors.py``
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -47,9 +48,7 @@ def container_depth(scval: tuple[str, object]) -> int:
     if kind == "map":
         if value is None or not value:
             return 1
-        return 1 + max(
-            max(container_depth(key), container_depth(val)) for key, val in value
-        )
+        return 1 + max(max(container_depth(key), container_depth(val)) for key, val in value)
     return 0
 
 
@@ -110,7 +109,9 @@ class ScValDepthVectorTests(unittest.TestCase):
                 if "container_depth" in vector:
                     self.assertEqual(container_depth(decoded), vector["container_depth"])
                 if "leaf" in vector:
-                    self.assertEqual(scval_xdr.to_json(follow_single_child(decoded)), vector["leaf"])
+                    self.assertEqual(
+                        scval_xdr.to_json(follow_single_child(decoded)), vector["leaf"]
+                    )
 
     def test_nested_vectors_are_deep_without_a_depth_eight_cap(self) -> None:
         for name, expected_depth in (
@@ -124,7 +125,9 @@ class ScValDepthVectorTests(unittest.TestCase):
         # The reference crate's Limits::none() is u32::MAX, so both the
         # boundary vector and the over-boundary vector are valid XDR when no
         # caller-configured depth limit is supplied.
-        decoded = scval_xdr.decode(vector_bytes(self.by_name["nested_vec_depth_17_exceeds_configured_limit"]))
+        decoded = scval_xdr.decode(
+            vector_bytes(self.by_name["nested_vec_depth_17_exceeds_configured_limit"])
+        )
         self.assertEqual(container_depth(decoded), 17)
 
     def test_configured_stellar_xdr_depth_boundary_is_enforced(self) -> None:

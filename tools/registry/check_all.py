@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Generate each populated pack registry twice outside the checkout and validate it."""
+
 from __future__ import annotations
 
 import argparse

@@ -8,6 +8,7 @@ fail validation until placeholders are replaced with real, verified evidence.
 Usage:
     python3 tools/scaffold/new_fixture.py --surface {xdr,rpc,soroban} --protocol N --id ID --category CAT [--output-dir DIR] [--force]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -128,30 +129,36 @@ def render_skeleton(surface: str, protocol: int, fixture_id: str, category: str)
     ]
 
     if surface == "xdr":
-        lines.extend([
-            'type = "TODO-XDR-TYPE"',
-            'kind = "TODO-XDR-KIND"',
-            'value_base64 = "TODO-BASE64-PAYLOAD"',
-        ])
+        lines.extend(
+            [
+                'type = "TODO-XDR-TYPE"',
+                'kind = "TODO-XDR-KIND"',
+                'value_base64 = "TODO-BASE64-PAYLOAD"',
+            ]
+        )
     elif surface == "rpc":
-        lines.extend([
-            'method = "TODO-RPC-METHOD"',
-            "",
-            "[[assert]]",
-            'kind = "TODO-ASSERT-KIND"',
-            'field = "TODO-RESPONSE-FIELD"',
-            'value = "TODO-EXPECTED-VALUE"',
-        ])
+        lines.extend(
+            [
+                'method = "TODO-RPC-METHOD"',
+                "",
+                "[[assert]]",
+                'kind = "TODO-ASSERT-KIND"',
+                'field = "TODO-RESPONSE-FIELD"',
+                'value = "TODO-EXPECTED-VALUE"',
+            ]
+        )
     elif surface == "soroban":
-        lines.extend([
-            'source_account = "TODO-SOURCE-ACCOUNT"',
-            'contract_id = "TODO-CONTRACT-ID"',
-            'function = "TODO-FUNCTION-NAME"',
-            'sequence_number = "TODO-SEQUENCE-NUMBER"',
-            "",
-            "[expect]",
-            'kind = "TODO-EXPECT-KIND"',
-        ])
+        lines.extend(
+            [
+                'source_account = "TODO-SOURCE-ACCOUNT"',
+                'contract_id = "TODO-CONTRACT-ID"',
+                'function = "TODO-FUNCTION-NAME"',
+                'sequence_number = "TODO-SEQUENCE-NUMBER"',
+                "",
+                "[expect]",
+                'kind = "TODO-EXPECT-KIND"',
+            ]
+        )
 
     lines.append("")
     return "\n".join(lines)
@@ -264,9 +271,7 @@ def main(argv: list[str]) -> int:
         # opening, preserving the no-overwrite and no-outside-write contract.
         if target_file.is_symlink():
             raise FileExistsError(target_file)
-        handle = target_file.open(
-            "w" if args.force else "x", encoding="utf-8", newline="\n"
-        )
+        handle = target_file.open("w" if args.force else "x", encoding="utf-8", newline="\n")
         created_file = True
         with handle:
             handle.write(content)

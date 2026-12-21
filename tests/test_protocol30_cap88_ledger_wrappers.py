@@ -3,6 +3,7 @@
 Expected values are the ones the fixtures were encoded from with the official
 stellar-xdr 30.0.0 types. Structural checks only: no signature is verified.
 """
+
 from __future__ import annotations
 
 import base64
@@ -30,8 +31,12 @@ class LedgerWrapperTests(unittest.TestCase):
         self.assertEqual(header.tx_set_result_hash, b"\x22" * 32)
         self.assertEqual(header.bucket_list_hash, b"\x77" * 32)
         self.assertEqual(header.ledger_seq, 4_000_000)
-        self.assertEqual((header.total_coins, header.fee_pool, header.id_pool), (10**12, 12_345, 99))
-        self.assertEqual((header.base_fee, header.base_reserve, header.max_tx_set_size), (100, 5_000_000, 1000))
+        self.assertEqual(
+            (header.total_coins, header.fee_pool, header.id_pool), (10**12, 12_345, 99)
+        )
+        self.assertEqual(
+            (header.base_fee, header.base_reserve, header.max_tx_set_size), (100, 5_000_000, 1000)
+        )
         self.assertEqual(header.skip_list, [bytes([b]) * 32 for b in (0x81, 0x82, 0x83, 0x84)])
         self.assertEqual(value.close_time, CLOSE_TIME_MS // 1000)
         if empty_tx_set:

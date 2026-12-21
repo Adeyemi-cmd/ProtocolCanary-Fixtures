@@ -1,4 +1,5 @@
 """Focused test for strict path-payment arms in Protocol 28 (issue #541)."""
+
 from __future__ import annotations
 
 import base64
@@ -14,17 +15,33 @@ if str(REPO_ROOT) not in sys.path:
 from tests import operation_xdr, xdr_codec
 
 RECEIVE_FIXTURE = (
-    REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-operation-path_payment_strict_receive.toml"
+    REPO_ROOT
+    / "protocol-28"
+    / "xdr"
+    / "campaign"
+    / "p28-xdr-operation-path_payment_strict_receive.toml"
 )
 SEND_FIXTURE = (
-    REPO_ROOT / "protocol-28" / "xdr" / "campaign" / "p28-xdr-operation-path_payment_strict_send.toml"
+    REPO_ROOT
+    / "protocol-28"
+    / "xdr"
+    / "campaign"
+    / "p28-xdr-operation-path_payment_strict_send.toml"
 )
 
 RECEIVE_RECORD = (
-    REPO_ROOT / "protocol-28" / "evidence" / "records" / "p28-xdr-operation-path_payment_strict_receive.json"
+    REPO_ROOT
+    / "protocol-28"
+    / "evidence"
+    / "records"
+    / "p28-xdr-operation-path_payment_strict_receive.json"
 )
 SEND_RECORD = (
-    REPO_ROOT / "protocol-28" / "evidence" / "records" / "p28-xdr-operation-path_payment_strict_send.json"
+    REPO_ROOT
+    / "protocol-28"
+    / "evidence"
+    / "records"
+    / "p28-xdr-operation-path_payment_strict_send.json"
 )
 
 

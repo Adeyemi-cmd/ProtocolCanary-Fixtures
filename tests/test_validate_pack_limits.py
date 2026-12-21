@@ -6,6 +6,7 @@ Approved under decision D-06:
 - MAX_FILE_BYTES = 1 MiB (1,048,576 bytes)
 - MAX_DEPTH = 8
 """
+
 from __future__ import annotations
 
 import shutil
@@ -30,9 +31,9 @@ def make_valid_fixture(fid: str = "p28-xdr-sample", extra_comment_bytes: int = 0
     if extra_comment_bytes > 0:
         comment = "# " + ("x" * (extra_comment_bytes - 3)) + "\n"
     base = (
-        f'{comment}'
+        f"{comment}"
         f'id = "{fid}"\n'
-        'protocol = 28\n'
+        "protocol = 28\n"
         'surface = "xdr"\n'
         'category = "cap-0083"\n'
         'description = "sample fixture"\n'
@@ -117,7 +118,10 @@ class PackLimitsValidationTests(unittest.TestCase):
 
         error_messages = [e.message for e in report_bad.error_entries]
         self.assertTrue(
-            any("xdr/bad.toml is 1048577 bytes, over the 1048576 byte limit for one pack file" in m for m in error_messages),
+            any(
+                "xdr/bad.toml is 1048577 bytes, over the 1048576 byte limit for one pack file" in m
+                for m in error_messages
+            ),
             f"Expected size error in {error_messages}",
         )
 
@@ -128,9 +132,7 @@ class PackLimitsValidationTests(unittest.TestCase):
         dir_8 = self.root.joinpath(*segs_8)
         dir_8.mkdir(parents=True, exist_ok=True)
         file_8 = dir_8 / "f.toml"
-        file_8.write_text(
-            make_valid_fixture("p28-xdr-depth8"), encoding="utf-8", newline="\n"
-        )
+        file_8.write_text(make_valid_fixture("p28-xdr-depth8"), encoding="utf-8", newline="\n")
 
         # Path relative to root: d1/d2/d3/d4/d5/d6/d7/f.toml -> 8 segments
         rel_8 = file_8.relative_to(self.root).as_posix()
@@ -149,9 +151,7 @@ class PackLimitsValidationTests(unittest.TestCase):
         dir_9 = self.root.joinpath(*segs_9)
         dir_9.mkdir(parents=True, exist_ok=True)
         file_9 = dir_9 / "deep.toml"
-        file_9.write_text(
-            make_valid_fixture("p28-xdr-depth9"), encoding="utf-8", newline="\n"
-        )
+        file_9.write_text(make_valid_fixture("p28-xdr-depth9"), encoding="utf-8", newline="\n")
 
         rel_9 = file_9.relative_to(self.root).as_posix()
         self.assertEqual(len(rel_9.split("/")), 9)
@@ -206,19 +206,24 @@ class PackLimitsValidationTests(unittest.TestCase):
             size = len(fixture_text.encode("utf-8"))
             pack_limits.MAX_TOTAL_BYTES = size
 
-            (self.root / "f1.toml").write_text(
-                fixture_text, encoding="utf-8", newline="\n"
-            )
+            (self.root / "f1.toml").write_text(fixture_text, encoding="utf-8", newline="\n")
             report = validate.validate_directory(self.root)
             self.assertEqual(report.errors, [])
 
             # 1 byte more
             pack_limits.MAX_TOTAL_BYTES = size - 1
             report_over = validate.validate_directory(self.root)
-            size_errors = [e for e in report_over.error_entries if "over the" in e.message and "byte limit for one pack" in e.message]
+            size_errors = [
+                e
+                for e in report_over.error_entries
+                if "over the" in e.message and "byte limit for one pack" in e.message
+            ]
             self.assertEqual(len(size_errors), 1)
             self.assertEqual(size_errors[0].path, self.root)
-            self.assertIn(f"is {size} bytes, over the {size - 1} byte limit for one pack", size_errors[0].message)
+            self.assertIn(
+                f"is {size} bytes, over the {size - 1} byte limit for one pack",
+                size_errors[0].message,
+            )
         finally:
             pack_limits.MAX_TOTAL_BYTES = original
 
@@ -253,7 +258,7 @@ class PackLimitsValidationTests(unittest.TestCase):
 
         fixture = (
             'id = "p28-xdr-payload"\n'
-            'protocol = 28\n'
+            "protocol = 28\n"
             'surface = "xdr"\n'
             'category = "cap-0083"\n'
             'description = "fixture with payload"\n'
@@ -263,14 +268,16 @@ class PackLimitsValidationTests(unittest.TestCase):
             'value_base64 = "EREREREREREREREREREREREREREREREREREREREREREAAAAAaOd4AAAAAAAAAAAA"\n'
             'input_file = "input.bin"\n'
         )
-        (self.root / "xdr" / "fixture.toml").write_text(
-            fixture, encoding="utf-8", newline="\n"
-        )
+        (self.root / "xdr" / "fixture.toml").write_text(fixture, encoding="utf-8", newline="\n")
 
         report = validate.validate_directory(self.root)
         errors = [e.message for e in report.error_entries]
         self.assertTrue(
-            any("xdr/input.bin is 1048577 bytes, over the 1048576 byte limit for one pack file" in m for m in errors),
+            any(
+                "xdr/input.bin is 1048577 bytes, over the 1048576 byte limit for one pack file"
+                in m
+                for m in errors
+            ),
             f"Expected payload size error in {errors}",
         )
 
@@ -278,9 +285,7 @@ class PackLimitsValidationTests(unittest.TestCase):
         long_seg = "a" * 100
         path_8 = self.root / "d1" / "d2" / "d3" / "d4" / "d5" / "d6" / long_seg / "f.toml"
         path_8.parent.mkdir(parents=True, exist_ok=True)
-        path_8.write_text(
-            make_valid_fixture("p28-xdr-longseg"), encoding="utf-8", newline="\n"
-        )
+        path_8.write_text(make_valid_fixture("p28-xdr-longseg"), encoding="utf-8", newline="\n")
 
         report = validate.validate_directory(self.root)
         depth_errors = [e for e in report.error_entries if "deeper than" in e.message]
@@ -289,9 +294,7 @@ class PackLimitsValidationTests(unittest.TestCase):
     def test_member_grows_between_stat_and_read(self) -> None:
         file_path = self.root / "xdr" / "growing.toml"
         file_path.parent.mkdir(parents=True, exist_ok=True)
-        file_path.write_text(
-            make_valid_fixture("p28-xdr-grow"), encoding="utf-8", newline="\n"
-        )
+        file_path.write_text(make_valid_fixture("p28-xdr-grow"), encoding="utf-8", newline="\n")
 
         class FakeStat:
             st_size = 100
