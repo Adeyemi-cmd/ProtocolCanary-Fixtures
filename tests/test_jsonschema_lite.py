@@ -629,7 +629,12 @@ class RefResolutionTests(unittest.TestCase):
         self.assertIn("expected integer", errors[0])
 
     def test_ref_into_a_list_rejects_bad_or_missing_indices(self) -> None:
-        for pointer in ("#/$defs/choice/2", "#/$defs/choice/-", "#/$defs/choice/01", "#/$defs/choice/x"):
+        for pointer in (
+            "#/$defs/choice/2",
+            "#/$defs/choice/-",
+            "#/$defs/choice/01",
+            "#/$defs/choice/x",
+        ):
             with self.subTest(pointer=pointer):
                 with self.assertRaises(lite.SchemaError):
                     lite.validate(1, {"$defs": {"choice": [True]}, "$ref": pointer})

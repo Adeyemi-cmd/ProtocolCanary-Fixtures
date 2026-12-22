@@ -227,9 +227,7 @@ def _resolve(ref: Any, root: dict, schema_path: str = "$") -> Any:
     if not isinstance(ref, str):
         raise SchemaError(f"$ref must be a string at {where}, got {ref!r}")
     if not ref.startswith("#"):
-        raise SchemaError(
-            f"only local $ref pointers are supported at {where}, got {ref!r}"
-        )
+        raise SchemaError(f"only local $ref pointers are supported at {where}, got {ref!r}")
     if ref == "#":
         return root
     if not ref.startswith("#/"):
@@ -265,11 +263,7 @@ def _is_integer(value: Any) -> bool:
 
 
 def _is_finite_number(value: Any) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-    )
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _validate_keyword_values(schema: dict, schema_path: str) -> None:
@@ -293,14 +287,11 @@ def _validate_keyword_values(schema: dict, schema_path: str) -> None:
                     f"type names must be strings at {keyword_path('type')}, got {name!r}"
                 )
             if name not in _JSON_TYPES:
-                raise SchemaError(
-                    f"unknown JSON type {name!r} at {keyword_path('type')}"
-                )
+                raise SchemaError(f"unknown JSON type {name!r} at {keyword_path('type')}")
 
     if "pattern" in schema and not isinstance(schema["pattern"], str):
         raise SchemaError(
-            f"pattern must be a string at {keyword_path('pattern')}, "
-            f"got {schema['pattern']!r}"
+            f"pattern must be a string at {keyword_path('pattern')}, got {schema['pattern']!r}"
         )
 
     for keyword in ("properties", "patternProperties"):
@@ -308,30 +299,24 @@ def _validate_keyword_values(schema: dict, schema_path: str) -> None:
             mapping = schema[keyword]
             if not isinstance(mapping, dict):
                 raise SchemaError(
-                    f"{keyword} must be an object at {keyword_path(keyword)}, "
-                    f"got {mapping!r}"
+                    f"{keyword} must be an object at {keyword_path(keyword)}, got {mapping!r}"
                 )
             for key in mapping:
                 if not isinstance(key, str):
                     raise SchemaError(
-                        f"{keyword} keys must be strings at {keyword_path(keyword)}, "
-                        f"got {key!r}"
+                        f"{keyword} keys must be strings at {keyword_path(keyword)}, got {key!r}"
                     )
 
     if "required" in schema:
         required = schema["required"]
-        if not isinstance(required, list) or any(
-            not isinstance(name, str) for name in required
-        ):
+        if not isinstance(required, list) or any(not isinstance(name, str) for name in required):
             raise SchemaError(
                 f"required must be a list of strings at {keyword_path('required')}, "
                 f"got {required!r}"
             )
 
     if "enum" in schema and not isinstance(schema["enum"], list):
-        raise SchemaError(
-            f"enum must be a list at {keyword_path('enum')}, got {schema['enum']!r}"
-        )
+        raise SchemaError(f"enum must be a list at {keyword_path('enum')}, got {schema['enum']!r}")
 
     for keyword in (
         "minLength",
@@ -353,8 +338,7 @@ def _validate_keyword_values(schema: dict, schema_path: str) -> None:
             bound = schema[keyword]
             if not _is_finite_number(bound):
                 raise SchemaError(
-                    f"{keyword} must be a finite number at {keyword_path(keyword)}, "
-                    f"got {bound!r}"
+                    f"{keyword} must be a finite number at {keyword_path(keyword)}, got {bound!r}"
                 )
 
     if "uniqueItems" in schema and not isinstance(schema["uniqueItems"], bool):
@@ -414,14 +398,10 @@ def _check(
     if "$ref" in schema:
         ref = schema["$ref"]
         if not isinstance(ref, str):
-            raise SchemaError(
-                f"$ref must be a string at {_where(schema_path)}.$ref, got {ref!r}"
-            )
+            raise SchemaError(f"$ref must be a string at {_where(schema_path)}.$ref, got {ref!r}")
         if ref in ref_stack:
             chain = " -> ".join((*ref_stack, ref))
-            raise SchemaError(
-                f"$ref cycle detected at {_where(schema_path)}: {chain}"
-            )
+            raise SchemaError(f"$ref cycle detected at {_where(schema_path)}: {chain}")
         resolved = _resolve(ref, root, schema_path)
         _check(
             value,

@@ -793,13 +793,9 @@ def _positive_finite_timeout(value: str) -> float:
     try:
         parsed = float(value)
     except ValueError:
-        raise argparse.ArgumentTypeError(
-            f"invalid timeout value: {value!r}"
-        ) from None
+        raise argparse.ArgumentTypeError(f"invalid timeout value: {value!r}") from None
     if not math.isfinite(parsed) or parsed <= 0:
-        raise argparse.ArgumentTypeError(
-            "timeout must be a finite number greater than 0"
-        )
+        raise argparse.ArgumentTypeError("timeout must be a finite number greater than 0")
     return parsed
 
 
@@ -808,9 +804,7 @@ def _non_negative_redirect_count(value: str) -> int:
     try:
         parsed = int(value)
     except ValueError:
-        raise argparse.ArgumentTypeError(
-            f"invalid redirect count: {value!r}"
-        ) from None
+        raise argparse.ArgumentTypeError(f"invalid redirect count: {value!r}") from None
     if parsed < 0:
         raise argparse.ArgumentTypeError("max-redirects must be 0 or greater")
     return parsed
